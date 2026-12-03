@@ -1,0 +1,30 @@
+{
+  "name": "@jumperbench/ui",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Single-file interactive Preact SVG wiring diagram viewer for MCP Apps and standalone HTML",
+  "author": {
+    "name": "Avaxerrr",
+    "url": "https://github.com/Avaxerrr"
+  },
+  "license": "MIT",
+  "exports": {
+    "./viewer.html": "./dist/index.html"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@jumperbench/core": "*",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

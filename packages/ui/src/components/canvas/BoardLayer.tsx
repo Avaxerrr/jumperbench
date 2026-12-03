@@ -1,0 +1,624 @@
+import type {
+  ComputedDiagram,
+  NetTraceResult,
+  NormalizedPin,
+  Point,
+  ProposedWireEvaluation,
+  ThemeMode,
+} from "@jumperbench/core";
+import {
+  getBoardProfile,
+  getBoardSilhouetteStyle,
+  isFramelessComponentKind,
+  renderBoardSilhouetteMarkup,
+  renderComponentGlyphMarkup,
+  renderFramelessComponentMarkup,
+  resolveBoardAccent,
+} from "@jumperbench/core";
+import type { BenchLens } from "../../state/useBenchLenses.js";
+
+interface BoardLayerProps {
+  computed: ComputedDiagram;
+  lens: BenchLens;
+  activeTrace: NetTraceResult | null;
+  activeFilterBoardIds: Set<string> | null;
+  selectedBoardIds: Set<string>;
+  highlightedPins: Set<string>;
+  hoveredPinRef: string | null;
+  wiringFromRef: string | null;
+  proposedWireEval: ProposedWireEvaluation | null;
+  allowUnsafeWiring: boolean;
+  effectiveDragLocked: boolean;
+  theme: ThemeMode;
+  textPrimary: string;
+  textMuted: string;
+  pinHoleBg: string;
+  pinRing: string;
+  onStartBoardDrag: (boardId: string, rect: { x: number; y: number }, e: PointerEvent) => void;
+  onEditBoard: (boardId: string) => void;
+  onOpenBoardInfo: (boardId: string) => void;
+  onEditPin: (boardId: string, pinId: string) => void;
+  onHoverPin: (pin: NormalizedPin | null) => void;
+  onSetWiringFrom: (pinRef: string | null, startPos?: Point) => void;
+  onConnectPins: (fromRef: string, toRef: string) => boolean;
+  onTracePin: (pinRef: string | null) => void;
+}
+
+export function BoardLayer({
+  computed,
+  lens,
+  activeTrace,
+  activeFilterBoardIds,
+  selectedBoardIds,
+  highlightedPins,
+  hoveredPinRef,
+  wiringFromRef,
+  proposedWireEval,
+  allowUnsafeWiring,
+  effectiveDragLocked,
+  theme,
+  textPrimary,
+  textMuted,
+  pinHoleBg,
+  pinRing,
+  onStartBoardDrag,
+  onEditBoard,
+  onOpenBoardInfo,
+  onEditPin,
+  onHoverPin,
+  onSetWiringFrom,
+  onConnectPins,
+  onTracePin,
+}: BoardLayerProps) {
+  return (
+    <g>
+      {computed.boards.map((pb) => {
+        const { rect, board } = pb;
+        const isFrameless = isFramelessComponentKind(board.kind);
+        const accent = resolveBoardAccent(board.kind, board.color, theme);
+        const silStyle = getBoardSilhouetteStyle(board, theme);
+        const boardPinTextColor = isFrameless ? textPrimary : silStyle.pinLabelColor;
+        const hasDatasheet = !isFrameless && getBoardProfile(board) !== null;
+
+        const badgeText = board.value ?? board.voltage?.raw;
+        const badgeWidth = badgeText ? Math.max(36, badgeText.length * 7 + 12) : 0;
+        const editBtnX = rect.x + rect.width - 22;
+        const infoBtnX = hasDatasheet ? editBtnX - 21 : editBtnX;
+        const badgeX = (hasDatasheet ? infoBtnX : editBtnX) - badgeWidth - 6;
+
+        const traceDimmed =
+          lens === "trace" && activeTrace !== null && !activeTrace.boardIds.has(board.id);
+        const filterDimmed =
+          lens === "workbench" &&
+          activeFilterBoardIds !== null &&
+          !activeFilterBoardIds.has(board.id);
+        const boardOpacity = traceDimmed ? 0.3 : filterDimmed ? 0.18 : 1;
+        const isSelected = selectedBoardIds.has(board.id);
+
+        const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
+
+        return (
+          <g
+            key={board.id}
+            class={isFrameless ? "jb-frameless-part" : undefined}
+            style={{ opacity: boardOpacity, transition: "opacity 0.16s ease" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isSelected && (
+              <rect
+                class="jb-board-selection-ring"
+                x={rect.x - 5}
+                y={rect.y - 5}
+                width={rect.width + 10}
+                height={rect.height + 10}
+                rx={isFrameless ? 10 : 12}
+                style={{ pointerEvents: "none" }}
+              />
+            )}
+            {isFrameless ? (
+              <>
+                <rect
+                  x={rect.x + 2}
+                  y={rect.y + 2}
+                  width={rect.width - 4}
+                  height={rect.height - 4}
+                  rx="8"
+                  fill="transparent"
+                  style={{ cursor: effectiveDragLocked ? "default" : "move" }}
+                  onPointerDown={handleDrag}
+                  onDblClick={(e) => {
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                />
+                <rect
+                  class="jb-frameless-chrome"
+                  x={rect.x + 2}
+                  y={rect.y + 2}
+                  width={rect.width - 4}
+                  height={rect.height - 4}
+                  rx="8"
+                  fill="none"
+                  stroke={accent.border}
+                  stroke-width="1.5"
+                  stroke-dasharray="4 3"
+                  style={{ pointerEvents: "none" }}
+                />
+
+                <g
+                  style={{ pointerEvents: "none" }}
+                  dangerouslySetInnerHTML={{
+                    __html: renderFramelessComponentMarkup(pb, theme),
+                  }}
+                />
+
+                <g
+                  class="jb-frameless-chrome"
+                  style={{ cursor: "pointer" }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                >
+                  <title>Edit {board.name} (rename, change value, flip, edit pins)</title>
+                  <rect
+                    x={rect.x + rect.width - 20}
+                    y={rect.y + 2}
+                    width="18"
+                    height="18"
+                    rx="5"
+                    fill={accent.headerBg}
+                  />
+                  <text
+                    x={rect.x + rect.width - 11}
+                    y={rect.y + 15}
+                    text-anchor="middle"
+                    fill={accent.headerText}
+                    font-size="11"
+                    font-weight="700"
+                  >
+                    ✎
+                  </text>
+                </g>
+              </>
+            ) : (
+              <>
+                <g
+                  filter="url(#jb-board-shadow)"
+                  style={{ cursor: effectiveDragLocked ? "default" : "move" }}
+                  onPointerDown={handleDrag}
+                  onDblClick={(e) => {
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                  dangerouslySetInnerHTML={{
+                    __html: renderBoardSilhouetteMarkup(pb, theme),
+                  }}
+                />
+
+                <g
+                  style={{ cursor: effectiveDragLocked ? "pointer" : "move" }}
+                  onPointerDown={handleDrag}
+                  onDblClick={(e) => {
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onEditBoard(board.id);
+                  }}
+                >
+                  {(() => {
+                    const rightEdge = badgeText
+                      ? badgeX
+                      : (hasDatasheet ? infoBtnX : editBtnX) - 2;
+                    const availW = Math.max(36, rightEdge - (rect.x + 12) - 4);
+                    const isNarrow = rect.width < 215;
+                    const fontSize = isNarrow ? 11 : 13;
+                    const charW = isNarrow ? 6.6 : 7.8;
+                    const maxChars = Math.max(5, Math.floor(availW / charW));
+                    const titleDisplay =
+                      board.name.length > maxChars
+                        ? `${board.name.slice(0, maxChars - 1).trimEnd()}…`
+                        : board.name;
+                    const subAvailW = Math.max(40, rect.width - 24);
+                    const subMaxChars = Math.max(8, Math.floor(subAvailW / 5.8));
+                    const subDisplay =
+                      board.subtitle && board.subtitle.length > subMaxChars
+                        ? `${board.subtitle.slice(0, subMaxChars - 1).trimEnd()}…`
+                        : board.subtitle;
+                    return (
+                      <>
+                        <title>{board.name}</title>
+                        <text
+                          x={rect.x + 12}
+                          y={rect.y + 21}
+                          fill={silStyle.headerText}
+                          font-size={fontSize}
+                          font-weight="700"
+                        >
+                          {titleDisplay}
+                        </text>
+                        {subDisplay && (
+                          <text
+                            x={rect.x + 12}
+                            y={rect.y + 37}
+                            fill={silStyle.headerText}
+                            opacity="0.86"
+                            font-size="10"
+                          >
+                            {subDisplay}
+                          </text>
+                        )}
+                      </>
+                    );
+                  })()}
+
+                  {badgeText && (
+                    <g>
+                      <rect
+                        x={badgeX}
+                        y={rect.y + 9}
+                        width={badgeWidth}
+                        height="18"
+                        rx="9"
+                        fill={silStyle.badgeBg}
+                      />
+                      <text
+                        x={badgeX + badgeWidth / 2}
+                        y={rect.y + 21.5}
+                        text-anchor="middle"
+                        fill={silStyle.badgeText}
+                        font-size="10"
+                        font-weight="700"
+                      >
+                        {badgeText}
+                      </text>
+                    </g>
+                  )}
+
+                  {hasDatasheet && (
+                    <g
+                      class="jb-board-hdr-btn"
+                      style={{ cursor: "pointer" }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenBoardInfo(board.id);
+                      }}
+                    >
+                      <title>{board.name} Pinout &amp; Datasheet Info (Capabilities, Strapping Pins)</title>
+                      <rect
+                        x={infoBtnX - 2}
+                        y={rect.y + 8}
+                        width="18"
+                        height="18"
+                        rx="5"
+                        fill={silStyle.darkSurface ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.12)"}
+                      />
+                      <text
+                        x={infoBtnX + 7}
+                        y={rect.y + 21}
+                        text-anchor="middle"
+                        fill={silStyle.headerText}
+                        font-size="11"
+                        font-weight="700"
+                        font-family="Georgia, serif"
+                        font-style="italic"
+                      >
+                        i
+                      </text>
+                    </g>
+                  )}
+
+                  <g
+                    class="jb-board-hdr-btn"
+                    style={{ cursor: "pointer" }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditBoard(board.id);
+                    }}
+                  >
+                    <title>Edit {board.name} (rename, change silhouette, flip pins, edit/add pins)</title>
+                    <rect
+                      x={editBtnX - 2}
+                      y={rect.y + 8}
+                      width="18"
+                      height="18"
+                      rx="5"
+                      fill={silStyle.darkSurface ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.12)"}
+                    />
+                    <text
+                      x={editBtnX + 7}
+                      y={rect.y + 21}
+                      text-anchor="middle"
+                      fill={silStyle.headerText}
+                      font-size="11"
+                      font-weight="700"
+                    >
+                      ✎
+                    </text>
+                  </g>
+                </g>
+
+                {(() => {
+                  const cardGlyph = renderComponentGlyphMarkup(
+                    board,
+                    rect.x + rect.width / 2,
+                    rect.y + rect.height - 24,
+                    theme,
+                  );
+                  return cardGlyph ? (
+                    <g
+                      style={{ pointerEvents: "none" }}
+                      dangerouslySetInnerHTML={{ __html: cardGlyph }}
+                    />
+                  ) : null;
+                })()}
+              </>
+            )}
+
+            {/* Terminal Pin Contact Holes with Tactile Hover Halo & Live Guardrail Verdict */}
+            {pb.pins.map((pp) => {
+              const isUnused = pp.pin.unused;
+              const isHighlighted = highlightedPins.has(pp.pin.ref);
+              const isHovered = hoveredPinRef === pp.pin.ref;
+              const isWiringSource = wiringFromRef === pp.pin.ref;
+              const isWiringTarget = Boolean(wiringFromRef && isHovered && !isWiringSource);
+              const isTraceStart = activeTrace?.startPinRef === pp.pin.ref;
+
+              const roleColor =
+                pp.pin.role === "power_5v" || pp.pin.role === "power_vin"
+                  ? "#DC2626"
+                  : pp.pin.role === "power_3v3"
+                    ? "#EA580C"
+                    : pp.pin.role === "gnd"
+                      ? theme === "light"
+                        ? "#18181B"
+                        : "#94A3B8"
+                      : pinRing;
+
+              const targetBlocked =
+                isWiringTarget &&
+                proposedWireEval?.status === "block" &&
+                (!allowUnsafeWiring ||
+                  proposedWireEval.ruleId === "self-pin" ||
+                  proposedWireEval.ruleId === "duplicate-wire");
+              const targetWarn =
+                isWiringTarget &&
+                (proposedWireEval?.status === "warn" ||
+                  (proposedWireEval?.status === "block" && allowUnsafeWiring && !targetBlocked));
+              const targetReady = isWiringTarget && proposedWireEval?.status === "ok";
+
+              const haloColor = targetBlocked
+                ? "#EF4444"
+                : targetWarn
+                  ? "#F59E0B"
+                  : targetReady || isWiringSource
+                    ? "#22C55E"
+                    : isTraceStart
+                      ? "#F59E0B"
+                      : "#38BDF8";
+
+              const pinFill = targetBlocked
+                ? "#EF4444"
+                : targetWarn
+                  ? "#F59E0B"
+                  : targetReady || isWiringSource
+                    ? "#22C55E"
+                    : isTraceStart
+                      ? "#F59E0B"
+                      : isHighlighted
+                        ? "#2563EB"
+                        : isHovered
+                          ? "#38BDF8"
+                          : pinHoleBg;
+
+              const pinStroke =
+                targetBlocked || targetWarn || targetReady || isWiringSource || isHighlighted || isHovered
+                  ? "#FFFFFF"
+                  : roleColor;
+
+              const pinRadius =
+                targetBlocked || targetWarn || targetReady || isWiringSource
+                  ? 7
+                  : isHighlighted || isHovered
+                    ? 6.4
+                    : 5.2;
+
+              const labelText = pp.pin.row
+                ? `${pp.pin.label} [${pp.pin.row}]`
+                : pp.pin.label;
+
+              return (
+                <g
+                  key={pp.pin.ref}
+                  class="jb-pin-group"
+                  opacity={isUnused && !isHovered ? 0.55 : 1}
+                  style={{
+                    cursor: targetBlocked
+                      ? "not-allowed"
+                      : lens === "trace"
+                        ? "pointer"
+                        : "crosshair",
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseEnter={() => onHoverPin(pp.pin)}
+                  onMouseLeave={() => onHoverPin(null)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onSetWiringFrom(null);
+                    onEditPin(board.id, pp.pin.id);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (lens === "trace") {
+                      onTracePin(pp.pin.ref);
+                      return;
+                    }
+                    if (lens !== "workbench") return;
+                    if (!wiringFromRef) {
+                      onSetWiringFrom(pp.pin.ref, { x: pp.x, y: pp.y });
+                    } else if (wiringFromRef === pp.pin.ref) {
+                      onSetWiringFrom(null);
+                    } else {
+                      const connected = onConnectPins(wiringFromRef, pp.pin.ref);
+                      if (connected) {
+                        onSetWiringFrom(null);
+                      }
+                    }
+                  }}
+                >
+                  {/* Generous invisible hit area */}
+                  <circle cx={pp.x} cy={pp.y} r="11" fill="transparent" />
+
+                  {/* Tactile hover / wiring glow halo */}
+                  {(isHovered || isWiringSource) && (
+                    <circle
+                      class="jb-pin-halo"
+                      cx={pp.x}
+                      cy={pp.y}
+                      r={isWiringTarget || isWiringSource ? 12 : 10.5}
+                      fill={haloColor}
+                      fill-opacity={targetBlocked ? 0.28 : 0.22}
+                      stroke={haloColor}
+                      stroke-width="1.4"
+                      stroke-opacity="0.7"
+                    />
+                  )}
+
+                  {/* Main pin pad / contact hole */}
+                  <circle
+                    class="jb-pin-pad"
+                    cx={pp.x}
+                    cy={pp.y}
+                    r={pinRadius}
+                    fill={pinFill}
+                    stroke={pinStroke}
+                    stroke-width="2.2"
+                  />
+
+                  {isFrameless ? (() => {
+                    const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
+                    const bottomIdx =
+                      pp.pin.side === "bottom"
+                        ? bottomPins.findIndex((p) => p.pin.id === pp.pin.id)
+                        : -1;
+                    let lx =
+                      pp.pin.side === "left"
+                        ? pp.x + 8
+                        : pp.pin.side === "right"
+                          ? pp.x - 8
+                          : pp.x;
+                    let ly = pp.pin.side === "top" ? pp.y - 10 : pp.y - 8;
+                    let anchor: "start" | "end" | "middle" =
+                      pp.pin.side === "left"
+                        ? "start"
+                        : pp.pin.side === "right"
+                          ? "end"
+                          : "middle";
+                    if (pp.pin.side === "bottom" && bottomPins.length >= 2) {
+                      if (bottomIdx === 0) {
+                        lx = pp.x - 9;
+                        ly = pp.y + 3;
+                        anchor = "end";
+                      } else if (bottomIdx === bottomPins.length - 1) {
+                        lx = pp.x + 9;
+                        ly = pp.y + 3;
+                        anchor = "start";
+                      } else {
+                        ly = pp.y + 15;
+                      }
+                    }
+                    return (
+                      <text
+                        x={lx}
+                        y={ly}
+                        text-anchor={anchor}
+                        fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
+                        font-size="9.5"
+                        font-family="var(--jb-mono)"
+                        font-weight={isHovered || isHighlighted ? "800" : "700"}
+                      >
+                        {labelText}
+                      </text>
+                    );
+                  })() : (
+                    <>
+                      {pp.pin.side === "left" && (
+                        <text
+                          x={pp.x + 11}
+                          y={pp.y + 4}
+                          text-anchor="start"
+                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
+                          font-size="11.5"
+                          font-family="var(--jb-mono)"
+                          font-weight={isHighlighted || isHovered ? "800" : "600"}
+                        >
+                          {labelText}
+                        </text>
+                      )}
+                      {pp.pin.side === "right" && (
+                        <text
+                          x={pp.x - 11}
+                          y={pp.y + 4}
+                          text-anchor="end"
+                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
+                          font-size="11.5"
+                          font-family="var(--jb-mono)"
+                          font-weight={isHighlighted || isHovered ? "800" : "600"}
+                        >
+                          {labelText}
+                        </text>
+                      )}
+                      {pp.pin.side === "top" && (
+                        <text
+                          x={pp.x}
+                          y={pp.y + 18}
+                          text-anchor="middle"
+                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
+                          font-size="10.5"
+                          font-family="var(--jb-mono)"
+                          font-weight={isHighlighted || isHovered ? "800" : "600"}
+                        >
+                          {labelText}
+                        </text>
+                      )}
+                      {pp.pin.side === "bottom" && (
+                        <text
+                          x={pp.x}
+                          y={pp.y - 11}
+                          text-anchor="middle"
+                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
+                          font-size="10.5"
+                          font-family="var(--jb-mono)"
+                          font-weight={isHighlighted || isHovered ? "800" : "600"}
+                        >
+                          {labelText}
+                        </text>
+                      )}
+                    </>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </g>
+  );
+}

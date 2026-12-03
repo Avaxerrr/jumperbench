@@ -1,0 +1,500 @@
+import type {
+  BoardKind,
+  BoardSizeMode,
+  BoardSpec,
+  BoardVisual,
+  PinInput,
+  PinRole,
+  PinSide,
+  WireSpec,
+  WiringSpecInput,
+} from "./schema.js";
+import { getDefaultPinsForKind } from "./components.js";
+import { parsePinRef } from "./schema.js";
+
+function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
+  return JSON.parse(JSON.stringify(spec)) as WiringSpecInput;
+}
+
+function toPinObject(pin: PinInput): Exclude<PinInput, string> {
+  if (typeof pin === "string") {
+    return { id: pin, label: pin };
+  }
+  return { ...pin };
+}
+
+function slugId(raw: string, fallback: string): string {
+  const clean = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 20);
+  return clean || fallback;
+}
+
+export function generateUniqueBoardId(spec: WiringSpecInput, baseName: string): string {
+  const existing = new Set(spec.boards.map((b) => b.id));
+  const base = slugId(baseName, "part");
+  if (!existing.has(base)) return base;
+  let n = 2;
+  while (existing.has(`${base}_${n}`)) n++;
+  return `${base}_${n}`;
+}
+
+export function generateUniquePinId(board: BoardSpec, baseLabel: string): string {
+  const existing = new Set<string>();
+  const sides: PinSide[] = ["left", "right", "top", "bottom"];
+  const pins = board.pins ?? getDefaultPinsForKind(board.kind ?? "module") ?? {};
+  for (const side of sides) {
+    for (const p of pins[side] ?? []) {
+      existing.add(typeof p === "string" ? p : p.id);
+    }
+  }
+  const base =
+    baseLabel
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "_")
+      .replace(/^_|_$/g, "") || "PIN";
+  if (!existing.has(base)) return base;
+  let n = 2;
+  while (existing.has(`${base}_${n}`)) n++;
+  return `${base}_${n}`;
+}
+
+export function updateBenchMeta(
+  spec: WiringSpecInput,
+  patch: { title?: string; description?: string },
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  if (patch.title !== undefined && patch.title.trim()) {
+    next.title = patch.title.trim();
+  }
+  if (patch.description !== undefined) {
+    next.description = patch.description.trim() || undefined;
+  }
+  return next;
+}
+
+export function addBoardToSpec(
+  spec: WiringSpecInput,
+  board: Omit<BoardSpec, "id"> & { id?: string },
+): { spec: WiringSpecInput; boardId: string } {
+  const next = cloneSpec(spec);
+  const existing = new Set(next.boards.map((b) => b.id));
+  const boardId =
+    board.id && !existing.has(board.id)
+      ? board.id
+      : generateUniqueBoardId(next, board.name ?? board.kind ?? "part");
+  next.boards.push({ ...board, id: boardId });
+  return { spec: next, boardId };
+}
+
+/** Swaps left and right pin arrays on a board/part while keeping all attached wires intact. */
+export function flipBoardPinsInSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const board = next.boards.find((b) => b.id === boardId);
+  if (!board) return spec;
+  const defaultPins = getDefaultPinsForKind(board.kind ?? "module");
+  const pins = board.pins ?? (defaultPins ? JSON.parse(JSON.stringify(defaultPins)) : {});
+  const oldLeft = pins.left;
+  const oldRight = pins.right;
+  pins.left = oldRight;
+  pins.right = oldLeft;
+  board.pins = pins;
+  return next;
+}
+
+export function removeBoardFromSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+): WiringSpecInput {
+  return removeBoardsFromSpec(spec, [boardId]);
+}
+
+export function removeBoardsFromSpec(
+  spec: WiringSpecInput,
+  boardIds: readonly string[],
+): WiringSpecInput {
+  const toRemove = new Set(boardIds);
+  if (toRemove.size === 0) return spec;
+  const next = cloneSpec(spec);
+  next.boards = next.boards.filter((b) => !toRemove.has(b.id));
+  next.wires = (next.wires ?? []).filter((w) => {
+    try {
+      const f = parsePinRef(w.from);
+      const t = parsePinRef(w.to);
+      return !toRemove.has(f.boardId) && !toRemove.has(t.boardId);
+    } catch {
+      return true;
+    }
+  });
+  return next;
+}
+
+export function updateBoardInSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+  patch: {
+    name?: string;
+    subtitle?: string;
+    kind?: BoardKind;
+    visual?: BoardVisual;
+    sizeMode?: BoardSizeMode;
+    width?: number;
+    height?: number;
+    voltage?: string;
+    value?: string;
+    polarized?: boolean;
+    color?: string;
+  },
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const target = next.boards.find((b) => b.id === boardId);
+  if (!target) return spec;
+
+  if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
+  if (patch.subtitle !== undefined) target.subtitle = patch.subtitle.trim() || undefined;
+  if (patch.kind !== undefined) target.kind = patch.kind;
+  if (patch.visual !== undefined) target.visual = patch.visual;
+  if (patch.sizeMode !== undefined) target.sizeMode = patch.sizeMode;
+  if (patch.width !== undefined) {
+    target.width = Number.isFinite(patch.width) && patch.width >= 100 ? Math.round(patch.width) : undefined;
+  }
+  if (patch.height !== undefined) {
+    target.height = Number.isFinite(patch.height) && patch.height >= 80 ? Math.round(patch.height) : undefined;
+  }
+  if (patch.voltage !== undefined) target.voltage = patch.voltage.trim() || undefined;
+  if (patch.value !== undefined) target.value = patch.value.trim() || undefined;
+  if (patch.polarized !== undefined) target.polarized = patch.polarized;
+  if (patch.color !== undefined) target.color = patch.color.trim() || undefined;
+  return next;
+}
+
+function ensureBoardPins(board: BoardSpec): NonNullable<BoardSpec["pins"]> {
+  if (!board.pins) {
+    const def = getDefaultPinsForKind(board.kind ?? "module");
+    board.pins = def ? (JSON.parse(JSON.stringify(def)) as NonNullable<BoardSpec["pins"]>) : {};
+  }
+  return board.pins;
+}
+
+export function addPinToBoardInSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+  side: PinSide,
+  pin: {
+    id?: string;
+    label: string;
+    role?: PinRole;
+    voltage?: string;
+    row?: string;
+    unused?: boolean;
+    note?: string;
+  },
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const board = next.boards.find((b) => b.id === boardId);
+  if (!board) return spec;
+  const pins = ensureBoardPins(board);
+
+  const pinId = pin.id?.trim() || generateUniquePinId(board, pin.label);
+  const arr = pins[side] ?? [];
+  arr.push({
+    id: pinId,
+    label: pin.label.trim() || pinId,
+    role: pin.role,
+    voltage: pin.voltage?.trim() || undefined,
+    row: pin.row?.trim() || undefined,
+    unused: pin.unused || undefined,
+    note: pin.note?.trim() || undefined,
+  });
+  pins[side] = arr;
+  return next;
+}
+
+export function updatePinInSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+  pinId: string,
+  patch: {
+    label?: string;
+    role?: PinRole;
+    voltage?: string;
+    row?: string;
+    unused?: boolean;
+    note?: string;
+    side?: PinSide;
+  },
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const board = next.boards.find((b) => b.id === boardId);
+  if (!board) return spec;
+  const pins = ensureBoardPins(board);
+
+  const sides: PinSide[] = ["left", "right", "top", "bottom"];
+  for (const side of sides) {
+    const list = pins[side];
+    if (!list) continue;
+    const idx = list.findIndex((p) => (typeof p === "string" ? p === pinId : p.id === pinId));
+    if (idx < 0) continue;
+
+    const updated = toPinObject(list[idx]!);
+    if (patch.label !== undefined && patch.label.trim()) updated.label = patch.label.trim();
+    if (patch.role !== undefined) updated.role = patch.role;
+    if (patch.voltage !== undefined) updated.voltage = patch.voltage.trim() || undefined;
+    if (patch.row !== undefined) updated.row = patch.row.trim() || undefined;
+    if (patch.unused !== undefined) updated.unused = patch.unused || undefined;
+    if (patch.note !== undefined) updated.note = patch.note.trim() || undefined;
+
+    if (patch.side && patch.side !== side) {
+      list.splice(idx, 1);
+      const dest = pins[patch.side] ?? [];
+      dest.push(updated);
+      pins[patch.side] = dest;
+    } else {
+      list[idx] = updated;
+    }
+    return next;
+  }
+
+  return spec;
+}
+
+/**
+ * Moves a pin to a target board edge (`left` | `right` | `top` | `bottom`) and/or
+ * reorders its slot index within that edge while keeping all connected wires intact.
+ */
+export function reorderPinInSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+  pinId: string,
+  targetSide: PinSide,
+  targetIndex?: number,
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const board = next.boards.find((b) => b.id === boardId);
+  if (!board) return spec;
+  const pins = ensureBoardPins(board);
+
+  const sides: PinSide[] = ["left", "right", "top", "bottom"];
+  let foundSide: PinSide | null = null;
+  let foundIdx = -1;
+  let pinItem: PinInput | null = null;
+
+  for (const side of sides) {
+    const list = pins[side];
+    if (!list) continue;
+    const idx = list.findIndex((p) => (typeof p === "string" ? p === pinId : p.id === pinId));
+    if (idx >= 0) {
+      foundSide = side;
+      foundIdx = idx;
+      pinItem = list[idx]!;
+      break;
+    }
+  }
+
+  if (!foundSide || !pinItem) return spec;
+
+  // Remove from source side
+  const srcList = pins[foundSide]!;
+  srcList.splice(foundIdx, 1);
+  if (srcList.length === 0) {
+    delete pins[foundSide];
+  }
+
+  // Insert into destination side at requested index
+  const destList = pins[targetSide] ?? [];
+  let insertAt = targetIndex ?? destList.length;
+  // When moving down within the same edge, adjust index for the removed slot
+  if (foundSide === targetSide && targetIndex !== undefined && foundIdx < targetIndex) {
+    insertAt = Math.max(0, insertAt - 1);
+  }
+  insertAt = Math.max(0, Math.min(destList.length, insertAt));
+  destList.splice(insertAt, 0, pinItem);
+  pins[targetSide] = destList;
+
+  return next;
+}
+
+export function removePinFromSpec(
+  spec: WiringSpecInput,
+  boardId: string,
+  pinId: string,
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const board = next.boards.find((b) => b.id === boardId);
+  if (!board) return spec;
+  const pins = ensureBoardPins(board);
+
+  const sides: PinSide[] = ["left", "right", "top", "bottom"];
+  for (const side of sides) {
+    const list = pins[side];
+    if (!list) continue;
+    pins[side] = list.filter((p) => (typeof p === "string" ? p !== pinId : p.id !== pinId));
+  }
+
+  const targetRef = `${boardId}.${pinId}`;
+  next.wires = (next.wires ?? []).filter((w) => {
+    try {
+      const f = parsePinRef(w.from);
+      const t = parsePinRef(w.to);
+      return `${f.boardId}.${f.pinId}` !== targetRef && `${t.boardId}.${t.pinId}` !== targetRef;
+    } catch {
+      return true;
+    }
+  });
+  return next;
+}
+
+export function addWireToSpec(
+  spec: WiringSpecInput,
+  wire: Omit<WireSpec, "id"> & { id?: string },
+): { spec: WiringSpecInput; added: boolean; wireId?: string } {
+  if (wire.from === wire.to) {
+    return { spec, added: false };
+  }
+  const next = cloneSpec(spec);
+  const wires = next.wires ?? [];
+
+  // Prevent exact duplicate connection between the same two pins
+  const alreadyExists = wires.some(
+    (w) =>
+      (w.from === wire.from && w.to === wire.to) ||
+      (w.from === wire.to && w.to === wire.from),
+  );
+  if (alreadyExists) {
+    return { spec, added: false };
+  }
+
+  const usedIds = new Set(wires.map((w, i) => w.id ?? `w${i + 1}`));
+  let wireId = wire.id ?? `w${wires.length + 1}`;
+  let n = wires.length + 1;
+  while (usedIds.has(wireId)) {
+    n++;
+    wireId = `w${n}`;
+  }
+
+  wires.push({ ...wire, id: wireId });
+  next.wires = wires;
+  return { spec: next, added: true, wireId };
+}
+
+export function removeWireFromSpec(
+  spec: WiringSpecInput,
+  wireIndexOrId: string | number,
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const wires = next.wires ?? [];
+  if (typeof wireIndexOrId === "number") {
+    wires.splice(wireIndexOrId, 1);
+  } else {
+    next.wires = wires.filter((w, idx) => (w.id ?? `w${idx + 1}`) !== wireIndexOrId);
+  }
+  return next;
+}
+
+/**
+ * Removes multiple wires by ID in a single atomic spec update (e.g. Blender-style Ctrl+RMB knife slice).
+ */
+export function removeWiresFromSpec(
+  spec: WiringSpecInput,
+  wireIds: readonly string[],
+): WiringSpecInput {
+  const drop = new Set(wireIds);
+  if (drop.size === 0) return spec;
+  const next = cloneSpec(spec);
+  const wires = next.wires ?? [];
+  next.wires = wires.filter((w, idx) => !drop.has(w.id ?? `w${idx + 1}`));
+  return next;
+}
+
+function orient2d(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+): number {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+function segmentsIntersect(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): boolean {
+  if (
+    Math.max(ax, bx) < Math.min(cx, dx) ||
+    Math.max(cx, dx) < Math.min(ax, bx) ||
+    Math.max(ay, by) < Math.min(cy, dy) ||
+    Math.max(cy, dy) < Math.min(ay, by)
+  ) {
+    return false;
+  }
+  const o1 = orient2d(ax, ay, bx, by, cx, cy);
+  const o2 = orient2d(ax, ay, bx, by, dx, dy);
+  const o3 = orient2d(cx, cy, dx, dy, ax, ay);
+  const o4 = orient2d(cx, cy, dx, dy, bx, by);
+  if ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) {
+    if ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0)) return true;
+  }
+  // Collinear / endpoint touch tolerance
+  return o1 === 0 || o2 === 0 || o3 === 0 || o4 === 0;
+}
+
+/**
+ * Returns IDs of all routed wires whose polyline intersects a user's knife-cut swipe trail.
+ */
+export function findWiresCrossedByPolyline(
+  wires: ReadonlyArray<{ wire: { id: string }; points: ReadonlyArray<{ x: number; y: number }> }>,
+  trail: ReadonlyArray<{ x: number; y: number }>,
+): string[] {
+  if (trail.length < 2) return [];
+  const hitIds: string[] = [];
+  for (const rw of wires) {
+    const pts = rw.points;
+    if (pts.length < 2) continue;
+    let hit = false;
+    for (let i = 0; i < trail.length - 1 && !hit; i++) {
+      const a = trail[i]!;
+      const b = trail[i + 1]!;
+      for (let j = 0; j < pts.length - 1; j++) {
+        const c = pts[j]!;
+        const d = pts[j + 1]!;
+        if (segmentsIntersect(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y)) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) hitIds.push(rw.wire.id);
+  }
+  return hitIds;
+}
+
+export function updateWireInSpec(
+  spec: WiringSpecInput,
+  wireId: string,
+  patch: { note?: string; label?: string; color?: string; groups?: string[] },
+): WiringSpecInput {
+  const next = cloneSpec(spec);
+  const wires = next.wires ?? [];
+  const target = wires.find((w, idx) => (w.id ?? `w${idx + 1}`) === wireId);
+  if (!target) return spec;
+
+  if (patch.note !== undefined) target.note = patch.note.trim() || undefined;
+  if (patch.label !== undefined) target.label = patch.label.trim() || undefined;
+  if (patch.color !== undefined) target.color = patch.color.trim() || undefined;
+  if (patch.groups !== undefined) target.groups = patch.groups;
+  return next;
+}

@@ -1,0 +1,548 @@
+import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from "./schema.js";
+import { getBoardSilhouette, resolveBoardSilhouette } from "./boardSilhouettes.js";
+import { isFramelessComponentKind } from "./components.js";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PositionedPin {
+  pin: NormalizedPin;
+  /** Exact terminal hole coordinate on board edge */
+  x: number;
+  y: number;
+  /** Direction vector pointing outward from the board edge */
+  dx: number;
+  dy: number;
+  /** Outward routing stub point */
+  stubX: number;
+  stubY: number;
+}
+
+export interface PositionedBoard {
+  board: NormalizedBoard;
+  rect: Rect;
+  headerHeight: number;
+  pins: PositionedPin[];
+}
+
+export interface LayoutMetrics {
+  pinPitch: number;
+  topBottomPitch: number;
+  stubLength: number;
+  canvasPadding: number;
+}
+
+export const DEFAULT_LAYOUT_METRICS: LayoutMetrics = {
+  pinPitch: 28,
+  topBottomPitch: 48,
+  stubLength: 20,
+  canvasPadding: 64,
+};
+
+const CHAR_WIDTH = 7.2;
+
+function estimatePinTextWidth(pin: NormalizedPin): number {
+  const aliasHint = pin.aliases.length > 0 ? ` (${pin.aliases[0]})` : "";
+  const rowHint = pin.row ? ` [${pin.row}]` : "";
+  const full = `${pin.label}${aliasHint}${rowHint}`;
+  return Math.ceil(full.length * CHAR_WIDTH) + 22;
+}
+
+function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
+  width: number;
+  height: number;
+  headerHeight: number;
+} {
+  const isRail = board.kind === "rail";
+  const isFrameless = isFramelessComponentKind(board.kind);
+
+  if (isFrameless) {
+    const leftCount = board.pinsBySide.left.length;
+    const rightCount = board.pinsBySide.right.length;
+    const topCount = board.pinsBySide.top.length;
+    const bottomCount = board.pinsBySide.bottom.length;
+    const maxSide = Math.max(leftCount, rightCount, 1);
+    const labelLen = Math.max(
+      board.name.length,
+      (board.value ?? board.voltage?.raw ?? "").length,
+    );
+    // Upright 9V battery block when terminals are on top
+    if (board.kind === "battery" && topCount > 0) {
+      return { width: 92, height: 96, headerHeight: 0 };
+    }
+    // Upright standing 5mm LED with vertical leads dropping down
+    if (board.kind === "led") {
+      if (bottomCount > 0 && leftCount === 0 && rightCount === 0) {
+        return { width: 96, height: 104, headerHeight: 0 };
+      }
+      return { width: 122, height: 92, headerHeight: 0 };
+    }
+    const width = Math.max(
+      118,
+      Math.min(176, Math.ceil(labelLen * 7.2) + 42),
+      Math.max(topCount, bottomCount) * 34 + 36,
+    );
+    const height = Math.max(70, 40 + (maxSide - 1) * 26 + 24);
+    return { width, height, headerHeight: 0 };
+  }
+
+  const headerHeight = board.subtitle ? (isRail ? 46 : 52) : isRail ? 34 : 38;
+
+  const leftPins = board.pinsBySide.left;
+  const rightPins = board.pinsBySide.right;
+  const topPins = board.pinsBySide.top;
+  const bottomPins = board.pinsBySide.bottom;
+
+  const maxLeftWidth =
+    leftPins.length > 0 ? Math.max(...leftPins.map(estimatePinTextWidth)) : 0;
+  const maxRightWidth =
+    rightPins.length > 0 ? Math.max(...rightPins.map(estimatePinTextWidth)) : 0;
+
+  const sideTextWidth =
+    leftPins.length > 0 && rightPins.length > 0
+      ? maxLeftWidth + maxRightWidth + 28
+      : Math.max(maxLeftWidth, maxRightWidth) + 34;
+
+  const topBottomCount = Math.max(topPins.length, bottomPins.length);
+  const topBottomWidth =
+    topBottomCount > 0 ? topBottomCount * metrics.topBottomPitch + 32 : 0;
+
+  const badgeText = board.value ?? board.voltage?.raw;
+  const titleWidth =
+    Math.ceil(board.name.length * 8.4) +
+    (badgeText ? Math.ceil(badgeText.length * 7.2) + 32 : 0) +
+    46;
+  const subtitleWidth = board.subtitle ? Math.ceil(board.subtitle.length * 6.8) + 32 : 0;
+
+  const minWidth = isRail ? 128 : 176;
+  const autoWidth = Math.ceil(
+    Math.max(minWidth, sideTextWidth, topBottomWidth, titleWidth, subtitleWidth),
+  );
+
+  const silId = resolveBoardSilhouette(board);
+  const silDef = getBoardSilhouette(silId);
+  const props = silDef?.proportions;
+  const effectiveMode = board.sizeMode ?? (props ? "silhouette" : "auto");
+
+  const sideRows = Math.max(leftPins.length, rightPins.length, 1);
+  const topPad = topPins.length > 0 ? 34 : 16;
+  const bottomPad = bottomPins.length > 0 ? 34 : 16;
+  const effectivePitch =
+    effectiveMode === "silhouette" && props?.pinPitch ? props.pinPitch : metrics.pinPitch;
+  const autoBodyHeight = Math.max(
+    44,
+    topPad + bottomPad + (sideRows - 1) * effectivePitch + 24,
+  );
+  const autoHeight = Math.ceil(headerHeight + autoBodyHeight);
+
+  if (effectiveMode === "custom") {
+    const customW = board.customWidth
+      ? Math.max(120, Math.min(800, Math.round(board.customWidth)))
+      : props?.width ?? autoWidth;
+    const customH = board.customHeight
+      ? Math.max(headerHeight + 48, Math.min(1000, Math.round(board.customHeight)))
+      : props?.minHeight ?? autoHeight;
+    return { width: customW, height: customH, headerHeight };
+  }
+
+  if (effectiveMode === "silhouette" && props) {
+    // Preserve authentic physical silhouette proportions (e.g. tall ESP32-S3 vs compact boxy XIAO vs wide Uno)
+    const width = Math.ceil(Math.max(props.width, sideTextWidth, topBottomWidth));
+    const height = Math.ceil(Math.max(props.minHeight, autoHeight));
+    return { width, height, headerHeight };
+  }
+
+  return { width: autoWidth, height: autoHeight, headerHeight };
+}
+
+function selectAnchorBoard(diagram: NormalizedDiagram): NormalizedBoard {
+  const mcu = diagram.boards.find((b) => b.kind === "mcu");
+  if (mcu) return mcu;
+
+  const degree = new Map<string, number>();
+  for (const w of diagram.wires) {
+    degree.set(w.fromBoardId, (degree.get(w.fromBoardId) ?? 0) + 1);
+    degree.set(w.toBoardId, (degree.get(w.toBoardId) ?? 0) + 1);
+  }
+
+  let best = diagram.boards[0]!;
+  let bestDeg = -1;
+  for (const b of diagram.boards) {
+    const d = degree.get(b.id) ?? 0;
+    if (d > bestDeg) {
+      bestDeg = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function computeSideAffinity(
+  board: NormalizedBoard,
+  anchor: NormalizedBoard,
+  diagram: NormalizedDiagram,
+): { side: PinSide; avgAnchorPinIndex: number; wireCount: number } {
+  const counts: Record<PinSide, number> = { left: 0, right: 0, top: 0, bottom: 0 };
+  let indexSum = 0;
+  let total = 0;
+
+  for (const wire of diagram.wires) {
+    let anchorPin: NormalizedPin | null = null;
+    if (wire.fromBoardId === anchor.id && wire.toBoardId === board.id) {
+      anchorPin = diagram.pinMap.get(wire.fromRef) ?? null;
+    } else if (wire.toBoardId === anchor.id && wire.fromBoardId === board.id) {
+      anchorPin = diagram.pinMap.get(wire.toRef) ?? null;
+    }
+    if (anchorPin) {
+      counts[anchorPin.side] += 1;
+      indexSum += anchorPin.index;
+      total += 1;
+    }
+  }
+
+  // Prefer the side of the anchor with most wires connecting to this board
+  let bestSide: PinSide = "right";
+  let bestCount = -1;
+  for (const side of ["right", "left", "bottom", "top"] as const) {
+    if (counts[side] > bestCount) {
+      bestCount = counts[side];
+      bestSide = side;
+    }
+  }
+
+  // If this board has no direct wires to anchor, infer from which side its own pins live on
+  if (total === 0) {
+    if (board.pinsBySide.right.length > 0 && board.pinsBySide.left.length === 0) {
+      bestSide = "left";
+    } else {
+      bestSide = "right";
+    }
+  }
+
+  return {
+    side: bestSide,
+    avgAnchorPinIndex: total > 0 ? indexSum / total : 999,
+    wireCount: total,
+  };
+}
+
+function buildPositionedBoard(
+  board: NormalizedBoard,
+  x: number,
+  y: number,
+  size: { width: number; height: number; headerHeight: number },
+  metrics: LayoutMetrics,
+): PositionedBoard {
+  const rect: Rect = { x, y, width: size.width, height: size.height };
+  const pins: PositionedPin[] = [];
+
+  const leftPins = board.pinsBySide.left;
+  const rightPins = board.pinsBySide.right;
+  const topPins = board.pinsBySide.top;
+  const bottomPins = board.pinsBySide.bottom;
+
+  const isFrameless = isFramelessComponentKind(board.kind);
+  const topPad = topPins.length > 0 ? 34 : 16;
+  const rowPitch = isFrameless ? 26 : metrics.pinPitch;
+
+  const placeSidePins = (sideList: NormalizedPin[], edgeX: number, dx: number) => {
+    if (sideList.length === 0) return;
+    if (isFrameless) {
+      // Vertically center pins neatly on the component symbol body
+      const symbolCenterY = y + size.height / 2 - 4;
+      const totalSpan = (sideList.length - 1) * rowPitch;
+      const startY = symbolCenterY - totalSpan / 2;
+      sideList.forEach((pin, idx) => {
+        const py = Math.round(startY + idx * rowPitch);
+        pins.push({
+          pin,
+          x: edgeX,
+          y: py,
+          dx,
+          dy: 0,
+          stubX: edgeX + dx * metrics.stubLength,
+          stubY: py,
+        });
+      });
+    } else {
+      // Distribute side pins gracefully inside the available vertical rail zone so custom/tall silhouettes stay balanced
+      const railTop = y + size.headerHeight + topPad + 12;
+      const railBottom = y + size.height - (bottomPins.length > 0 ? 36 : 24);
+      const availSpan = Math.max(0, railBottom - railTop);
+      const naturalSpan = (sideList.length - 1) * rowPitch;
+      let startY = railTop;
+      let actualPitch = rowPitch;
+
+      if (sideList.length > 1) {
+        if (naturalSpan > availSpan && availSpan > 0) {
+          // Compress pitch neatly to fit inside a custom-sized board without overflowing
+          actualPitch = Math.max(14, availSpan / (sideList.length - 1));
+        } else if (availSpan - naturalSpan > 36) {
+          // On tall official silhouettes with fewer wired pins, center pins cleanly along the header rail
+          actualPitch = Math.min(34, Math.max(rowPitch, availSpan / (sideList.length + 1)));
+          const usedSpan = (sideList.length - 1) * actualPitch;
+          startY = railTop + (availSpan - usedSpan) / 2;
+        }
+      } else if (availSpan > 40) {
+        startY = railTop + availSpan * 0.3;
+      }
+
+      sideList.forEach((pin, idx) => {
+        const py = Math.round(startY + idx * actualPitch);
+        pins.push({
+          pin,
+          x: edgeX,
+          y: py,
+          dx,
+          dy: 0,
+          stubX: edgeX + dx * metrics.stubLength,
+          stubY: py,
+        });
+      });
+    }
+  };
+
+  placeSidePins(leftPins, x, -1);
+  placeSidePins(rightPins, x + size.width, 1);
+
+  if (topPins.length > 0) {
+    const pitch = isFrameless ? 28 : metrics.topBottomPitch;
+    const span = (topPins.length - 1) * pitch;
+    const startX = x + (size.width - span) / 2;
+    topPins.forEach((pin, idx) => {
+      const px = Math.round(startX + idx * pitch);
+      pins.push({
+        pin,
+        x: px,
+        y,
+        dx: 0,
+        dy: -1,
+        stubX: px,
+        stubY: y - metrics.stubLength,
+      });
+    });
+  }
+
+  if (bottomPins.length > 0) {
+    const pitch = isFrameless ? (board.kind === "led" ? 20 : 28) : metrics.topBottomPitch;
+    const span = (bottomPins.length - 1) * pitch;
+    const startX = x + (size.width - span) / 2;
+    bottomPins.forEach((pin, idx) => {
+      const px = Math.round(startX + idx * pitch);
+      pins.push({
+        pin,
+        x: px,
+        y: y + size.height,
+        dx: 0,
+        dy: 1,
+        stubX: px,
+        stubY: y + size.height + metrics.stubLength,
+      });
+    });
+  }
+
+  return {
+    board,
+    rect,
+    headerHeight: size.headerHeight,
+    pins,
+  };
+}
+
+export interface BoardPlacementResult {
+  boards: PositionedBoard[];
+  pinPositions: Map<string, PositionedPin>;
+  width: number;
+  height: number;
+}
+
+/**
+ * Automatically sizes and positions boards into non-overlapping columns/rows
+ * with barycenter vertical sorting to minimize wire crossings.
+ */
+export function layoutBoards(
+  diagram: NormalizedDiagram,
+  metrics: LayoutMetrics = DEFAULT_LAYOUT_METRICS,
+  boardPositionOverrides?: Record<string, Point>,
+): BoardPlacementResult {
+  const sizes = new Map<string, { width: number; height: number; headerHeight: number }>();
+  for (const board of diagram.boards) {
+    sizes.set(board.id, measureBoardSize(board, metrics));
+  }
+
+  const anchor = selectAnchorBoard(diagram);
+
+  const leftCol: Array<{ board: NormalizedBoard; order: number }> = [];
+  const centerCol: Array<{ board: NormalizedBoard; order: number }> = [];
+  const rightCol: Array<{ board: NormalizedBoard; order: number }> = [];
+  const topRow: Array<{ board: NormalizedBoard; order: number }> = [];
+  const bottomRow: Array<{ board: NormalizedBoard; order: number }> = [];
+
+  for (const board of diagram.boards) {
+    if (board.id === anchor.id) {
+      if (board.position === "left") {
+        leftCol.push({ board, order: 0 });
+      } else if (board.position === "right") {
+        rightCol.push({ board, order: 0 });
+      } else {
+        centerCol.push({ board, order: 0 });
+      }
+      continue;
+    }
+
+    if (board.position === "left") {
+      leftCol.push({ board, order: computeSideAffinity(board, anchor, diagram).avgAnchorPinIndex });
+    } else if (board.position === "center") {
+      centerCol.push({ board, order: computeSideAffinity(board, anchor, diagram).avgAnchorPinIndex });
+    } else if (board.position === "right") {
+      rightCol.push({ board, order: computeSideAffinity(board, anchor, diagram).avgAnchorPinIndex });
+    } else if (board.position === "top") {
+      topRow.push({ board, order: 0 });
+    } else if (board.position === "bottom") {
+      bottomRow.push({ board, order: 0 });
+    } else {
+      const affinity = computeSideAffinity(board, anchor, diagram);
+      if (affinity.side === "left") {
+        leftCol.push({ board, order: affinity.avgAnchorPinIndex });
+      } else if (affinity.side === "top") {
+        topRow.push({ board, order: affinity.avgAnchorPinIndex });
+      } else if (affinity.side === "bottom") {
+        bottomRow.push({ board, order: affinity.avgAnchorPinIndex });
+      } else {
+        rightCol.push({ board, order: affinity.avgAnchorPinIndex });
+      }
+    }
+  }
+
+  leftCol.sort((a, b) => a.order - b.order);
+  centerCol.sort((a, b) => a.order - b.order);
+  rightCol.sort((a, b) => a.order - b.order);
+
+  // Build active horizontal columns (drop empty ones cleanly)
+  const columns = [leftCol, centerCol, rightCol].filter((col) => col.length > 0);
+
+  const wireCount = diagram.wires.length;
+  const colGutter = Math.min(240, Math.max(132, 88 + wireCount * 7));
+  const rowGap = 54;
+
+  const colWidths = columns.map((col) =>
+    Math.max(...col.map((item) => sizes.get(item.board.id)!.width)),
+  );
+  const colHeights = columns.map((col) =>
+    col.reduce((sum, item, idx) => {
+      const h = sizes.get(item.board.id)!.height;
+      return sum + h + (idx > 0 ? rowGap : 0);
+    }, 0),
+  );
+
+  const topRowHeight =
+    topRow.length > 0
+      ? Math.max(...topRow.map((item) => sizes.get(item.board.id)!.height)) + 84
+      : 0;
+
+  const maxColHeight = colHeights.length > 0 ? Math.max(...colHeights) : 0;
+  const totalMainWidth =
+    colWidths.reduce((sum, w) => sum + w, 0) + Math.max(0, columns.length - 1) * colGutter;
+
+  const positioned: PositionedBoard[] = [];
+  const pinPositions = new Map<string, PositionedPin>();
+
+  const registerBoard = (pb: PositionedBoard) => {
+    positioned.push(pb);
+    for (const p of pb.pins) {
+      pinPositions.set(p.pin.ref, p);
+    }
+  };
+
+  // Place top row centered above main columns
+  if (topRow.length > 0) {
+    const topWidth =
+      topRow.reduce((sum, item) => sum + sizes.get(item.board.id)!.width, 0) +
+      Math.max(0, topRow.length - 1) * 64;
+    let curX = metrics.canvasPadding + Math.max(0, (totalMainWidth - topWidth) / 2);
+    for (const item of topRow) {
+      const sz = sizes.get(item.board.id)!;
+      registerBoard(buildPositionedBoard(item.board, curX, metrics.canvasPadding, sz, metrics));
+      curX += sz.width + 64;
+    }
+  }
+
+  // Place main columns vertically centered relative to the tallest column
+  let curColX = metrics.canvasPadding;
+  columns.forEach((col, colIdx) => {
+    const colW = colWidths[colIdx]!;
+    const colH = colHeights[colIdx]!;
+    let curY = metrics.canvasPadding + topRowHeight + Math.floor((maxColHeight - colH) / 2);
+
+    for (const item of col) {
+      const sz = sizes.get(item.board.id)!;
+      const offsetX = curColX + Math.floor((colW - sz.width) / 2);
+      registerBoard(buildPositionedBoard(item.board, offsetX, curY, sz, metrics));
+      curY += sz.height + rowGap;
+    }
+
+    curColX += colW + colGutter;
+  });
+
+  // Place bottom row centered beneath main columns
+  if (bottomRow.length > 0) {
+    const bottomWidth =
+      bottomRow.reduce((sum, item) => sum + sizes.get(item.board.id)!.width, 0) +
+      Math.max(0, bottomRow.length - 1) * 64;
+    let curX = metrics.canvasPadding + Math.max(0, (totalMainWidth - bottomWidth) / 2);
+    const bottomY = metrics.canvasPadding + topRowHeight + maxColHeight + 84;
+    for (const item of bottomRow) {
+      const sz = sizes.get(item.board.id)!;
+      registerBoard(buildPositionedBoard(item.board, curX, bottomY, sz, metrics));
+      curX += sz.width + 64;
+    }
+  }
+
+  // Apply any user drag position overrides cleanly while preserving exact pin coordinates
+  if (boardPositionOverrides && Object.keys(boardPositionOverrides).length > 0) {
+    const overridden: PositionedBoard[] = [];
+    pinPositions.clear();
+    for (const pb of positioned) {
+      const ov = boardPositionOverrides[pb.board.id];
+      const sz = sizes.get(pb.board.id)!;
+      const nextPb = ov
+        ? buildPositionedBoard(
+            pb.board,
+            Math.max(metrics.canvasPadding, Math.round(ov.x)),
+            Math.max(metrics.canvasPadding, Math.round(ov.y)),
+            sz,
+            metrics,
+          )
+        : pb;
+      overridden.push(nextPb);
+      for (const p of nextPb.pins) {
+        pinPositions.set(p.pin.ref, p);
+      }
+    }
+    positioned.length = 0;
+    positioned.push(...overridden);
+  }
+
+  let maxX = 0;
+  let maxY = 0;
+  for (const pb of positioned) {
+    maxX = Math.max(maxX, pb.rect.x + pb.rect.width);
+    maxY = Math.max(maxY, pb.rect.y + pb.rect.height);
+  }
+
+  return {
+    boards: positioned,
+    pinPositions,
+    width: Math.ceil(Math.max(640, maxX + metrics.canvasPadding)),
+    height: Math.ceil(Math.max(420, maxY + metrics.canvasPadding)),
+  };
+}

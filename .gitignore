@@ -1,0 +1,9 @@
+node_modules/
+dist/
+packages/server/assets/
+*.tgz
+*.tsbuildinfo
+.jumperbench-data/
+*.local.html
+.DS_Store
+Thumbs.db

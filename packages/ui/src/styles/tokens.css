@@ -1,0 +1,223 @@
+/* ============================================================================
+ * JumperBench Hardware Tool Palettes (Temporary 3-theme preview switcher)
+ * 1. eda  — Pro EDA Charcoal (neutral zinc + amber-copper hardware accent)
+ * 2. mono — Monochrome Studio (pure black/white so PCBs & wires pop)
+ * 3. warm — Warm Workbench (warm graphite/vellum + PCB emerald accent)
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+  /* Default: Pro EDA Charcoal (Light) */
+  --jb-bg: #f4f4f5;
+  --jb-surface: #ffffff;
+  --jb-surface-alt: #f0f0f2;
+  --jb-surface-hover: #e4e4e7;
+  --jb-glass: rgba(255, 255, 255, 0.9);
+  --jb-text: #18181b;
+  --jb-text-muted: #52525b;
+  --jb-text-subtle: #71717a;
+  --jb-border: #e4e4e7;
+  --jb-border-strong: #d4d4d8;
+  --jb-accent: #18181b;
+  --jb-accent-hover: #27272a;
+  --jb-accent-fg: #ffffff;
+  --jb-accent-soft: #fef3c7;
+  --jb-accent-ring: rgba(217, 119, 6, 0.25);
+  --jb-accent-text: #b45309;
+  --jb-logo-bg: #18181b;
+  --jb-logo-fg: #f59e0b;
+  --jb-danger-bg: #fef2f2;
+  --jb-danger-border: #fecaca;
+  --jb-danger-text: #b91c1c;
+  --jb-warn-bg: #fffbeb;
+  --jb-warn-border: #fde68a;
+  --jb-warn-text: #b45309;
+  --jb-success: #15803d;
+  --jb-success-soft: #dcfce7;
+  --jb-grid-dot: #d4d4d8;
+  --jb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --jb-shadow: 0 4px 12px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --jb-shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --jb-font: var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --jb-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 1. Pro EDA Charcoal — Dark */
+:root[data-theme="dark"],
+:root[data-theme="dark"][data-palette="eda"] {
+  color-scheme: dark;
+  --jb-bg: #111113;
+  --jb-surface: #17171a;
+  --jb-surface-alt: #202024;
+  --jb-surface-hover: #2a2a30;
+  --jb-glass: rgba(23, 23, 26, 0.9);
+  --jb-text: #f4f4f5;
+  --jb-text-muted: #a1a1aa;
+  --jb-text-subtle: #71717a;
+  --jb-border: #26262b;
+  --jb-border-strong: #36363e;
+  --jb-accent: #f59e0b;
+  --jb-accent-hover: #fbbf24;
+  --jb-accent-fg: #111113;
+  --jb-accent-soft: rgba(245, 158, 11, 0.14);
+  --jb-accent-ring: rgba(245, 158, 11, 0.28);
+  --jb-accent-text: #fbbf24;
+  --jb-logo-bg: #27272a;
+  --jb-logo-fg: #f59e0b;
+  --jb-danger-bg: rgba(127, 29, 29, 0.32);
+  --jb-danger-border: #7f1d1d;
+  --jb-danger-text: #fca5a5;
+  --jb-warn-bg: rgba(120, 53, 15, 0.34);
+  --jb-warn-border: #78350f;
+  --jb-warn-text: #fcd34d;
+  --jb-success: #22c55e;
+  --jb-success-soft: rgba(34, 197, 94, 0.14);
+  --jb-grid-dot: #27272e;
+  --jb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --jb-shadow: 0 8px 20px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --jb-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* 2. Monochrome Studio — Light */
+:root[data-theme="light"][data-palette="mono"] {
+  --jb-bg: #f7f7f7;
+  --jb-surface: #ffffff;
+  --jb-surface-alt: #f2f2f2;
+  --jb-surface-hover: #e5e5e5;
+  --jb-glass: rgba(255, 255, 255, 0.92);
+  --jb-text: #09090b;
+  --jb-text-muted: #525252;
+  --jb-text-subtle: #737373;
+  --jb-border: #e5e5e5;
+  --jb-border-strong: #d4d4d4;
+  --jb-accent: #09090b;
+  --jb-accent-hover: #262626;
+  --jb-accent-fg: #ffffff;
+  --jb-accent-soft: #efefef;
+  --jb-accent-ring: rgba(9, 9, 11, 0.16);
+  --jb-accent-text: #09090b;
+  --jb-logo-bg: #09090b;
+  --jb-logo-fg: #ffffff;
+  --jb-grid-dot: #d4d4d4;
+}
+
+/* 2. Monochrome Studio — Dark */
+:root[data-theme="dark"][data-palette="mono"] {
+  --jb-bg: #0a0a0a;
+  --jb-surface: #121212;
+  --jb-surface-alt: #1b1b1b;
+  --jb-surface-hover: #262626;
+  --jb-glass: rgba(18, 18, 18, 0.92);
+  --jb-text: #fafafa;
+  --jb-text-muted: #a3a3a3;
+  --jb-text-subtle: #737373;
+  --jb-border: #242424;
+  --jb-border-strong: #363636;
+  --jb-accent: #fafafa;
+  --jb-accent-hover: #e5e5e5;
+  --jb-accent-fg: #0a0a0a;
+  --jb-accent-soft: rgba(255, 255, 255, 0.1);
+  --jb-accent-ring: rgba(255, 255, 255, 0.22);
+  --jb-accent-text: #fafafa;
+  --jb-logo-bg: #fafafa;
+  --jb-logo-fg: #0a0a0a;
+  --jb-grid-dot: #232323;
+}
+
+/* 3. Warm Workbench — Light */
+:root[data-theme="light"][data-palette="warm"] {
+  --jb-bg: #f3f0e8;
+  --jb-surface: #fbfaf7;
+  --jb-surface-alt: #ece7dc;
+  --jb-surface-hover: #e1dacb;
+  --jb-glass: rgba(251, 250, 247, 0.92);
+  --jb-text: #1c1917;
+  --jb-text-muted: #57534e;
+  --jb-text-subtle: #78716c;
+  --jb-border: #dfd8cb;
+  --jb-border-strong: #cbc2b2;
+  --jb-accent: #059669;
+  --jb-accent-hover: #047857;
+  --jb-accent-fg: #ffffff;
+  --jb-accent-soft: rgba(5, 150, 105, 0.12);
+  --jb-accent-ring: rgba(5, 150, 105, 0.24);
+  --jb-accent-text: #047857;
+  --jb-logo-bg: #065f46;
+  --jb-logo-fg: #ecfdf5;
+  --jb-grid-dot: #d0c8b8;
+}
+
+/* 3. Warm Workbench — Dark */
+:root[data-theme="dark"][data-palette="warm"] {
+  --jb-bg: #141311;
+  --jb-surface: #1b1916;
+  --jb-surface-alt: #24211d;
+  --jb-surface-hover: #2f2b25;
+  --jb-glass: rgba(27, 25, 22, 0.92);
+  --jb-text: #f5f2eb;
+  --jb-text-muted: #b0a89c;
+  --jb-text-subtle: #7f776b;
+  --jb-border: #2c2823;
+  --jb-border-strong: #3f3932;
+  --jb-accent: #10b981;
+  --jb-accent-hover: #34d399;
+  --jb-accent-fg: #052e16;
+  --jb-accent-soft: rgba(16, 185, 129, 0.14);
+  --jb-accent-ring: rgba(16, 185, 129, 0.28);
+  --jb-accent-text: #34d399;
+  --jb-logo-bg: #064e3b;
+  --jb-logo-fg: #34d399;
+  --jb-grid-dot: #2b2721;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--jb-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--jb-border-strong);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--jb-text-subtle);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Fallback styling for any native select/option */
+select option,
+select optgroup {
+  background-color: var(--jb-surface);
+  color: var(--jb-text);
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 540px;
+  background: var(--jb-bg);
+  color: var(--jb-text);
+  font-family: var(--jb-font);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}

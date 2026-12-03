@@ -1,0 +1,105 @@
+{
+  "version": "1.0",
+  "id": "arduino-battery-led-transistor",
+  "title": "9V Battery + Arduino + Resistor/LED + Transistor Driver",
+  "description": "Bench example demonstrating power sources, discrete resistors (auto 4-band colors), LEDs, capacitors, diodes, and transistors.",
+  "boards": [
+    {
+      "id": "bat",
+      "name": "9V Battery",
+      "kind": "battery",
+      "voltage": "9V",
+      "value": "9V",
+      "position": "left",
+      "pins": {
+        "top": [
+          { "id": "POS", "label": "+", "role": "power_vin", "voltage": "9V" },
+          { "id": "NEG", "label": "-", "role": "gnd" }
+        ]
+      }
+    },
+    {
+      "id": "uno",
+      "name": "Arduino Uno",
+      "subtitle": "5V Logic MCU",
+      "kind": "mcu",
+      "voltage": "5V",
+      "position": "center",
+      "pins": {
+        "left": [
+          { "id": "VIN", "label": "VIN", "role": "power_vin" },
+          { "id": "GND_IN", "label": "GND", "role": "gnd" }
+        ],
+        "right": [
+          { "id": "5V", "label": "5V", "role": "power_5v" },
+          { "id": "D9", "label": "D9 (PWM)", "role": "pwm" },
+          { "id": "D2", "label": "D2", "role": "gpio" },
+          { "id": "GND", "label": "GND", "role": "gnd" }
+        ]
+      }
+    },
+    {
+      "id": "cap1",
+      "name": "Decoupling Cap",
+      "kind": "capacitor",
+      "value": "100µF",
+      "polarized": true,
+      "position": "right",
+      "pins": {
+        "left": [
+          { "id": "POS", "label": "+", "role": "other" },
+          { "id": "NEG", "label": "-", "role": "other" }
+        ]
+      }
+    },
+    {
+      "id": "r1",
+      "name": "LED Resistor",
+      "kind": "resistor",
+      "value": "220Ω",
+      "position": "right",
+      "pins": {
+        "left": [{ "id": "A", "label": "1", "role": "other" }],
+        "right": [{ "id": "B", "label": "2", "role": "other" }]
+      }
+    },
+    {
+      "id": "led1",
+      "name": "Status LED",
+      "kind": "led",
+      "value": "Red",
+      "polarized": true,
+      "position": "right",
+      "pins": {
+        "bottom": [
+          { "id": "A", "label": "+ (A)", "role": "other" },
+          { "id": "K", "label": "- (K)", "role": "other" }
+        ]
+      }
+    },
+    {
+      "id": "btn1",
+      "name": "Start Button",
+      "kind": "button",
+      "value": "Tactile",
+      "position": "right",
+      "pins": {
+        "left": [
+          { "id": "A", "label": "1", "role": "gpio" },
+          { "id": "B", "label": "2", "role": "gnd" }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    { "from": "bat.POS", "to": "uno.VIN", "color": "5v", "groups": ["Power"], "note": "9V feeds Uno onboard regulator via VIN" },
+    { "from": "bat.NEG", "to": "uno.GND_IN", "color": "gnd", "groups": ["Power"] },
+    { "from": "uno.5V", "to": "cap1.POS", "color": "5v", "groups": ["Power"], "note": "Long leg (+) to 5V" },
+    { "from": "uno.GND", "to": "cap1.NEG", "color": "gnd", "groups": ["Power"], "note": "Striped leg (-) to GND" },
+    { "from": "uno.D9", "to": "r1.A", "color": "green", "groups": ["LED"], "note": "PWM output through 220Ω resistor" },
+    { "from": "r1.B", "to": "led1.A", "color": "yellow", "groups": ["LED"], "note": "Current-limited feed to LED Anode (+)" },
+    { "from": "led1.K", "to": "uno.GND", "color": "gnd", "groups": ["LED"], "note": "LED Cathode (-) return to GND" },
+    { "from": "uno.D2", "to": "btn1.A", "color": "blue", "groups": ["Button"], "note": "Use INPUT_PULLUP in firmware" },
+    { "from": "btn1.B", "to": "uno.GND", "color": "gnd", "groups": ["Button"] }
+  ]
+}

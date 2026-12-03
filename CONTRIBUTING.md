@@ -1,0 +1,161 @@
+# Contributing to JumperBench
+
+Thanks for your interest in improving **JumperBench**! JumperBench is designed around **open registries** in `@jumperbench/core` so you can add new physical board silhouettes, electronic components, and safety rules cleanly without editing giant `switch` statements or UI boilerplate.
+
+---
+
+## Workspace Layout
+
+JumperBench is a 3-package TypeScript npm workspace:
+
+```text
+jumperbench/
+├── packages/
+│   ├── core/          # @jumperbench/core — schemas, open registries, layout, orthogonal A* router, safety linter, net tracer, SVG/Markdown renderers
+│   │   └── src/
+│   │       ├── silhouettes/   # Physical PCB silhouettes (esp32.ts, arduino.ts, modules.ts, registry.ts)
+│   │       ├── components.ts  # Built-in + registerComponent() registry & default pins
+│   │       ├── componentGlyphs.ts # Frameless discrete SVG graphics
+│   │       ├── safety.ts      # Built-in + registerSafetyRule() registry
+│   │       ├── layout.ts      # Auto-sizing & drag overrides
+│   │       └── router.ts      # Orthogonal Manhattan A* wire router
+│   ├── ui/            # @jumperbench/ui — Preact + Vite single-file interactive workbench
+│   │   └── src/
+│   │       ├── components/canvas/ # Modular SVG layers & pointer/zoom hook
+│   │       ├── state/         # History (Undo/Redo), Lenses (Workbench/Build/Trace), diagram state
+│   │       └── styles/        # Split CSS (tokens, layout, canvas, modals)
+│   └── server/        # jumperbench — MCP Apps server, CLI, live SSE server, standalone HTML builder
+└── examples/          # Ready-to-open JSON wiring specs
+```
+
+---
+
+## Local Development
+
+Requires **Node.js ≥ 20** and **npm ≥ 10**.
+
+```bash
+npm install
+npm run build        # Builds core -> ui -> copies viewer.html -> builds server
+npm run typecheck    # Strict TypeScript check across all 3 packages
+npm test             # Runs Vitest core + MCP server E2E test suites
+```
+
+Preview any example in a live hot-reloading browser window:
+
+```bash
+node packages/server/dist/cli.js serve examples/esp32-s3-tft-weather.json --port 4173 --watch
+```
+
+---
+
+## Extensibility Recipes
+
+Every registry lives in `@jumperbench/core` and automatically propagates to the UI modals, SVG export, and MCP `get_jumperbench_reference` tool.
+
+### 1. Add a Physical Board Silhouette (`registerBoardSilhouette`)
+
+Add your silhouette to a file in `packages/core/src/silhouettes/` (or register it at runtime in a plugin) and import it in `packages/core/src/silhouettes/index.ts`:
+
+```ts
+import { registerBoardSilhouette } from "@jumperbench/core";
+
+registerBoardSilhouette({
+  id: "teensy-4",
+  label: "Teensy 4.0 / 4.1 (Green PCB + USB)",
+  priority: 85,
+  match: (_board, searchText) => /teensy/i.test(searchText),
+  style: () => ({
+    darkSurface: true,
+    headerText: "#ECFDF5",
+    badgeBg: "rgba(255,255,255,0.18)",
+    badgeText: "#FFFFFF",
+    pinLabelColor: "#F0FDF4",
+  }),
+  render: (pb) => {
+    const { x, y, width, height } = pb.rect;
+    return [
+      `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6" fill="#065F46" stroke="#10B981" stroke-width="2" />`,
+      `<rect x="${x + width / 2 - 14}" y="${y - 5}" width="28" height="12" rx="2" fill="#CBD5E1" stroke="#475569" stroke-width="1.2" />`,
+    ].join("");
+  },
+});
+```
+
+It immediately appears in **Edit Part → Physical Silhouette** and auto-detects when any board name contains `"Teensy"`.
+
+---
+
+### 2. Add a Custom Electronic Component (`registerComponent`)
+
+Register a frameless discrete component (or boxed module) with default pins, a custom SVG graphic, and `+ Add Part` palette templates:
+
+```ts
+import { registerComponent } from "@jumperbench/core";
+
+registerComponent({
+  kind: "inductor",
+  label: "Inductor / Coil",
+  frameless: true,
+  defaultPins: { left: ["A"], right: ["B"] },
+  renderGlyph: (pb) => {
+    const { x, y, width, height } = pb.rect;
+    const cy = y + height / 2;
+    const cx = x + width / 2;
+    return `<path d="M ${x + 12} ${cy} H ${cx - 24} Q ${cx - 16} ${cy - 16} ${cx - 8} ${cy} Q ${cx} ${cy - 16} ${cx + 8} ${cy} Q ${cx + 16} ${cy - 16} ${cx + 24} ${cy} H ${x + width - 12}" fill="none" stroke="#B45309" stroke-width="3" stroke-linecap="round" />`;
+  },
+  templates: [
+    {
+      templateId: "inductor-100uh",
+      category: "passive",
+      label: "Inductor (100µH)",
+      shortDesc: "Wire-wound coil",
+      defaultValue: "100µH",
+      spec: { name: "Inductor", kind: "inductor", value: "100µH" },
+    },
+  ],
+});
+```
+
+Because `BoardKindSchema` is open, AI specs can immediately emit `{ "id": "l1", "kind": "inductor", "value": "100µH" }` with zero extra boilerplate — pins auto-populate to `A` and `B`, the glyph renders box-free, and it shows up in `+ Add Part` and `get_jumperbench_reference`.
+
+---
+
+### 3. Add a Custom Safety Rule (`registerSafetyRule`)
+
+Safety rules receive the fully normalized `NormalizedDiagram` and return `SafetyIssue[]`:
+
+```ts
+import { registerSafetyRule } from "@jumperbench/core";
+
+registerSafetyRule({
+  id: "i2c-pullup-hint",
+  evaluate(diagram) {
+    const hasI2c = diagram.wires.some(
+      (w) => w.inferredPresetId === "sda" || w.inferredPresetId === "scl",
+    );
+    const hasPullup = diagram.boards.some((b) => b.kind === "resistor");
+    if (!hasI2c || hasPullup) return [];
+    return [
+      {
+        id: "i2c-pullup-reminder",
+        ruleId: "i2c-pullup-hint",
+        severity: "info",
+        title: "Verify I2C Pull-Up Resistors",
+        message: "Ensure your I2C breakout board includes built-in 4.7kΩ pull-ups on SDA/SCL.",
+        wireIds: [],
+        boardIds: [],
+      },
+    ];
+  },
+});
+```
+
+---
+
+## Pull Request Checklist
+
+- Keep changes focused and modular — avoid monolithic files.
+- Add unit tests in `packages/core/src/__tests__/core.test.ts` or `packages/server/src/__tests__/server.test.ts`.
+- Run `npm run build && npm run typecheck && npm test` before opening a PR.
+- Keep MCP tool schemas concise so LLM token overhead remains low.

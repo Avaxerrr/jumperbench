@@ -1,0 +1,495 @@
+.jb-canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--jb-bg);
+  user-select: none;
+  cursor: grab;
+}
+
+.jb-canvas-wrap:active {
+  cursor: grabbing;
+}
+
+.jb-canvas-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Frameless discrete component subtle hover outline */
+.jb-frameless-part .jb-frameless-chrome {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.jb-frameless-part:hover .jb-frameless-chrome {
+  opacity: 1;
+}
+
+/* Floating Frosted-Glass Viewport Dock (bottom-left) */
+.jb-viewport-dock {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--jb-border-strong);
+  box-shadow: var(--jb-shadow);
+  z-index: 18;
+}
+
+.jb-zoom-readout {
+  font-family: var(--jb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--jb-text-muted);
+  min-width: 40px;
+  text-align: center;
+}
+
+/* "Return to Circuit" Recovery Pill (pops up when lost in empty space!) */
+.jb-return-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--jb-accent);
+  background: var(--jb-accent);
+  color: var(--jb-accent-fg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: var(--jb-shadow-lg);
+  z-index: 26;
+  animation: jb-pop-up 0.16s ease-out;
+}
+
+.jb-return-pill:hover {
+  background: var(--jb-accent-hover);
+}
+
+.jb-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--jb-mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+}
+
+@keyframes jb-pop-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.jb-hint-bar {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--jb-border);
+  color: var(--jb-text-subtle);
+  font-size: 11px;
+  pointer-events: none;
+  box-shadow: var(--jb-shadow-sm);
+  white-space: nowrap;
+}
+
+.jb-canvas-credit {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--jb-glass);
+  border: 1px solid var(--jb-border);
+  color: var(--jb-text-subtle);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.85;
+  transition: opacity 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  z-index: 16;
+}
+
+.jb-canvas-credit:hover {
+  opacity: 1;
+  color: var(--jb-text);
+  border-color: var(--jb-border-strong);
+}
+
+.jb-tooltip {
+  position: absolute;
+  right: 14px;
+  top: 56px;
+  max-width: 290px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--jb-border-strong);
+  box-shadow: var(--jb-shadow);
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Floating Layer 2 — Top-Left Collapsible Hover Focus Cluster */
+.jb-float-filter-cluster {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 220px);
+  z-index: 22;
+}
+
+.jb-float-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--jb-border-strong);
+  box-shadow: var(--jb-shadow);
+  max-width: 100%;
+  transition: box-shadow 0.14s ease;
+}
+
+.jb-float-filter-pill-open {
+  max-width: min(460px, calc(100vw - 260px));
+  box-shadow: var(--jb-shadow-lg);
+}
+
+.jb-float-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--jb-border-strong);
+  color: var(--jb-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--jb-shadow-sm);
+  flex-shrink: 0;
+}
+
+.jb-float-chip-btn:hover {
+  color: var(--jb-text);
+  border-color: var(--jb-accent);
+}
+
+.jb-tab-preview {
+  background: var(--jb-surface-hover);
+  color: var(--jb-text);
+  border-color: var(--jb-border-strong);
+}
+
+.jb-float-filter-scroll {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding-bottom: 1px;
+}
+
+.jb-float-filter-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+/* Floating Layer 2 — Top-Right Action Pill (Undo/Redo + Add Part) */
+.jb-float-actions-pill {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--jb-border-strong);
+  box-shadow: var(--jb-shadow);
+  z-index: 22;
+}
+
+.jb-wiring-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 999px;
+  background: var(--jb-accent);
+  color: var(--jb-accent-fg);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--jb-shadow-lg);
+  z-index: 25;
+  white-space: nowrap;
+  max-width: calc(100% - 40px);
+  transition: background 0.12s ease;
+}
+
+.jb-wiring-banner-block {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.jb-wiring-banner-warn {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.jb-wiring-banner-ok {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+/* Tactile SVG pin pad hover & board header action buttons */
+.jb-pin-pad {
+  transition: r 0.12s ease, fill 0.12s ease, stroke 0.12s ease;
+}
+
+.jb-pin-halo {
+  pointer-events: none;
+  animation: jb-pin-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes jb-pin-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.jb-board-hdr-btn:hover rect {
+  fill: rgba(255, 255, 255, 0.3);
+}
+
+/* Rich pin capability pills inside hover tooltip & BoardInfoModal */
+.jb-tooltip-volt {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--jb-surface-alt);
+  border: 1px solid var(--jb-border-strong);
+  color: var(--jb-text-muted);
+}
+
+.jb-tooltip-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.jb-cap-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  font-family: var(--jb-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.jb-cap-pill-muted {
+  background: var(--jb-surface-alt);
+  color: var(--jb-text-muted);
+  border: 1px solid var(--jb-border);
+}
+
+.jb-tooltip-caution {
+  margin-top: 5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--jb-warn-bg);
+  color: var(--jb-warn-text);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.jb-tooltip-verdict {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.jb-tooltip-verdict-block {
+  background: var(--jb-danger-bg);
+  border: 1px solid var(--jb-danger-border);
+  color: var(--jb-danger-text);
+}
+
+.jb-tooltip-verdict-warn {
+  background: var(--jb-warn-bg);
+  border: 1px solid var(--jb-warn-border);
+  color: var(--jb-warn-text);
+}
+
+/* Multi-select board ring, lasso marquee rectangle, and floating multi-select bar */
+.jb-board-selection-ring {
+  fill: var(--jb-accent-soft);
+  stroke: var(--jb-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.jb-marquee-rect {
+  fill: var(--jb-accent-soft);
+  stroke: var(--jb-accent);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 3;
+}
+
+/* Blender-style Ctrl+Right-Drag crimson wire knife swipe trail */
+.jb-knife-glow {
+  stroke: #ef4444;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.28;
+}
+
+.jb-knife-trail {
+  stroke: #ef4444;
+  stroke-width: 2.4;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jb-multiselect-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 10px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--jb-accent);
+  box-shadow: var(--jb-shadow-lg);
+  z-index: 24;
+  white-space: nowrap;
+}
+
+.jb-multiselect-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--jb-accent-text);
+  margin-right: 2px;
+}
+
+.jb-build-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 58px;
+  width: min(580px, calc(100% - 28px));
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--jb-accent);
+  box-shadow: var(--jb-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  z-index: 25;
+}
+
+.jb-trace-bar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid #f59e0b;
+  color: var(--jb-text);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--jb-shadow);
+  z-index: 22;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .jb-hint-bar {
+    display: none;
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "name": "jumperbench",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "JumperBench — Vendor-neutral MCP Apps server, CLI, and HTML/SVG generator for interactive wiring diagrams",
+  "author": {
+    "name": "Avaxerrr",
+    "url": "https://github.com/Avaxerrr"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/Avaxerrr/jumperbench#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Avaxerrr/jumperbench.git",
+    "directory": "packages/server"
+  },
+  "bugs": {
+    "url": "https://github.com/Avaxerrr/jumperbench/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-app",
+    "wiring-diagram",
+    "breadboard",
+    "electronics",
+    "arduino",
+    "esp32",
+    "dupont",
+    "svg",
+    "ai-agents"
+  ],
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "bin": {
+    "jumperbench": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-ui.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@jumperbench/core": "^0.1.0",
+    "@modelcontextprotocol/core": "^2.4.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  }
+}
