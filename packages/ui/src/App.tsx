@@ -13,6 +13,7 @@ import { BoardEditorModal } from "./components/BoardEditorModal.js";
 import { BoardInfoModal } from "./components/BoardInfoModal.js";
 import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
+import { FirmwareModal } from "./components/FirmwareModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SimulateBar } from "./components/SimulateBar.js";
@@ -27,6 +28,7 @@ export function App() {
   const [pendingDropPos, setPendingDropPos] = useState<Point | null>(null);
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [firmwareOpen, setFirmwareOpen] = useState(false);
 
   const {
     bridge,
@@ -284,6 +286,7 @@ export function App() {
         onToggleSafety={() => setSafetyExpanded((v) => !v)}
         onExportSvg={handleExportSvg}
         onExportJson={handleExportJson}
+        onExportFirmware={() => setFirmwareOpen(true)}
         onImportJson={(raw) => importSpecJson(raw)}
         onSyncContext={() => void handleSyncContext()}
       />
@@ -516,6 +519,14 @@ export function App() {
 
       {shortcutsOpen && (
         <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
+      )}
+
+      {firmwareOpen && (
+        <FirmwareModal
+          computed={computed}
+          onClose={() => setFirmwareOpen(false)}
+          onCopied={showToast}
+        />
       )}
 
       {editingPin && editingPinBoard && (

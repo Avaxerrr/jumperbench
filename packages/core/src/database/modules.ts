@@ -9,6 +9,13 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "GY-521 (MPU-6050)",
     revision: "Rev 1.0 · I2C 0x68/0x69",
     silkscreenModel: "GY-521",
+    electrical: {
+      typicalMa: 4,
+      peakMa: 5,
+      defaultI2cAddress: "0x68",
+      altI2cAddress: "0x69",
+      i2cAddrHint: "Tie AD0 to 3.3V on one board to change its address from 0x68 to 0x69",
+    },
     spec: {
       name: "GY-521 (MPU-6050)",
       subtitle: "6-Axis Accel + Gyro · I2C",
@@ -64,6 +71,13 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: '0.96" OLED (SSD1306)',
     revision: "128×64 · I2C 0x3C",
     silkscreenModel: "SSD1306",
+    electrical: {
+      typicalMa: 15,
+      peakMa: 25,
+      defaultI2cAddress: "0x3C",
+      altI2cAddress: "0x3D",
+      i2cAddrHint: "Move the rear address resistor jumper from 0x78 (0x3C) to 0x7A (0x3D) on one OLED",
+    },
     spec: {
       name: '0.96" OLED (SSD1306)',
       subtitle: "128×64 · I2C 0x3C",
@@ -111,6 +125,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: '1.3" IPS TFT (ST7789)',
     revision: "240×240 · SPI · 3.3V",
     silkscreenModel: "ST7789",
+    electrical: { typicalMa: 40, peakMa: 65 },
     spec: {
       name: '1.3" IPS TFT (ST7789)',
       subtitle: "240×240 · SPI · 3.3V Only",
@@ -164,6 +179,13 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "BME280 Breakout",
     revision: "I2C 0x76/0x77 · 3.3V",
     silkscreenModel: "BME280",
+    electrical: {
+      typicalMa: 1,
+      peakMa: 2,
+      defaultI2cAddress: "0x76",
+      altI2cAddress: "0x77",
+      i2cAddrHint: "Pull SDO HIGH (3.3V) on one BME280 to switch its address from 0x76 to 0x77",
+    },
     spec: {
       name: "BME280 Sensor",
       subtitle: "Temp · Humidity · Pressure",
@@ -215,6 +237,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "HC-SR04 Ultrasonic",
     revision: "5V · 2cm–400cm",
     silkscreenModel: "HC-SR04",
+    electrical: { typicalMa: 15, peakMa: 20 },
     spec: {
       name: "HC-SR04 Ultrasonic",
       subtitle: "5V · 2–400 cm Sonar",
@@ -262,6 +285,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "L298N Motor Driver",
     revision: "Dual H-Bridge · 2A/Ch",
     silkscreenModel: "L298N",
+    electrical: { typicalMa: 36, peakMa: 1500 },
     spec: {
       name: "L298N Motor Driver",
       subtitle: "Dual H-Bridge · 7–12V · 2A",
@@ -323,6 +347,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "1-Ch 5V Relay Module",
     revision: "SRD-05VDC-SL-C · 10A",
     silkscreenModel: "SRD-05VDC",
+    electrical: { typicalMa: 5, peakMa: 75 },
     spec: {
       name: "1-Ch 5V Relay",
       subtitle: "SRD-05VDC · 10A Switch",

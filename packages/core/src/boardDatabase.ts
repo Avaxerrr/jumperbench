@@ -1,4 +1,9 @@
-import type { BoardDatabaseEntry, BoardVisual, PinProfileEntry } from "./database/types.js";
+import type {
+  BoardDatabaseEntry,
+  BoardElectricalSpec,
+  BoardVisual,
+  PinProfileEntry,
+} from "./database/types.js";
 import { MCU_DATABASE_ENTRIES } from "./database/mcus.js";
 import { MODULE_DATABASE_ENTRIES } from "./database/modules.js";
 
@@ -24,4 +29,4 @@ export function listBoardDatabaseEntries(): BoardDatabaseEntry[] {
   return [...DB_BY_ID.values()];
 }
 
-export type { BoardDatabaseEntry, BoardVisual, PinProfileEntry };
+export type { BoardDatabaseEntry, BoardElectricalSpec, BoardVisual, PinProfileEntry };

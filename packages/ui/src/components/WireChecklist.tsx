@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { ComputedDiagram, ThemeMode } from "@jumperbench/core";
-import { resolveWireColor } from "@jumperbench/core";
+import { computePowerBudget, resolveWireColor } from "@jumperbench/core";
 import { IconCheckList, IconCpu, IconGithub, IconLocate, IconRotateCcw, IconX } from "./Icons.js";
 
 interface WireChecklistProps {
@@ -218,8 +218,75 @@ export function WireChecklist({
             );
           })}
         </div>
-      ) : (
+      ) : (() => {
+        const powerBudget = computePowerBudget(computed.diagram);
+        return (
         <div class="jb-wire-list">
+          {powerBudget.totalPeakMa > 0 && (
+            <div class="jb-bom-group">
+              <h4 class="jb-popover-section-title">
+                Estimated Power Budget (Datasheet)
+              </h4>
+              <div class="jb-bom-row">
+                <span>Total Bench Draw</span>
+                <strong style={{ fontFamily: "var(--jb-mono)", fontSize: "11.5px" }}>
+                  {powerBudget.totalTypicalMa} mA typ · {powerBudget.totalPeakMa} mA peak
+                </strong>
+              </div>
+              {powerBudget.rails.map((rail) => {
+                const pct = Math.min(100, Math.round((rail.loadPeakMa / Math.max(1, rail.limitMa)) * 100));
+                const barColor = rail.overloadedTypical
+                  ? "#DC2626"
+                  : rail.overloadedPeak
+                    ? "#D97706"
+                    : "#10B981";
+                return (
+                  <div
+                    key={`${rail.sourceBoardId}-${rail.railLabel}`}
+                    class="jb-bom-row"
+                    style={{ flexDirection: "column", alignItems: "stretch", gap: "4px" }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px" }}>
+                      <span style={{ fontWeight: 600 }}>
+                        {rail.sourceName} · {rail.railLabel}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: "var(--jb-mono)",
+                          fontWeight: 700,
+                          color: rail.overloadedTypical
+                            ? "var(--jb-danger-text)"
+                            : rail.overloadedPeak
+                              ? "var(--jb-warn-text)"
+                              : "var(--jb-text-muted)",
+                        }}
+                      >
+                        {rail.loadPeakMa} / {rail.limitMa} mA
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        height: "4px",
+                        borderRadius: "999px",
+                        background: "var(--jb-border)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: "100%",
+                          background: barColor,
+                          borderRadius: "999px",
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div class="jb-bom-group">
             <h4 class="jb-popover-section-title">
               Boards &amp; Parts ({computed.boards.length}) — Click to Locate
@@ -278,7 +345,8 @@ export function WireChecklist({
             ))}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Non-intrusive Developer Attribution Footer */}
       <footer class="jb-sidebar-footer">

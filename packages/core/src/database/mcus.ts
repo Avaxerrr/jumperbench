@@ -11,6 +11,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "ESP32-S3-WROOM-1-N16R8",
     datasheetUrl: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/",
     silkscreenModel: "ESP32-S3-WROOM-1",
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 } },
     spec: {
       name: "ESP32-S3-DevKitC-1 (N16R8)",
       subtitle: "16MB Flash · 8MB PSRAM · Dual USB-C",
@@ -144,6 +145,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "113991054",
     datasheetUrl: "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/",
     silkscreenModel: "XIAO-ESP32C3",
+    electrical: { typicalMa: 50, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
     spec: {
       name: "Seeed XIAO ESP32-C3",
       subtitle: "RISC-V · Wi-Fi/BLE · 14 Pads",
@@ -220,6 +222,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "113991114",
     datasheetUrl: "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/",
     silkscreenModel: "XIAO-ESP32S3",
+    electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
     spec: {
       name: "Seeed XIAO ESP32-S3",
       subtitle: "Dual-Core · 8MB PSRAM · 14 Pads",
@@ -294,6 +297,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "A000066",
     datasheetUrl: "https://docs.arduino.cc/hardware/uno-rev3/",
     silkscreenModel: "UNO R3",
+    electrical: { typicalMa: 45, peakMa: 50, railOutputMaxMa: { "3v3": 50, "5v": 450 } },
     spec: {
       name: "Arduino Uno R3",
       subtitle: "ATmega328P · 5V Logic",
@@ -395,6 +399,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "SC0915",
     datasheetUrl: "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
     silkscreenModel: "RP2040",
+    electrical: { typicalMa: 25, peakMa: 90, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
     spec: {
       name: "Raspberry Pi Pico",
       subtitle: "RP2040 · 3.3V · 40+3 Pads",
@@ -519,6 +524,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "A000005",
     datasheetUrl: "https://docs.arduino.cc/hardware/nano/",
     silkscreenModel: "NANO V3",
+    electrical: { typicalMa: 25, peakMa: 40, railOutputMaxMa: { "3v3": 50, "5v": 450 } },
     spec: {
       name: "Arduino Nano V3",
       subtitle: "ATmega328P · 5V · 30-Pin",
@@ -616,6 +622,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "ESP-WROOM-32",
     datasheetUrl: "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
     silkscreenModel: "ESP-WROOM-32",
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 } },
     spec: {
       name: "ESP32 DevKit V1 (30-Pin)",
       subtitle: "WROOM-32 · 3.3V · Wi-Fi/BT",
@@ -709,6 +716,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "ESP32-C3 SuperMini",
     revision: "Rev 1.0 · 16-Pin",
     silkscreenModel: "ESP32-C3",
+    electrical: { typicalMa: 45, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
     spec: {
       name: "ESP32-C3 SuperMini",
       subtitle: "RISC-V · 16-Pin · USB-C",

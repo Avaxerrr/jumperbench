@@ -41,6 +41,7 @@ interface TopBarProps {
   onToggleSafety: () => void;
   onExportSvg: () => void;
   onExportJson: () => void;
+  onExportFirmware: () => void;
   onImportJson: (rawJson: string) => void;
   onSyncContext: () => void;
 }
@@ -64,6 +65,7 @@ export function TopBar({
   onToggleSafety,
   onExportSvg,
   onExportJson,
+  onExportFirmware,
   onImportJson,
   onSyncContext,
 }: TopBarProps) {
@@ -313,6 +315,19 @@ export function TopBar({
               >
                 <IconImage size={14} />
                 <span>Export Image (.svg)</span>
+              </button>
+              <div class="jb-menu-sep" />
+              <button
+                type="button"
+                class="jb-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  onExportFirmware();
+                }}
+              >
+                <IconCpu size={14} />
+                <span>Export Pin Map (Code)...</span>
               </button>
               {canUpdateContext && (
                 <>

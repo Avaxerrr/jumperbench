@@ -2,6 +2,7 @@ import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire 
 import { isPowerRole } from "./schema.js";
 import { formatOhms, resolveComponentProps } from "./componentSpecs.js";
 import { lookupPinProfile } from "./boardProfiles.js";
+import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
 export type SafetySeverity = "error" | "warning" | "info";
 
@@ -739,6 +740,378 @@ const boardPinConstraintsRule: SafetyRule = {
   },
 };
 
+export interface RailLoadEntry {
+  boardId: string;
+  boardName: string;
+  typicalMa: number;
+  peakMa: number;
+}
+
+export interface RailBudgetSummary {
+  sourceBoardId: string;
+  sourceName: string;
+  railLabel: string;
+  limitMa: number;
+  loadTypicalMa: number;
+  loadPeakMa: number;
+  loads: RailLoadEntry[];
+  wireIds: string[];
+  overloadedTypical: boolean;
+  overloadedPeak: boolean;
+}
+
+export interface PowerBudgetReport {
+  totalTypicalMa: number;
+  totalPeakMa: number;
+  rails: RailBudgetSummary[];
+}
+
+function getBoardCurrentDraw(board: NormalizedBoard): { typicalMa: number; peakMa: number } {
+  const db = getBoardDatabaseEntry(board.template);
+  if (db?.electrical) {
+    return { typicalMa: db.electrical.typicalMa, peakMa: db.electrical.peakMa };
+  }
+  switch (board.kind) {
+    case "servo":
+      return { typicalMa: 100, peakMa: 550 };
+    case "motor":
+      return { typicalMa: 200, peakMa: 800 };
+    case "buzzer":
+      return { typicalMa: 20, peakMa: 30 };
+    case "led":
+      return { typicalMa: 15, peakMa: 20 };
+    case "display":
+      return { typicalMa: 25, peakMa: 50 };
+    case "sensor":
+      return { typicalMa: 5, peakMa: 10 };
+    case "actuator":
+      return { typicalMa: 15, peakMa: 80 };
+    default:
+      return { typicalMa: 0, peakMa: 0 };
+  }
+}
+
+function getRailOutputLimitMa(board: NormalizedBoard, pin: NormalizedPin): { label: string; limitMa: number } | null {
+  if (board.kind === "psu") {
+    const props = resolveComponentProps(board);
+    const maxA = Number(props.maxCurrentA);
+    const limitMa = Number.isFinite(maxA) && maxA > 0 ? Math.round(maxA * 1000) : 2000;
+    return { label: pin.label || "VOUT", limitMa };
+  }
+  if (board.kind === "regulator") {
+    const props = resolveComponentProps(board);
+    const maxMa = Number(props.maxCurrentMa);
+    const limitMa = Number.isFinite(maxMa) && maxMa > 0 ? Math.round(maxMa) : 800;
+    if (/out/i.test(pin.id) || /out/i.test(pin.label)) {
+      return { label: pin.label || "OUT", limitMa };
+    }
+    return null;
+  }
+  if (board.kind === "mcu") {
+    const db = getBoardDatabaseEntry(board.template);
+    const limits = db?.electrical?.railOutputMaxMa;
+    if (pin.role === "power_3v3") {
+      return { label: "3.3V", limitMa: limits?.["3v3"] ?? 300 };
+    }
+    if (pin.role === "power_5v") {
+      return { label: "5V (USB)", limitMa: limits?.["5v"] ?? 500 };
+    }
+  }
+  return null;
+}
+
+/**
+ * Computes a datasheet-grounded power budget across the bench and per positive power source rail.
+ */
+export function computePowerBudget(diagram: NormalizedDiagram): PowerBudgetReport {
+  let totalTypicalMa = 0;
+  let totalPeakMa = 0;
+  for (const board of diagram.boards) {
+    const draw = getBoardCurrentDraw(board);
+    totalTypicalMa += draw.typicalMa;
+    totalPeakMa += draw.peakMa;
+  }
+
+  // Build adjacency graph restricted to positive power pins (plus power bus rails)
+  const adj = new Map<string, Array<{ nextRef: string; wireId: string }>>();
+  for (const w of diagram.wires) {
+    const fp = diagram.pinMap.get(w.fromRef);
+    const tp = diagram.pinMap.get(w.toRef);
+    if (!fp || !tp) continue;
+    if (!isPositivePower(fp) && !isPositivePower(tp)) continue;
+    if (fp.role === "gnd" || tp.role === "gnd") continue;
+    const fa = adj.get(w.fromRef) ?? [];
+    fa.push({ nextRef: w.toRef, wireId: w.id });
+    adj.set(w.fromRef, fa);
+    const ta = adj.get(w.toRef) ?? [];
+    ta.push({ nextRef: w.fromRef, wireId: w.id });
+    adj.set(w.toRef, ta);
+  }
+
+  const rails: RailBudgetSummary[] = [];
+  const seenSourceRails = new Set<string>();
+
+  for (const srcBoard of diagram.boards) {
+    for (const srcPin of srcBoard.pins) {
+      if (!isPositivePower(srcPin)) continue;
+      const railInfo = getRailOutputLimitMa(srcBoard, srcPin);
+      if (!railInfo) continue;
+
+      const railKey = `${srcBoard.id}::${railInfo.label}`;
+      if (seenSourceRails.has(railKey)) continue;
+
+      // Seed BFS with all pins on srcBoard matching this same rail (e.g., 3V3 and 3V3_2)
+      const startPins = srcBoard.pins.filter(
+        (p) => isPositivePower(p) && getRailOutputLimitMa(srcBoard, p)?.label === railInfo.label,
+      );
+      const visitedPins = new Set<string>(startPins.map((p) => p.ref));
+      const queue = startPins.map((p) => p.ref);
+      const wireIds = new Set<string>();
+      const loadBoards = new Map<string, RailLoadEntry>();
+      let hasExternalHigherSupply = false;
+
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        for (const edge of adj.get(cur) ?? []) {
+          wireIds.add(edge.wireId);
+          if (visitedPins.has(edge.nextRef)) continue;
+          visitedPins.add(edge.nextRef);
+          queue.push(edge.nextRef);
+
+          const pin = diagram.pinMap.get(edge.nextRef);
+          if (!pin) continue;
+          const b = diagram.boardMap.get(pin.boardId);
+          if (!b || b.id === srcBoard.id) continue;
+
+          // If a PSU/battery is feeding an MCU's 5V pin, don't blame the MCU's USB rail for external PSU loads
+          if (srcBoard.kind === "mcu" && (b.kind === "psu" || b.kind === "battery")) {
+            hasExternalHigherSupply = true;
+          }
+
+          // Pass through breadboard power rails internally
+          if (b.kind === "rail") {
+            for (const rp of b.pins) {
+              if (isPositivePower(rp) && !visitedPins.has(rp.ref)) {
+                visitedPins.add(rp.ref);
+                queue.push(rp.ref);
+              }
+            }
+            continue;
+          }
+
+          if (!loadBoards.has(b.id)) {
+            const draw = getBoardCurrentDraw(b);
+            if (draw.typicalMa > 0 || draw.peakMa > 0) {
+              loadBoards.set(b.id, {
+                boardId: b.id,
+                boardName: b.name,
+                typicalMa: draw.typicalMa,
+                peakMa: draw.peakMa,
+              });
+            }
+          }
+        }
+      }
+
+      if (loadBoards.size === 0 || hasExternalHigherSupply) continue;
+      seenSourceRails.add(railKey);
+
+      const loads = [...loadBoards.values()];
+      const loadTypicalMa = loads.reduce((s, l) => s + l.typicalMa, 0);
+      const loadPeakMa = loads.reduce((s, l) => s + l.peakMa, 0);
+
+      rails.push({
+        sourceBoardId: srcBoard.id,
+        sourceName: srcBoard.name,
+        railLabel: railInfo.label,
+        limitMa: railInfo.limitMa,
+        loadTypicalMa,
+        loadPeakMa,
+        loads,
+        wireIds: [...wireIds],
+        overloadedTypical: loadTypicalMa > railInfo.limitMa,
+        overloadedPeak: loadPeakMa > railInfo.limitMa,
+      });
+    }
+  }
+
+  return { totalTypicalMa, totalPeakMa, rails };
+}
+
+/** Rule 13: Real-world Power Budget & Onboard Regulator Overload Guardrail */
+const powerBudgetRule: SafetyRule = {
+  id: "power-budget-limit",
+  evaluate(diagram) {
+    const budget = computePowerBudget(diagram);
+    const issues: SafetyIssue[] = [];
+
+    for (const rail of budget.rails) {
+      if (!rail.overloadedTypical && !rail.overloadedPeak) continue;
+      const loadSummary = rail.loads.map((l) => `${l.boardName} (${l.peakMa} mA peak)`).join(", ");
+      const isError = rail.overloadedTypical;
+      issues.push({
+        id: `power-budget-${rail.sourceBoardId}-${rail.railLabel}`,
+        ruleId: this.id,
+        severity: isError ? "error" : "warning",
+        title: `${rail.sourceName} ${rail.railLabel} Power Limit Exceeded`,
+        message: `${rail.sourceName}'s ${rail.railLabel} output is rated for ~${rail.limitMa} mA max, but connected loads (${loadSummary}) draw ${rail.loadTypicalMa} mA typical / ${rail.loadPeakMa} mA peak. Power high-draw loads from an external PSU or buck converter (sharing GND).`,
+        wireIds: rail.wireIds,
+        boardIds: [rail.sourceBoardId, ...rail.loads.map((l) => l.boardId)],
+      });
+    }
+    return issues;
+  },
+};
+
+/** Rule 14: I2C 7-bit Address Collision Detector (aware of AD0 / SDO address pins!) */
+const i2cAddressConflictRule: SafetyRule = {
+  id: "i2c-address-conflict",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+
+    const sdaAdj = new Map<string, Array<{ nextRef: string; wireId: string }>>();
+    const sdaPins: NormalizedPin[] = [];
+    for (const pin of diagram.pinMap.values()) {
+      if (pin.role === "i2c_sda" || /^sda$/i.test(pin.id) || /^sda$/i.test(pin.label)) {
+        sdaPins.push(pin);
+      }
+    }
+
+    for (const w of diagram.wires) {
+      const fp = diagram.pinMap.get(w.fromRef);
+      const tp = diagram.pinMap.get(w.toRef);
+      if (!fp || !tp) continue;
+      const isSdaWire =
+        fp.role === "i2c_sda" ||
+        tp.role === "i2c_sda" ||
+        /^sda$/i.test(fp.id) ||
+        /^sda$/i.test(tp.id);
+      if (!isSdaWire) continue;
+      const fa = sdaAdj.get(w.fromRef) ?? [];
+      fa.push({ nextRef: w.toRef, wireId: w.id });
+      sdaAdj.set(w.fromRef, fa);
+      const ta = sdaAdj.get(w.toRef) ?? [];
+      ta.push({ nextRef: w.fromRef, wireId: w.id });
+      sdaAdj.set(w.toRef, ta);
+    }
+
+    const visited = new Set<string>();
+    const isAddrPinPulledHigh = (board: NormalizedBoard): boolean => {
+      const addrPin = board.pins.find((p) => /^(ad0|sdo|addr|sa0)$/i.test(p.id) || /^(ad0|sdo|addr|sa0)$/i.test(p.label));
+      if (!addrPin) return false;
+      return diagram.wires.some((w) => {
+        if (w.fromRef !== addrPin.ref && w.toRef !== addrPin.ref) return false;
+        const other = diagram.pinMap.get(w.fromRef === addrPin.ref ? w.toRef : w.fromRef);
+        return Boolean(other && isPositivePower(other));
+      });
+    };
+
+    for (const startPin of sdaPins) {
+      if (visited.has(startPin.ref)) continue;
+      const queue = [startPin.ref];
+      visited.add(startPin.ref);
+      const busBoards = new Set<string>();
+      const busWireIds = new Set<string>();
+
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        const p = diagram.pinMap.get(cur);
+        if (p) busBoards.add(p.boardId);
+        for (const e of sdaAdj.get(cur) ?? []) {
+          busWireIds.add(e.wireId);
+          if (!visited.has(e.nextRef)) {
+            visited.add(e.nextRef);
+            queue.push(e.nextRef);
+          }
+        }
+      }
+
+      if (busBoards.size < 2) continue;
+
+      const byAddress = new Map<string, Array<{ board: NormalizedBoard; hint?: string }>>();
+      for (const bId of busBoards) {
+        const b = diagram.boardMap.get(bId);
+        if (!b || b.kind === "mcu") continue;
+        const db = getBoardDatabaseEntry(b.template);
+        const elec = db?.electrical;
+        if (!elec?.defaultI2cAddress) continue;
+        const effectiveAddr =
+          elec.altI2cAddress && isAddrPinPulledHigh(b)
+            ? elec.altI2cAddress
+            : elec.defaultI2cAddress;
+        const list = byAddress.get(effectiveAddr.toUpperCase()) ?? [];
+        list.push({ board: b, hint: elec.i2cAddrHint });
+        byAddress.set(effectiveAddr.toUpperCase(), list);
+      }
+
+      for (const [addr, group] of byAddress.entries()) {
+        if (group.length < 2) continue;
+        const names = group.map((g) => `"${g.board.name}"`).join(" and ");
+        const hint = group.find((g) => g.hint)?.hint ?? "Use an I2C multiplexer (like TCA9548A) or change one module's address jumper";
+        issues.push({
+          id: `i2c-addr-${addr}-${group.map((g) => g.board.id).sort().join("-")}`,
+          ruleId: this.id,
+          severity: "warning",
+          title: `I2C Address Conflict (${addr})`,
+          message: `${names} share the same I2C bus and default address ${addr}. ${hint}.`,
+          wireIds: [...busWireIds],
+          boardIds: group.map((g) => g.board.id),
+        });
+      }
+    }
+
+    return issues;
+  },
+};
+
+/** Rule 15: Shared SPI Chip-Select (CS) Pin Conflict Detector */
+const spiCsConflictRule: SafetyRule = {
+  id: "spi-cs-conflict",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+    const mcuPinToSpiDevices = new Map<string, Array<{ board: NormalizedBoard; wireId: string }>>();
+
+    for (const w of diagram.wires) {
+      const fp = diagram.pinMap.get(w.fromRef);
+      const tp = diagram.pinMap.get(w.toRef);
+      if (!fp || !tp) continue;
+      const fb = diagram.boardMap.get(fp.boardId);
+      const tb = diagram.boardMap.get(tp.boardId);
+      if (!fb || !tb) continue;
+
+      const isCsPin = (p: NormalizedPin) =>
+        p.role === "spi_cs" || /^(cs|csb|ss|nss|csn)$/i.test(p.id) || /^(cs|csb|ss|nss)$/i.test(p.label);
+
+      if (fb.kind === "mcu" && tb.kind !== "mcu" && isCsPin(tp)) {
+        const list = mcuPinToSpiDevices.get(fp.ref) ?? [];
+        if (!list.some((x) => x.board.id === tb.id)) list.push({ board: tb, wireId: w.id });
+        mcuPinToSpiDevices.set(fp.ref, list);
+      } else if (tb.kind === "mcu" && fb.kind !== "mcu" && isCsPin(fp)) {
+        const list = mcuPinToSpiDevices.get(tp.ref) ?? [];
+        if (!list.some((x) => x.board.id === fb.id)) list.push({ board: fb, wireId: w.id });
+        mcuPinToSpiDevices.set(tp.ref, list);
+      }
+    }
+
+    for (const [mcuPinRef, devices] of mcuPinToSpiDevices.entries()) {
+      if (devices.length < 2) continue;
+      const mcuPin = diagram.pinMap.get(mcuPinRef)!;
+      const names = devices.map((d) => `"${d.board.name}"`).join(" and ");
+      issues.push({
+        id: `spi-cs-${mcuPinRef}`,
+        ruleId: this.id,
+        severity: "error",
+        title: `SPI Chip-Select (CS) Pin Conflict on ${mcuPin.label}`,
+        message: `${names} both use ${mcuPinRef} as their SPI Chip Select (CS). Every SPI device on the bus must have its own separate GPIO CS pin so they don't talk over each other.`,
+        wireIds: devices.map((d) => d.wireId),
+        boardIds: [mcuPin.boardId, ...devices.map((d) => d.board.id)],
+      });
+    }
+
+    return issues;
+  },
+};
+
 export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
   directPowerShortRule,
   overvoltageMismatchRule,
@@ -748,6 +1121,9 @@ export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
   capacitorOvervoltageRule,
   mosfetGateThresholdRule,
   boardPinConstraintsRule,
+  powerBudgetRule,
+  i2cAddressConflictRule,
+  spiCsConflictRule,
   uartCrossoverRule,
   i2cSwapRule,
   missingCommonGroundRule,
