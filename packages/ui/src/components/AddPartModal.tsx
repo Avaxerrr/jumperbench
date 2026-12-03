@@ -1,12 +1,24 @@
 import { useRef, useState } from "preact/hooks";
-import type { BoardSpec, BoardVisual, ComponentTemplate, SavedLibraryItem } from "@jumperbench/core";
-import { getAllComponentTemplates, getBoardSilhouetteOptions } from "@jumperbench/core";
+import type {
+  BoardSpec,
+  BoardVisual,
+  ComponentTemplate,
+  PartCategory,
+  SavedLibraryItem,
+} from "@jumperbench/core";
+import {
+  getAllComponentTemplates,
+  getBoardSilhouetteOptions,
+  PART_CATEGORIES,
+  resolvePartCategory,
+} from "@jumperbench/core";
 import {
   IconBattery,
   IconBookmark,
   IconBox,
   IconCpu,
   IconDownload,
+  IconLayers,
   IconPlus,
   IconResistor,
   IconSearch,
@@ -14,6 +26,7 @@ import {
   IconTrash,
   IconUpload,
   IconX,
+  IconZap,
   PartKindIcon,
 } from "./Icons.js";
 import { ThemedSelect } from "./FormControls.js";
@@ -27,7 +40,30 @@ interface AddPartModalProps {
   onClose: () => void;
 }
 
-type CategoryTab = "library" | "passive" | "power" | "active" | "board" | "custom";
+type CategoryTab = "library" | PartCategory | "custom";
+
+function renderCategoryIcon(cat: PartCategory) {
+  switch (cat) {
+    case "mcu":
+      return <IconCpu size={12} />;
+    case "sensor":
+      return <PartKindIcon kind="sensor" size={12} />;
+    case "display":
+      return <PartKindIcon kind="display" size={12} />;
+    case "actuator":
+      return <IconZap size={12} />;
+    case "passive":
+      return <IconResistor size={12} />;
+    case "active":
+      return <IconTransistor size={12} />;
+    case "power":
+      return <IconBattery size={12} />;
+    case "connector":
+      return <IconLayers size={12} />;
+    default:
+      return <IconBox size={12} />;
+  }
+}
 
 export function AddPartModal({
   userLibrary,
@@ -39,10 +75,16 @@ export function AddPartModal({
 }: AddPartModalProps) {
   const allTemplates = getAllComponentTemplates();
   const silhouetteOptions = getBoardSilhouetteOptions();
-  const [tab, setTab] = useState<CategoryTab>(userLibrary.length > 0 ? "library" : "passive");
+  const activeCategories = PART_CATEGORIES.filter((cat) =>
+    allTemplates.some((t) => resolvePartCategory(t.category, t.spec.kind) === cat.id),
+  );
+  const [tab, setTab] = useState<CategoryTab>(
+    userLibrary.length > 0 ? "library" : (activeCategories[0]?.id ?? "mcu"),
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selected, setSelected] = useState<ComponentTemplate>(
-    allTemplates.find((t) => t.templateId === "resistor-220") ?? allTemplates[0]!,
+    allTemplates.find((t) => resolvePartCategory(t.category, t.spec.kind) === (activeCategories[0]?.id ?? "mcu")) ??
+      allTemplates[0]!,
   );
   const [customName, setCustomName] = useState(selected.spec.name ?? selected.label);
   const [customValue, setCustomValue] = useState(selected.defaultValue ?? "");
@@ -136,9 +178,10 @@ export function AddPartModal({
         (t) =>
           t.label.toLowerCase().includes(q) ||
           t.shortDesc.toLowerCase().includes(q) ||
-          (t.spec.kind ?? "").toLowerCase().includes(q),
+          (t.spec.kind ?? "").toLowerCase().includes(q) ||
+          resolvePartCategory(t.category, t.spec.kind).includes(q),
       )
-    : allTemplates.filter((t) => t.category === tab);
+    : allTemplates.filter((t) => resolvePartCategory(t.category, t.spec.kind) === tab);
 
   const filteredLibrary = q
     ? userLibrary.filter(
@@ -191,58 +234,25 @@ export function AddPartModal({
             <span>My Library</span>
             <span class="jb-tab-count">{userLibrary.length}</span>
           </button>
-          <button
-            type="button"
-            class={`jb-tab ${tab === "passive" && !q ? "jb-tab-active" : ""}`}
-            onClick={() => {
-              setSearchQuery("");
-              setTab("passive");
-              const first = allTemplates.find((t) => t.category === "passive");
-              if (first) selectTemplate(first);
-            }}
-          >
-            <IconResistor size={12} />
-            <span>Passives</span>
-          </button>
-          <button
-            type="button"
-            class={`jb-tab ${tab === "power" && !q ? "jb-tab-active" : ""}`}
-            onClick={() => {
-              setSearchQuery("");
-              setTab("power");
-              const first = allTemplates.find((t) => t.category === "power");
-              if (first) selectTemplate(first);
-            }}
-          >
-            <IconBattery size={12} />
-            <span>Power</span>
-          </button>
-          <button
-            type="button"
-            class={`jb-tab ${tab === "active" && !q ? "jb-tab-active" : ""}`}
-            onClick={() => {
-              setSearchQuery("");
-              setTab("active");
-              const first = allTemplates.find((t) => t.category === "active");
-              if (first) selectTemplate(first);
-            }}
-          >
-            <IconTransistor size={12} />
-            <span>Active</span>
-          </button>
-          <button
-            type="button"
-            class={`jb-tab ${tab === "board" && !q ? "jb-tab-active" : ""}`}
-            onClick={() => {
-              setSearchQuery("");
-              setTab("board");
-              const first = allTemplates.find((t) => t.category === "board");
-              if (first) selectTemplate(first);
-            }}
-          >
-            <IconCpu size={12} />
-            <span>Boards</span>
-          </button>
+          {activeCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              class={`jb-tab ${tab === cat.id && !q ? "jb-tab-active" : ""}`}
+              title={cat.description}
+              onClick={() => {
+                setSearchQuery("");
+                setTab(cat.id);
+                const first = allTemplates.find(
+                  (t) => resolvePartCategory(t.category, t.spec.kind) === cat.id,
+                );
+                if (first) selectTemplate(first);
+              }}
+            >
+              {renderCategoryIcon(cat.id)}
+              <span>{cat.label}</span>
+            </button>
+          ))}
           <button
             type="button"
             class={`jb-tab ${tab === "custom" && !q ? "jb-tab-active" : ""}`}

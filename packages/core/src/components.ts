@@ -2,9 +2,97 @@ import type { PositionedBoard } from "./layout.js";
 import type { ThemeMode } from "./presets.js";
 import type { BoardKind, BoardSpec, PinRole } from "./schema.js";
 
+/**
+ * Canonical JumperBench Electronics Part Category Standard.
+ * Covers low-voltage DC (and future AC) components across Catalog UI, Quick-Add, and MCP.
+ */
+export type PartCategory =
+  | "mcu"
+  | "sensor"
+  | "display"
+  | "actuator"
+  | "module"
+  | "passive"
+  | "active"
+  | "power"
+  | "connector";
+
+export interface PartCategoryMeta {
+  id: PartCategory;
+  label: string;
+  description: string;
+}
+
+export const PART_CATEGORIES: ReadonlyArray<PartCategoryMeta> = [
+  { id: "mcu", label: "MCUs", description: "Microcontrollers, SoCs & dev boards (ESP32, Arduino, Pico, STM32)" },
+  { id: "sensor", label: "Sensors", description: "Environmental, motion, distance & input sensors" },
+  { id: "display", label: "Displays", description: "OLED, TFT, LCD, e-Paper & LED matrix displays" },
+  { id: "actuator", label: "Actuators", description: "Motor drivers, relays, servos, motors, buzzers & solenoids" },
+  { id: "module", label: "Modules", description: "Comms (LoRa/CAN/RS485), storage (SD), RTC, level shifters & helper breakouts" },
+  { id: "passive", label: "Passives", description: "Resistors, capacitors, inductors, potentiometers, buttons & switches" },
+  { id: "active", label: "Active", description: "LEDs, diodes, transistors, MOSFETs, optocouplers & discrete ICs" },
+  { id: "power", label: "Power", description: "Batteries, solar/MPPT chargers, bench PSUs, regulators & power rails" },
+  { id: "connector", label: "Connectors", description: "Headers, JST, Qwiic, XT60, USB-C breakouts & screw terminals" },
+];
+
+const PART_CATEGORY_BY_ID = new Map<PartCategory, PartCategoryMeta>(
+  PART_CATEGORIES.map((c) => [c.id, c]),
+);
+
+export function getPartCategoryLabel(category: PartCategory): string {
+  return PART_CATEGORY_BY_ID.get(category)?.label ?? category;
+}
+
+/**
+ * Resolves a canonical PartCategory from an explicit category (including legacy "board")
+ * or infers it automatically from a board's `kind`.
+ */
+export function resolvePartCategory(
+  category: PartCategory | "board" | undefined,
+  kind?: string,
+): PartCategory {
+  if (category && category !== "board" && PART_CATEGORY_BY_ID.has(category)) {
+    return category;
+  }
+  switch ((kind ?? "").toLowerCase()) {
+    case "mcu":
+      return "mcu";
+    case "sensor":
+      return "sensor";
+    case "display":
+      return "display";
+    case "actuator":
+    case "motor":
+    case "servo":
+    case "buzzer":
+      return "actuator";
+    case "resistor":
+    case "capacitor":
+    case "potentiometer":
+    case "button":
+    case "switch":
+      return "passive";
+    case "led":
+    case "diode":
+    case "transistor":
+    case "mosfet":
+      return "active";
+    case "battery":
+    case "psu":
+    case "regulator":
+    case "rail":
+      return "power";
+    case "connector":
+      return "connector";
+    default:
+      return "module";
+  }
+}
+
 export interface ComponentTemplate {
   templateId: string;
-  category: "power" | "passive" | "active" | "board";
+  /** Canonical electronics category ("board" accepted as legacy fallback for external plugins). */
+  category: PartCategory | "board";
   label: string;
   shortDesc: string;
   defaultValue?: string;
@@ -436,7 +524,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "diode-1n4007",
-    category: "passive",
+    category: "active",
     label: "Diode (1N4007)",
     shortDesc: "Rectifier / flyback diode",
     defaultValue: "1N4007",
@@ -453,7 +541,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "led-red",
-    category: "passive",
+    category: "active",
     label: "LED (5mm)",
     shortDesc: "Upright 5mm LED — supports any color",
     defaultValue: "Red",
@@ -487,7 +575,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
     },
   },
 
-  // Active & 3-pin parts
+  // Active semiconductors & electromechanical parts
   {
     templateId: "transistor-npn",
     category: "active",
@@ -528,7 +616,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "potentiometer-10k",
-    category: "active",
+    category: "passive",
     label: "Potentiometer",
     shortDesc: "10kΩ rotary analog dial",
     defaultValue: "10kΩ",
@@ -538,16 +626,16 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
       value: "10kΩ",
       pins: {
         left: [
-          { id: "VCC", label: "VCC", role: "power_vcc" },
-          { id: "OUT", label: "WIPER", role: "analog" },
-          { id: "GND", label: "GND", role: "gnd" },
+          { id: "VCC", label: "VCC", role: "power_vcc", aliases: ["CW", "1", "HIGH"] },
+          { id: "OUT", label: "WIPER", role: "analog", aliases: ["WIPER", "W", "2", "MID"] },
+          { id: "GND", label: "GND", role: "gnd", aliases: ["CCW", "3", "LOW"] },
         ],
       },
     },
   },
   {
     templateId: "buzzer",
-    category: "active",
+    category: "actuator",
     label: "Active Buzzer",
     shortDesc: "Piezo / 5V-3.3V buzzer",
     defaultValue: "5V",
@@ -566,7 +654,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "servo-sg90",
-    category: "active",
+    category: "actuator",
     label: "SG90 Servo",
     shortDesc: "5V PWM micro servo",
     defaultValue: "5V PWM",
@@ -585,10 +673,10 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
     },
   },
 
-  // Boards & Modules (powered by manufacturer-keyed revision database)
+  // MCUs, Sensors, Displays & Actuators (powered by manufacturer-keyed revision database)
   {
     templateId: "mcu-esp32-s3",
-    category: "board",
+    category: "mcu",
     label: "ESP32-S3-DevKitC-1 (N16R8)",
     shortDesc: "Espressif · 44-pin, 16MB/8MB PSRAM, Dual USB-C",
     spec: {
@@ -598,7 +686,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-seeed-xiao-c3",
-    category: "board",
+    category: "mcu",
     label: "Seeed XIAO ESP32-C3",
     shortDesc: "Seeed Studio · 14-pad RISC-V (D0=GPIO2)",
     spec: {
@@ -608,7 +696,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-seeed-xiao",
-    category: "board",
+    category: "mcu",
     label: "Seeed XIAO ESP32-S3",
     shortDesc: "Seeed Studio · 14-pad Dual-Core PSRAM (D0=GPIO1)",
     spec: {
@@ -618,7 +706,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-esp32",
-    category: "board",
+    category: "mcu",
     label: "ESP32 DevKit V1 (30-Pin)",
     shortDesc: "Espressif / DOIT · WROOM-32, 3.3V Wi-Fi/BT",
     spec: {
@@ -628,7 +716,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-uno",
-    category: "board",
+    category: "mcu",
     label: "Arduino Uno R3",
     shortDesc: "Arduino · ATmega328P, 5V, A000066",
     spec: {
@@ -638,7 +726,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-nano",
-    category: "board",
+    category: "mcu",
     label: "Arduino Nano V3",
     shortDesc: "Arduino · ATmega328P, 30-pin DIP, A000005",
     spec: {
@@ -648,7 +736,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-pico",
-    category: "board",
+    category: "mcu",
     label: "Raspberry Pi Pico",
     shortDesc: "Raspberry Pi · RP2040, 40+3 pads, 3.3V",
     spec: {
@@ -658,7 +746,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "mcu-esp32-c3-supermini",
-    category: "board",
+    category: "mcu",
     label: "ESP32-C3 SuperMini",
     shortDesc: "Espressif · 16-pin compact USB-C RISC-V",
     spec: {
@@ -668,7 +756,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "sensor-gy521",
-    category: "board",
+    category: "sensor",
     label: "GY-521 (MPU-6050 IMU)",
     shortDesc: "InvenSense · 6-axis Accel + Gyro, I2C",
     spec: {
@@ -678,7 +766,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "display-ssd1306",
-    category: "board",
+    category: "display",
     label: '0.96" OLED (SSD1306)',
     shortDesc: "Solomon · 128×64 I2C OLED display",
     spec: {
@@ -688,7 +776,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "display-st7789",
-    category: "board",
+    category: "display",
     label: '1.3" IPS TFT (ST7789)',
     shortDesc: "Sitronix · 240×240 SPI TFT (3.3V only)",
     spec: {
@@ -698,7 +786,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "sensor-bme280",
-    category: "board",
+    category: "sensor",
     label: "BME280 Sensor",
     shortDesc: "Bosch · Temp, Humidity & Pressure (3.3V)",
     spec: {
@@ -708,7 +796,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "sensor-hcsr04",
-    category: "board",
+    category: "sensor",
     label: "HC-SR04 Ultrasonic",
     shortDesc: "5V sonar distance sensor (2–400 cm)",
     spec: {
@@ -718,7 +806,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "driver-l298n",
-    category: "board",
+    category: "actuator",
     label: "L298N Motor Driver",
     shortDesc: "ST · Dual H-Bridge DC/Stepper driver (2A)",
     spec: {
@@ -728,7 +816,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "actuator-relay-1ch",
-    category: "board",
+    category: "actuator",
     label: "1-Ch 5V Relay Module",
     shortDesc: "Songle · SRD-05VDC 10A isolated switch",
     spec: {
@@ -738,7 +826,7 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   },
   {
     templateId: "sensor-i2c",
-    category: "board",
+    category: "sensor",
     label: "I2C Sensor Module",
     shortDesc: "4-pin VCC/GND/SCL/SDA breakout",
     spec: {

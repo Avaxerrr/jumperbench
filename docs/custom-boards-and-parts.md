@@ -246,6 +246,24 @@ Once added (and optionally exposed as a template entry in `packages/core/src/com
 - Searchable right-click Quick-Add popover & `get_jumperbench_reference({ query: "bmp280" })`
 - Interactive pinout sheet (`ⓘ`) and voltage/pin-constraint safety checks
 
+### Official `PartCategory` Standard (For Built-In & Registered Templates)
+
+When adding a `ComponentTemplate` in `packages/core/src/components.ts` (or via `registerComponent()`), use one of the **9 canonical `PartCategory` values** defined in `@jumperbench/core` (optional for AI/custom JSON specs, where category is inferred automatically from `kind`):
+
+| `PartCategory` | UI Tab | What Belongs Here |
+| :--- | :--- | :--- |
+| `mcu` | **MCUs** | Microcontrollers, SoCs & dev boards (`ESP32`, `Arduino`, `Pico`, `STM32`, `Teensy`) |
+| `sensor` | **Sensors** | Input sensors (`BME280`, `MPU-6050`, `HC-SR04`, `DHT22`, `PIR`, `GPS`, encoders) |
+| `display` | **Displays** | Visual outputs (`SSD1306 OLED`, `ST7789 TFT`, `16×2 LCD`, `e-Paper`, `NeoPixel`) |
+| `actuator` | **Actuators** | Motion, sound & load drivers (`L298N`, `TB6612`, `Relays`, `Servos`, `Motors`, `Buzzers`, `Solenoids`) |
+| `module` | **Modules** | Comms, storage & helper breakouts (`LoRa`, `CAN/RS485`, `microSD`, `RTC`, `Level Shifters`, `I2C Mux`) |
+| `passive` | **Passives** | Non-amplifying / mechanical parts (`Resistors`, `Capacitors`, `Inductors`, `Potentiometers`, `Buttons`, `Switches`) |
+| `active` | **Active** | Discrete semiconductors & raw ICs (`LEDs`, `Diodes`, `Transistors`, `MOSFETs`, `Optocouplers`, `Op-Amps`) |
+| `power` | **Power** | Sources, charging & conditioning (`Batteries`, `Solar / MPPT / TP4056`, `Bench PSUs`, `Buck/Boost/LDO`, `Power Rails`, `Fuses`) |
+| `connector` | **Connectors** | Interconnects (`Pin Headers`, `JST`, `Qwiic`, `XT60`, `USB-C Breakouts`, `Screw Terminals`) |
+
+> **Note:** The Catalog UI automatically shows only categories that contain at least one registered template, so niche categories like `module` or `connector` appear seamlessly as soon as parts are added to them.
+
 ---
 
 ## See Also

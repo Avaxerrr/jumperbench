@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardSpec, Point, SavedLibraryItem } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
+  getPartCategoryLabel,
   listBoardDatabaseEntries,
+  resolvePartCategory,
 } from "@jumperbench/core";
 import {
   IconBookmark,
@@ -105,12 +107,14 @@ export function QuickAddPopover({
 
     for (const tpl of getAllComponentTemplates()) {
       if (tpl.spec.template && seenTemplates.has(tpl.spec.template)) continue;
+      const cat = resolvePartCategory(tpl.category, tpl.spec.kind);
+      const catLabel = getPartCategoryLabel(cat);
       items.push({
         key: `cmp:${tpl.templateId}`,
         label: tpl.label,
-        sublabel: tpl.category,
+        sublabel: catLabel,
         kind: tpl.spec.kind ?? "custom",
-        searchText: `${tpl.templateId} ${tpl.label} ${tpl.category} ${tpl.spec.kind ?? ""} ${tpl.spec.value ?? ""}`.toLowerCase(),
+        searchText: `${tpl.templateId} ${tpl.label} ${cat} ${catLabel} ${tpl.spec.kind ?? ""} ${tpl.spec.value ?? ""}`.toLowerCase(),
         spec: tpl.spec,
       });
     }
