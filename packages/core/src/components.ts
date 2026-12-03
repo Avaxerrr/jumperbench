@@ -657,6 +657,86 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
     },
   },
   {
+    templateId: "mcu-esp32-c3-supermini",
+    category: "board",
+    label: "ESP32-C3 SuperMini",
+    shortDesc: "Espressif · 16-pin compact USB-C RISC-V",
+    spec: {
+      template: "espressif/esp32-c3-supermini",
+      kind: "mcu",
+    },
+  },
+  {
+    templateId: "sensor-gy521",
+    category: "board",
+    label: "GY-521 (MPU-6050 IMU)",
+    shortDesc: "InvenSense · 6-axis Accel + Gyro, I2C",
+    spec: {
+      template: "invensense/mpu6050-gy521",
+      kind: "sensor",
+    },
+  },
+  {
+    templateId: "display-ssd1306",
+    category: "board",
+    label: '0.96" OLED (SSD1306)',
+    shortDesc: "Solomon · 128×64 I2C OLED display",
+    spec: {
+      template: "solomon/ssd1306-oled-096",
+      kind: "display",
+    },
+  },
+  {
+    templateId: "display-st7789",
+    category: "board",
+    label: '1.3" IPS TFT (ST7789)',
+    shortDesc: "Sitronix · 240×240 SPI TFT (3.3V only)",
+    spec: {
+      template: "sitronix/st7789-tft-13",
+      kind: "display",
+    },
+  },
+  {
+    templateId: "sensor-bme280",
+    category: "board",
+    label: "BME280 Sensor",
+    shortDesc: "Bosch · Temp, Humidity & Pressure (3.3V)",
+    spec: {
+      template: "bosch/bme280-breakout",
+      kind: "sensor",
+    },
+  },
+  {
+    templateId: "sensor-hcsr04",
+    category: "board",
+    label: "HC-SR04 Ultrasonic",
+    shortDesc: "5V sonar distance sensor (2–400 cm)",
+    spec: {
+      template: "hc/hc-sr04",
+      kind: "sensor",
+    },
+  },
+  {
+    templateId: "driver-l298n",
+    category: "board",
+    label: "L298N Motor Driver",
+    shortDesc: "ST · Dual H-Bridge DC/Stepper driver (2A)",
+    spec: {
+      template: "st/l298n-motor-driver",
+      kind: "actuator",
+    },
+  },
+  {
+    templateId: "actuator-relay-1ch",
+    category: "board",
+    label: "1-Ch 5V Relay Module",
+    shortDesc: "Songle · SRD-05VDC 10A isolated switch",
+    spec: {
+      template: "songle/relay-1ch-5v",
+      kind: "actuator",
+    },
+  },
+  {
     templateId: "sensor-i2c",
     category: "board",
     label: "I2C Sensor Module",

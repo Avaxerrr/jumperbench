@@ -62,7 +62,7 @@ describe("jumperbench server & MCP Apps integration", () => {
     expect(resource.contents[0]?.mimeType).toBe(RESOURCE_MIME_TYPE);
     expect("text" in resource.contents[0]! ? resource.contents[0].text : "").toContain("<!doctype html>");
 
-    // 2. Call get_jumperbench_reference (compact color + component reference)
+    // 2. Call get_jumperbench_reference (compact color + component reference + filtered query)
     const refRes = await client.callTool({
       name: "get_jumperbench_reference",
       arguments: { topic: "all" },
@@ -70,6 +70,16 @@ describe("jumperbench server & MCP Apps integration", () => {
     expect(refRes.isError).toBeFalsy();
     expect(JSON.stringify(refRes.content)).toContain("3v3");
     expect(JSON.stringify(refRes.content)).toContain("resistor");
+
+    const filteredRef = await client.callTool({
+      name: "get_jumperbench_reference",
+      arguments: { topic: "components", query: "oled" },
+    });
+    expect(filteredRef.isError).toBeFalsy();
+    const filteredText = JSON.stringify(filteredRef.content);
+    expect(filteredText).toContain("solomon/ssd1306-oled-096");
+    expect(filteredText).toContain("SDA");
+    expect(filteredText).not.toContain("st/l298n-motor-driver");
 
     // 2b. Verify dryRun validation mode
     const dryRes = await client.callTool({

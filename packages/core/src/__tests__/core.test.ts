@@ -295,6 +295,44 @@ describe("@jumperbench/core schema & presets", () => {
     expect(boardIssues.some((i) => i.id.startsWith("strapping-") && i.severity === "info")).toBe(true);
   });
 
+  it("hydrates all 15 manufacturer board & module templates with iconic silhouettes and 5V/3.3V checks", () => {
+    const allDb = listBoardDatabaseEntries();
+    expect(allDb.length).toBeGreaterThanOrEqual(15);
+
+    const spec = normalizeWiringSpec({
+      title: "Module Wave Verification",
+      boards: [
+        { id: "c3mini", template: "espressif/esp32-c3-supermini" },
+        { id: "imu", template: "invensense/mpu6050-gy521" },
+        { id: "oled", template: "solomon/ssd1306-oled-096" },
+        { id: "tft", template: "sitronix/st7789-tft-13" },
+        { id: "bme", template: "bosch/bme280-breakout" },
+        { id: "sonar", template: "hc/hc-sr04" },
+        { id: "motor", template: "st/l298n-motor-driver" },
+        { id: "relay", template: "songle/relay-1ch-5v" },
+      ],
+      wires: [
+        { from: "c3mini.GPIO8", to: "oled.SDA" },
+        { from: "c3mini.GPIO9", to: "oled.SCL" },
+        // Direct 5V HC-SR04 ECHO -> 3.3V ESP32-C3 SuperMini GPIO4 triggers overvoltage-mismatch!
+        { from: "sonar.ECHO", to: "c3mini.GPIO4" },
+        { from: "sonar.GND", to: "c3mini.GND" },
+        { from: "oled.GND", to: "c3mini.GND" },
+      ],
+    });
+
+    expect(resolveBoardSilhouette(spec.boardMap.get("c3mini")!)).toBe("esp32-c3-supermini");
+    expect(resolveBoardSilhouette(spec.boardMap.get("sonar")!)).toBe("ultrasonic-hcsr04");
+    expect(resolveBoardSilhouette(spec.boardMap.get("motor")!)).toBe("motor-l298n");
+    expect(resolveBoardSilhouette(spec.boardMap.get("relay")!)).toBe("relay-module");
+
+    const computed = computeDiagram(spec);
+    expect(computed.issues.some((i) => i.ruleId === "overvoltage-mismatch")).toBe(true);
+    const svg = renderDiagramSvg(computed, { theme: "dark" });
+    expect(svg).toContain("SONGLE");
+    expect(svg).toContain("L298N");
+  });
+
   it("throws descriptive errors on unknown pin references", () => {
     expect(() =>
       normalizeWiringSpec({

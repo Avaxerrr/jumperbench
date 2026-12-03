@@ -185,6 +185,7 @@ function buildRoutingGrid(
 
   const TOP_PROTRUSION_SILHOUETTES = new Set([
     "seeed-xiao",
+    "esp32-c3-supermini",
     "esp32-s3",
     "esp32-devkit",
     "arduino-uno",

@@ -15,6 +15,44 @@ import { registerBoardSilhouette } from "./registry.js";
 
 export function registerEsp32Silhouettes(): void {
   registerBoardSilhouette({
+    id: "esp32-c3-supermini",
+    label: "ESP32-C3 SuperMini (Compact USB-C + Red Ceramic Antenna)",
+    priority: 32,
+    proportions: { width: 176, minHeight: 224, pinPitch: 21 },
+    match: (_board, text) => /super\s*mini|esp32[-\s]?c3\s*mini/.test(text),
+    style: () => ({
+      darkSurface: true,
+      headerText: "#F8FAFC",
+      badgeBg: "#334155",
+      badgeText: "#E2E8F0",
+      pinLabelColor: "#F1F5F9",
+    }),
+    render(pb) {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      const bodyTop = y + pb.headerHeight;
+      const bodyH = h - pb.headerHeight;
+      const bodyCy = bodyTop + bodyH / 2;
+
+      return [
+        // Overhanging USB-C connector at top
+        usbPort(cx, y - 12, 34, 16, "USB-C"),
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#10141C" stroke="#475569" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="url(#jb-pcb-sheen)" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#1E293B" />`,
+        // Iconic red ceramic chip Wi-Fi antenna near top-right
+        `<rect x="${cx - 12}" y="${bodyTop + 10}" width="24" height="10" rx="2" fill="#DC2626" stroke="#FCA5A5" stroke-width="0.9" />`,
+        // Central ESP32-C3 QFN silicon chip
+        qfnChip(cx, bodyCy, 28, { label: "ESP32-C3", pinsPerSide: 6 }),
+        // Tiny RST & BOOT buttons at bottom
+        smdTactileButton(cx - 16, y + h - 22, "RST"),
+        smdTactileButton(cx + 16, y + h - 22, "BOOT"),
+        smdStatusLed(cx, bodyTop + 28, "#38BDF8"),
+      ].join("");
+    },
+  });
+
+  registerBoardSilhouette({
     id: "seeed-xiao",
     label: "Seeed Studio XIAO (Compact Boxy)",
     priority: 30,

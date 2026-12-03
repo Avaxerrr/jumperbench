@@ -524,15 +524,22 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           .optional()
           .default("all")
           .describe("Which reference section to return."),
+        query: z
+          .string()
+          .optional()
+          .describe(
+            "Optional keyword filter for `components` (e.g. 'esp32', 'oled', 'motor', 'mosfet') to keep token usage minimal as the catalog grows. When narrowed to ≤5 board templates, includes exact pin IDs.",
+          ),
       }),
     },
-    async ({ topic }) => {
+    async ({ topic, query }) => {
       const sections: string[] = [];
+      const q = query?.trim().toLowerCase() ?? "";
 
       if (topic === "all" || topic === "workflow") {
         sections.push(
           "## Token-Efficient AI Agent Workflow",
-          "- **Create:** Call `render_wiring_diagram` with a compact `spec` (`title`, `boards`, `wires`). Use string pin shorthands (`[\"3V3\",\"GND\"]`) and omit `pins` on standard discrete parts (`resistor`, `led`, `capacitor`, `diode`, `battery`, `psu`, `button`, `transistor`, `mosfet`, `regulator`).",
+          "- **Create:** Call `render_wiring_diagram` with a compact `spec` (`title`, `boards`, `wires`). Use `template` for manufacturer boards (1 line, exact pinout!) and omit `pins` on standard discrete parts (`resistor`, `led`, `capacitor`, `diode`, `battery`, `psu`, `button`, `transistor`, `mosfet`, `regulator`).",
           "- **Iterate:** Call `edit_wiring_diagram` for follow-up tweaks (`addBoards`, `updateBoards`, `removeBoards`, `addWires`, `removeWires`) instead of resending the full spec.",
           "- **Remove wires easily:** Pass `{ from: \"boardA.pin\", to: \"boardB.pin\" }` in `removeWires` (direction-insensitive — no need to look up wire IDs).",
           "- **Validate first:** Pass `dryRun: true` on either tool to check schema & safety guardrails without mutating or exporting.",
@@ -552,40 +559,98 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       const allTemplates = getAllComponentTemplates();
       const boardDb = listBoardDatabaseEntries();
       const userLibrary = await store.getUserLibrary();
-      if (topic === "all" || topic === "components") {
-        sections.push(
-          "## Manufacturer-Grounded Board Templates (1-line instantiation via `template`, auto-hydrates real pinout + aliases!)",
-          ...boardDb.map(
-            (b) => `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}, ${b.spec.voltage ?? "3.3V"})`,
-          ),
-          "",
-          "## Built-in & Registered Components (pins optional — auto-populated!)",
-          ...allTemplates.map(
-            (t) => `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`,
-          ),
+
+      const filteredDb = q
+        ? boardDb.filter((b) =>
+            `${b.id} ${b.manufacturer} ${b.model} ${b.revision} ${b.spec.kind ?? ""} ${b.spec.subtitle ?? ""}`
+              .toLowerCase()
+              .includes(q),
+          )
+        : boardDb;
+
+      const filteredTemplates = q
+        ? allTemplates.filter((t) =>
+            `${t.templateId} ${t.category} ${t.label} ${t.spec.kind ?? ""} ${t.shortDesc}`
+              .toLowerCase()
+              .includes(q),
+          )
+        : allTemplates;
+
+      const filteredLibrary = q
+        ? userLibrary.filter((item) =>
+            `${item.label} ${item.description ?? ""} ${item.spec.kind ?? ""}`
+              .toLowerCase()
+              .includes(q),
+          )
+        : userLibrary;
+
+      const extractBoardPinIds = (b: (typeof boardDb)[number]): string[] => {
+        const p = b.spec.pins;
+        if (!p) return [];
+        return [...(p.left ?? []), ...(p.right ?? []), ...(p.top ?? []), ...(p.bottom ?? [])].map(
+          (item) => (typeof item === "string" ? item : item.id),
         );
-        if (userLibrary.length > 0) {
+      };
+
+      if (topic === "all" || topic === "components") {
+        const includePins = Boolean(q) && filteredDb.length > 0 && filteredDb.length <= 5;
+        if (filteredDb.length > 0) {
           sections.push(
+            `## Manufacturer-Grounded Board Templates${q ? ` (filter: "${query}")` : ""} — 1-line instantiation via \`template\``,
+            ...filteredDb.map((b) => {
+              const base = `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}, ${b.spec.voltage ?? "3.3V"})`;
+              if (!includePins) return base;
+              return `${base} — pins: ${extractBoardPinIds(b).join(", ")}`;
+            }),
+          );
+        }
+        if (filteredTemplates.length > 0) {
+          sections.push(
+            "",
+            `## Built-in & Registered Components${q ? ` (filter: "${query}")` : ""}`,
+            ...filteredTemplates.map(
+              (t) => `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`,
+            ),
+          );
+        }
+        if (filteredLibrary.length > 0) {
+          sections.push(
+            "",
             "## User Saved Custom Boards (My Library)",
-            ...userLibrary.map(
+            ...filteredLibrary.map(
               (item) => `- \`${item.label}\` (kind: \`${item.spec.kind ?? "module"}\`, visual: \`${item.spec.visual ?? "auto"}\`)`,
             ),
           );
+        }
+        if (
+          filteredDb.length === 0 &&
+          filteredTemplates.length === 0 &&
+          filteredLibrary.length === 0
+        ) {
+          sections.push(`No matching boards or components found for query "${query}".`);
         }
       }
 
       return {
         content: [{ type: "text", text: sections.join("\n") }],
         structuredContent: {
+          query: q || null,
           semanticColors: SEMANTIC_PRESETS.map((p) => p.id),
           dupontColors: DUPONT_PRESETS.map((p) => p.id),
-          components: allTemplates.map((t) => ({
+          boardTemplates: filteredDb.map((b) => ({
+            template: b.id,
+            manufacturer: b.manufacturer,
+            model: b.model,
+            revision: b.revision,
+            voltage: b.spec.voltage ?? null,
+          })),
+          components: filteredTemplates.map((t) => ({
             templateId: t.templateId,
             kind: t.spec.kind,
             label: t.label,
             defaultValue: t.defaultValue ?? null,
           })),
-          userLibrary,
+          userLibrary: filteredLibrary,
         },
       };
     },
