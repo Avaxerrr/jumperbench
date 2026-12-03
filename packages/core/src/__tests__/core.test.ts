@@ -185,6 +185,99 @@ describe("@jumperbench/core schema & presets", () => {
     expect(normalized.wires[0]?.toPinId).toBe("D0");
   });
 
+  it("runs real typed electrical checks: LED current, capacitor voltage, MOSFET Vgs(th), PSRAM & servo rules", () => {
+    // 1. LED over-current (5V -> 10Ω -> Red LED Vf=2V -> 300mA > 20mA) vs safe 220Ω
+    const unsafeLed = normalizeWiringSpec({
+      title: "LED Overcurrent",
+      boards: [
+        { id: "psu", kind: "psu", voltage: "5V", props: { outputVoltageV: 5 } },
+        { id: "r1", kind: "resistor", value: "10Ω", props: { resistanceOhms: 10 } },
+        { id: "led1", kind: "led", value: "Red", props: { forwardVoltageV: 2.0, maxCurrentMa: 20 } },
+      ],
+      wires: [
+        { from: "psu.V5", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "psu.GND" },
+      ],
+    });
+    const ledIssues = runSafetyChecks(unsafeLed);
+    expect(ledIssues.some((i) => i.ruleId === "led-current-check" && i.severity === "error")).toBe(true);
+
+    const safeLed = normalizeWiringSpec({
+      title: "LED Safe Current",
+      boards: [
+        { id: "psu", kind: "psu", voltage: "5V", props: { outputVoltageV: 5 } },
+        { id: "r1", kind: "resistor", value: "220Ω", props: { resistanceOhms: 220 } },
+        { id: "led1", kind: "led", value: "Red", props: { forwardVoltageV: 2.0, maxCurrentMa: 20 } },
+      ],
+      wires: [
+        { from: "psu.V5", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "psu.GND" },
+      ],
+    });
+    expect(runSafetyChecks(safeLed).some((i) => i.ruleId === "led-current-check")).toBe(false);
+
+    // 2. Capacitor over-voltage (9V battery across 6.3V cap)
+    const capFail = normalizeWiringSpec({
+      title: "Cap Overvoltage",
+      boards: [
+        { id: "bat", kind: "battery", voltage: "9V", props: { nominalVoltageV: 9 } },
+        { id: "c1", kind: "capacitor", value: "100µF", props: { capacitanceUf: 100, ratedVoltageV: 6.3 } },
+      ],
+      wires: [
+        { from: "bat.POS", to: "c1.POS" },
+        { from: "bat.NEG", to: "c1.NEG" },
+      ],
+    });
+    expect(runSafetyChecks(capFail).some((i) => i.ruleId === "capacitor-overvoltage" && i.severity === "error")).toBe(true);
+
+    // 3. MOSFET Vgs(th)=4.0V driven by 3.3V XIAO ESP32-C3
+    const mosfetWarn = normalizeWiringSpec({
+      title: "MOSFET Gate Threshold",
+      boards: [
+        { id: "mcu", template: "seeed/xiao-esp32c3" },
+        { id: "q1", kind: "mosfet", value: "IRF540N", props: { vgsThresholdV: 4.0 } },
+      ],
+      wires: [
+        { from: "mcu.D1", to: "q1.G" },
+        { from: "mcu.GND", to: "q1.S" },
+      ],
+    });
+    expect(runSafetyChecks(mosfetWarn).some((i) => i.ruleId === "mosfet-gate-threshold" && i.severity === "warning")).toBe(true);
+
+    // 4. ESP32-S3 N16R8 PSRAM pin conflict (GPIO35), strapping info (GPIO0), and servo on 3.3V pin
+    const boardCheck = normalizeWiringSpec({
+      title: "N16R8 Constraints",
+      boards: [
+        { id: "s3", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        {
+          id: "srv",
+          kind: "servo",
+          value: "SG90",
+          props: { stallCurrentMa: 650 },
+          pins: {
+            left: [
+              { id: "SIG", label: "SIG", role: "pwm" },
+              { id: "VCC", label: "VCC", role: "power_vcc" },
+              { id: "GND", label: "GND", role: "gnd" },
+            ],
+          },
+        },
+      ],
+      wires: [
+        { from: "s3.GPIO35", to: "srv.SIG" },
+        { from: "s3.3V3", to: "srv.VCC" },
+        { from: "s3.GND", to: "srv.GND" },
+        { from: "s3.GPIO0", to: "srv.SIG" },
+      ],
+    });
+    const boardIssues = runSafetyChecks(boardCheck);
+    expect(boardIssues.some((i) => i.id.startsWith("psram-") && i.severity === "error")).toBe(true);
+    expect(boardIssues.some((i) => i.id.startsWith("servo-3v3-") && i.severity === "warning")).toBe(true);
+    expect(boardIssues.some((i) => i.id.startsWith("strapping-") && i.severity === "info")).toBe(true);
+  });
+
   it("throws descriptive errors on unknown pin references", () => {
     expect(() =>
       normalizeWiringSpec({

@@ -1,5 +1,7 @@
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire } from "./schema.js";
 import { isPowerRole } from "./schema.js";
+import { formatOhms, resolveComponentProps } from "./componentSpecs.js";
+import { lookupPinProfile } from "./boardProfiles.js";
 
 export type SafetySeverity = "error" | "warning" | "info";
 
@@ -406,11 +408,345 @@ const ledMissingResistorRule: SafetyRule = {
   },
 };
 
+function resolvePinRailVoltage(pin: NormalizedPin, board: NormalizedBoard): number | null {
+  if (pin.role === "gnd") return 0;
+  if (pin.role === "power_5v") return 5.0;
+  if (pin.role === "power_3v3") return 3.3;
+  const range = effectiveVoltage(pin, board);
+  if (range) return range.max;
+  if (board.kind === "battery") {
+    const v = Number(resolveComponentProps(board).nominalVoltageV);
+    if (Number.isFinite(v) && v > 0) return v;
+  }
+  if (board.kind === "psu" || board.kind === "regulator") {
+    const v = Number(resolveComponentProps(board).outputVoltageV);
+    if (Number.isFinite(v) && v > 0) return v;
+  }
+  return null;
+}
+
+/** Rule 9: Real Ohm's-law LED current check: I = (Vs - Vf) / R using typed props. */
+const ledCurrentCheckRule: SafetyRule = {
+  id: "led-current-check",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+
+    for (const led of diagram.boards) {
+      if (led.kind !== "led") continue;
+      const ledProps = resolveComponentProps(led);
+      const vf = Number(ledProps.forwardVoltageV) || 2.0;
+      const maxIfMa = Number(ledProps.maxCurrentMa) || 20;
+
+      const ledWires = diagram.wires.filter(
+        (w) => w.fromBoardId === led.id || w.toBoardId === led.id,
+      );
+
+      for (const w of ledWires) {
+        const otherBoardId = w.fromBoardId === led.id ? w.toBoardId : w.fromBoardId;
+        const resistor = diagram.boardMap.get(otherBoardId);
+        if (!resistor || resistor.kind !== "resistor") continue;
+
+        const rOhms = Number(resolveComponentProps(resistor).resistanceOhms);
+        if (!Number.isFinite(rOhms) || rOhms <= 0) continue;
+
+        // Look at the opposite side of the series resistor (and opposite side of the LED) for supply Vs
+        let supplyV: number | null = null;
+        const relatedWireIds = [w.id];
+        const resistorWires = diagram.wires.filter(
+          (rw) =>
+            rw.id !== w.id &&
+            (rw.fromBoardId === resistor.id || rw.toBoardId === resistor.id),
+        );
+        for (const rw of resistorWires) {
+          const srcBoardId = rw.fromBoardId === resistor.id ? rw.toBoardId : rw.fromBoardId;
+          const srcPinRef = rw.fromBoardId === resistor.id ? rw.toRef : rw.fromRef;
+          const srcBoard = diagram.boardMap.get(srcBoardId);
+          const srcPin = diagram.pinMap.get(srcPinRef);
+          if (!srcBoard || !srcPin || srcPin.role === "gnd") continue;
+          const v = resolvePinRailVoltage(srcPin, srcBoard);
+          if (v !== null && v > 0) {
+            supplyV = supplyV === null ? v : Math.max(supplyV, v);
+            relatedWireIds.push(rw.id);
+          }
+        }
+
+        if (supplyV === null) {
+          // Resistor may be on the low (cathode) side; check LED's other wire for positive supply
+          for (const lw of ledWires) {
+            if (lw.id === w.id) continue;
+            const srcBoardId = lw.fromBoardId === led.id ? lw.toBoardId : lw.fromBoardId;
+            const srcPinRef = lw.fromBoardId === led.id ? lw.toRef : lw.fromRef;
+            const srcBoard = diagram.boardMap.get(srcBoardId);
+            const srcPin = diagram.pinMap.get(srcPinRef);
+            if (!srcBoard || !srcPin || srcPin.role === "gnd") continue;
+            const v = resolvePinRailVoltage(srcPin, srcBoard);
+            if (v !== null && v > 0) {
+              supplyV = supplyV === null ? v : Math.max(supplyV, v);
+              relatedWireIds.push(lw.id);
+            }
+          }
+        }
+
+        if (supplyV === null) continue;
+
+        if (supplyV <= vf) {
+          issues.push({
+            id: `led-undervolt-${led.id}-${resistor.id}`,
+            ruleId: this.id,
+            severity: "warning",
+            title: `Supply Voltage Too Low for ${led.name}`,
+            message: `"${led.name}" requires Vf ≈ ${vf}V, but the connected supply is ${supplyV}V — it may not light up.`,
+            wireIds: relatedWireIds,
+            boardIds: [led.id, resistor.id],
+          });
+          continue;
+        }
+
+        const currentMa = ((supplyV - vf) / rOhms) * 1000;
+        if (currentMa > maxIfMa * 1.15) {
+          const safeR = Math.ceil((supplyV - vf) / (Math.min(maxIfMa, 15) / 1000));
+          issues.push({
+            id: `led-overcurrent-${led.id}-${resistor.id}`,
+            ruleId: this.id,
+            severity: "error",
+            title: `LED Over-Current (~${Math.round(currentMa)} mA)`,
+            message: `With ${supplyV}V supply, Vf = ${vf}V, and ${formatOhms(rOhms)}, "${led.name}" draws ~${currentMa.toFixed(1)} mA (exceeds ${maxIfMa} mA max). Increase "${resistor.name}" to ≥ ${formatOhms(safeR)}.`,
+            wireIds: relatedWireIds,
+            boardIds: [led.id, resistor.id],
+          });
+        }
+      }
+    }
+
+    return issues;
+  },
+};
+
+/** Rule 10: Capacitor connected to a rail exceeding its typed ratedVoltageV. */
+const capacitorOvervoltageRule: SafetyRule = {
+  id: "capacitor-overvoltage",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+
+    for (const cap of diagram.boards) {
+      if (cap.kind !== "capacitor") continue;
+      const capProps = resolveComponentProps(cap);
+      const ratedV = Number(capProps.ratedVoltageV);
+      if (!Number.isFinite(ratedV) || ratedV <= 0) continue;
+
+      const capWires = diagram.wires.filter(
+        (w) => w.fromBoardId === cap.id || w.toBoardId === cap.id,
+      );
+
+      for (const w of capWires) {
+        const otherBoardId = w.fromBoardId === cap.id ? w.toBoardId : w.fromBoardId;
+        const otherPinRef = w.fromBoardId === cap.id ? w.toRef : w.fromRef;
+        const otherBoard = diagram.boardMap.get(otherBoardId);
+        const otherPin = diagram.pinMap.get(otherPinRef);
+        if (!otherBoard || !otherPin || otherPin.role === "gnd") continue;
+
+        const railV = resolvePinRailVoltage(otherPin, otherBoard);
+        if (railV === null || railV <= 0) continue;
+
+        if (railV > ratedV) {
+          issues.push({
+            id: `cap-overvolt-${cap.id}-${w.id}`,
+            ruleId: this.id,
+            severity: "error",
+            title: `Capacitor Over-Voltage (${railV}V > ${ratedV}V)`,
+            message: `"${cap.name}" is rated for ${ratedV}V max, but connected to a ${railV}V rail (${otherPin.ref}). Use a capacitor rated ≥ ${Math.ceil(railV * 1.5)}V to avoid rupture.`,
+            wireIds: [w.id],
+            boardIds: [cap.id, otherBoard.id],
+          });
+        } else if (cap.polarized && railV > ratedV * 0.85) {
+          issues.push({
+            id: `cap-margin-${cap.id}-${w.id}`,
+            ruleId: this.id,
+            severity: "warning",
+            title: `Tight Capacitor Voltage Margin`,
+            message: `"${cap.name}" (${ratedV}V rating) is operating near its limit on a ${railV}V rail. Standard practice is ≥1.5×–2× rail voltage.`,
+            wireIds: [w.id],
+            boardIds: [cap.id, otherBoard.id],
+          });
+        }
+      }
+    }
+
+    return issues;
+  },
+};
+
+/** Rule 11: MOSFET Vgs(th) too high for the driving MCU's logic voltage (e.g. 3.3V ESP32 driving 4V-threshold MOSFET). */
+const mosfetGateThresholdRule: SafetyRule = {
+  id: "mosfet-gate-threshold",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+
+    for (const mosfet of diagram.boards) {
+      if (mosfet.kind !== "mosfet") continue;
+      const props = resolveComponentProps(mosfet);
+      const vgsTh = Number(props.vgsThresholdV);
+      if (!Number.isFinite(vgsTh) || vgsTh <= 0) continue;
+
+      const gateWires = diagram.wires.filter((w) => {
+        if (w.fromBoardId === mosfet.id) {
+          const p = diagram.pinMap.get(w.fromRef);
+          return Boolean(p && (/^G$/i.test(p.id) || /gate/i.test(p.label)));
+        }
+        if (w.toBoardId === mosfet.id) {
+          const p = diagram.pinMap.get(w.toRef);
+          return Boolean(p && (/^G$/i.test(p.id) || /gate/i.test(p.label)));
+        }
+        return false;
+      });
+
+      for (const w of gateWires) {
+        const otherBoardId = w.fromBoardId === mosfet.id ? w.toBoardId : w.fromBoardId;
+        const otherPinRef = w.fromBoardId === mosfet.id ? w.toRef : w.fromRef;
+        let driverBoard = diagram.boardMap.get(otherBoardId);
+        let driverPin = diagram.pinMap.get(otherPinRef);
+        const wireIds = [w.id];
+
+        // Allow 1 series gate resistor between MCU GPIO and MOSFET Gate
+        if (driverBoard?.kind === "resistor") {
+          const nextWire = diagram.wires.find(
+            (rw) =>
+              rw.id !== w.id &&
+              (rw.fromBoardId === driverBoard!.id || rw.toBoardId === driverBoard!.id),
+          );
+          if (nextWire) {
+            const nextBoardId =
+              nextWire.fromBoardId === driverBoard.id ? nextWire.toBoardId : nextWire.fromBoardId;
+            const nextPinRef =
+              nextWire.fromBoardId === driverBoard.id ? nextWire.toRef : nextWire.fromRef;
+            const nextPin = diagram.pinMap.get(nextPinRef);
+            if (nextPin && nextPin.role !== "gnd") {
+              driverBoard = diagram.boardMap.get(nextBoardId);
+              driverPin = nextPin;
+              wireIds.push(nextWire.id);
+            }
+          }
+        }
+
+        if (!driverBoard || !driverPin || driverBoard.kind !== "mcu") continue;
+        if (driverPin.role === "gnd") continue;
+        const logicV = resolvePinRailVoltage(driverPin, driverBoard);
+        if (logicV === null || logicV <= 0) continue;
+
+        // A MOSFET needs Vgs meaningfully above Vgs(th) to saturate cleanly (at least ~0.8V headroom)
+        if (logicV < vgsTh + 0.8) {
+          issues.push({
+            id: `mosfet-vgs-${mosfet.id}-${driverBoard.id}`,
+            ruleId: this.id,
+            severity: "warning",
+            title: `MOSFET Vgs(th) (${vgsTh}V) High for ${logicV}V Logic`,
+            message: `"${mosfet.name}" has Vgs(th) = ${vgsTh}V, which may only partially turn on and overheat when driven by ${logicV}V logic from "${driverBoard.name}". Use a logic-level MOSFET (Vgs(th) ≤ 2.0V like IRLZ44N / AO3400) or a gate driver.`,
+            wireIds,
+            boardIds: [mosfet.id, driverBoard.id],
+          });
+        }
+      }
+    }
+
+    return issues;
+  },
+};
+
+/** Rule 12: Revision-aware board pin constraints (PSRAM-reserved pins, boot strapping hints, servo on MCU 3.3V). */
+const boardPinConstraintsRule: SafetyRule = {
+  id: "board-pin-constraints",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+    const seen = new Set<string>();
+
+    for (const w of diagram.wires) {
+      const endpoints = [
+        { pin: diagram.pinMap.get(w.fromRef)!, board: diagram.boardMap.get(w.fromBoardId)!, otherPin: diagram.pinMap.get(w.toRef)!, otherBoard: diagram.boardMap.get(w.toBoardId)! },
+        { pin: diagram.pinMap.get(w.toRef)!, board: diagram.boardMap.get(w.toBoardId)!, otherPin: diagram.pinMap.get(w.fromRef)!, otherBoard: diagram.boardMap.get(w.fromBoardId)! },
+      ];
+
+      for (const { pin, board, otherPin, otherBoard } of endpoints) {
+        // 1. ESP32-S3-DevKitC-1 N16R8 Octal PSRAM reserved pins (GPIO35, GPIO36, GPIO37)
+        if (
+          board.template === "espressif/esp32-s3-devkitc-1-n16r8" &&
+          /^(?:GPIO|IO)?(?:35|36|37)$/i.test(pin.id)
+        ) {
+          const key = `psram-${pin.ref}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            issues.push({
+              id: key,
+              ruleId: this.id,
+              severity: "error",
+              title: `Octal PSRAM Pin Conflict (${pin.id})`,
+              message: `On ${board.name} (N16R8), ${pin.id} is internally wired to the 8 MB Octal PSRAM chip and cannot be used for external peripherals.`,
+              wireIds: [w.id],
+              boardIds: [board.id],
+            });
+          }
+          continue;
+        }
+
+        // 2. High-current servo powered straight off an MCU's 3.3V regulator pin
+        if (
+          board.kind === "servo" &&
+          isPositivePower(pin) &&
+          otherBoard.kind === "mcu" &&
+          otherPin.role === "power_3v3"
+        ) {
+          const stallMa = Number(resolveComponentProps(board).stallCurrentMa) || 650;
+          if (stallMa >= 250) {
+            const key = `servo-3v3-${board.id}-${otherBoard.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              issues.push({
+                id: key,
+                ruleId: this.id,
+                severity: "warning",
+                title: `Servo Powered from MCU 3.3V Pin`,
+                message: `"${board.name}" can draw up to ${stallMa} mA at stall — powering it from "${otherBoard.name}"'s 3.3V pin risks brown-outs or regulator damage. Use an external 5V PSU with shared GND.`,
+                wireIds: [w.id],
+                boardIds: [board.id, otherBoard.id],
+              });
+            }
+          }
+        }
+
+        // 3. Boot / Strapping pin informational callout from manufacturer profile
+        const profileEntry = lookupPinProfile(board, pin);
+        if (profileEntry?.strapping) {
+          const key = `strapping-${pin.ref}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            issues.push({
+              id: key,
+              ruleId: this.id,
+              severity: "info",
+              title: `Boot Strapping Pin (${pin.ref})`,
+              message: profileEntry.note
+                ? `"${pin.ref}" is a boot-sensitive strapping pin: ${profileEntry.note}.`
+                : `"${pin.ref}" is a boot-sensitive strapping pin on ${board.name} — verify external circuitry won't prevent boot.`,
+              wireIds: [w.id],
+              boardIds: [board.id],
+            });
+          }
+        }
+      }
+    }
+
+    return issues;
+  },
+};
+
 export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
   directPowerShortRule,
   overvoltageMismatchRule,
   reversePolarityRule,
   ledMissingResistorRule,
+  ledCurrentCheckRule,
+  capacitorOvervoltageRule,
+  mosfetGateThresholdRule,
+  boardPinConstraintsRule,
   uartCrossoverRule,
   i2cSwapRule,
   missingCommonGroundRule,

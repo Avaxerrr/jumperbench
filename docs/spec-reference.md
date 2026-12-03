@@ -131,6 +131,10 @@ If `color` is omitted, JumperBench automatically chooses a high-contrast semanti
 | `i2c-swap` | Warning | `SDA → SCL` accidental crossover. |
 | `wired-unused-pin` | Warning | Wire connected to a pin marked `unused: true` or `NC`. |
 | `led-missing-resistor` | Error / Warning | LED connected straight to a power rail or MCU GPIO without a series resistor. |
+| `led-current-check` | Error / Warning | Computes real LED current `I = (Vs − Vf) / R` from typed props; flags over-current burnout or `Vs ≤ Vf`. |
+| `capacitor-overvoltage` | Error / Warning | Flags capacitors whose typed `ratedVoltageV` is exceeded (or has <15% margin on electrolytic caps). |
+| `mosfet-gate-threshold` | Warning | Warns when a `3.3V` MCU GPIO drives a non-logic-level MOSFET whose `vgsThresholdV` is too high to saturate cleanly. |
+| `board-pin-constraints` | Error / Warning / Info | Flags `ESP32-S3 N16R8` Octal PSRAM-reserved pins (`GPIO35–37`), high-current servos powered from MCU `3.3V`, and boot strapping pin notes. |
 | `reverse-polarity` | Error | Polarized part (LED, electrolytic capacitor, diode) wired backwards (`+` to `GND` or `−` to `VCC`). |
 
 ---
