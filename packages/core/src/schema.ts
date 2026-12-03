@@ -158,7 +158,7 @@ export const WiringSpecSchema = z.object({
   id: z.string().min(1).optional(),
   title: z.string().min(1, "Diagram title is required"),
   description: z.string().optional(),
-  boards: z.array(BoardSpecSchema).min(1, "At least one board is required"),
+  boards: z.array(BoardSpecSchema),
   wires: z.array(WireSpecSchema).default([]),
 });
 export type WiringSpecInput = z.input<typeof WiringSpecSchema>;

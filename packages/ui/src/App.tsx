@@ -14,6 +14,7 @@ import { BoardInfoModal } from "./components/BoardInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
+import { SheetTabBar } from "./components/SheetTabBar.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App() {
@@ -27,6 +28,15 @@ export function App() {
 
   const {
     bridge,
+    sheetTabs,
+    activeSheetId,
+    activeViewport,
+    setActiveViewport,
+    selectSheetTab,
+    createBlankTab,
+    renameSheetTab,
+    duplicateSheetTab,
+    closeSheetTab,
     spec,
     computed,
     parseError,
@@ -112,9 +122,22 @@ export function App() {
 
   if (parseError) {
     return (
-      <div class="jb-empty">
-        <strong style={{ color: "var(--jb-danger-text)" }}>Invalid Wiring Diagram Spec</strong>
-        <code style={{ maxWidth: "560px", whiteSpace: "pre-wrap" }}>{parseError}</code>
+      <div class="jb-shell">
+        <div class="jb-empty" style={{ flex: 1 }}>
+          <strong style={{ color: "var(--jb-danger-text)" }}>Invalid Wiring Diagram Spec</strong>
+          <code style={{ maxWidth: "560px", whiteSpace: "pre-wrap" }}>{parseError}</code>
+        </div>
+        {sheetTabs.length > 0 && (
+          <SheetTabBar
+            tabs={sheetTabs}
+            activeTabId={activeSheetId}
+            onSelectTab={selectSheetTab}
+            onCreateBlankTab={createBlankTab}
+            onRenameTab={renameSheetTab}
+            onDuplicateTab={duplicateSheetTab}
+            onCloseTab={closeSheetTab}
+          />
+        )}
       </div>
     );
   }
@@ -271,6 +294,9 @@ export function App() {
       <main class="jb-main">
         <div style={{ flex: 1, position: "relative", minWidth: 0, display: "flex" }}>
           <DiagramCanvas
+            sheetId={activeSheetId}
+            savedViewport={activeViewport}
+            onViewportChange={setActiveViewport}
             computed={computed}
             lens={lens}
             buildActiveWireId={buildActiveWireId}
@@ -392,6 +418,16 @@ export function App() {
         )}
       </main>
 
+      <SheetTabBar
+        tabs={sheetTabs}
+        activeTabId={activeSheetId}
+        onSelectTab={selectSheetTab}
+        onCreateBlankTab={createBlankTab}
+        onRenameTab={renameSheetTab}
+        onDuplicateTab={duplicateSheetTab}
+        onCloseTab={closeSheetTab}
+      />
+
       {pickerWire && (() => {
         const fp = computed.diagram.pinMap.get(pickerWire.fromRef);
         const tp = computed.diagram.pinMap.get(pickerWire.toRef);
@@ -418,7 +454,7 @@ export function App() {
       {editingBoard && (
         <BoardEditorModal
           board={editingBoard}
-          canDeleteBoard={computed.boards.length > 1}
+          canDeleteBoard={true}
           onSaveBoard={(patch) => editBoard(editingBoard.id, patch)}
           onSaveToLibrary={() => saveNormalizedBoardToLibrary(editingBoard)}
           onFlipBoard={() => flipBoard(editingBoard.id)}

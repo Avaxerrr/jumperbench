@@ -14,7 +14,7 @@ import {
   renderSvgMaterialDefs,
 } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
-import type { UiPalette } from "../state/useDiagramState.js";
+import type { BenchViewport, UiPalette } from "../state/useDiagramState.js";
 import {
   IconBookmark,
   IconBoxSelect,
@@ -40,6 +40,9 @@ import { useCanvasInteraction } from "./canvas/useCanvasInteraction.js";
 import { WireLayer } from "./canvas/WireLayer.js";
 
 interface DiagramCanvasProps {
+  sheetId: string;
+  savedViewport: BenchViewport | null;
+  onViewportChange: (viewport: BenchViewport) => void;
   computed: ComputedDiagram;
   lens: BenchLens;
   buildActiveWireId: string | null;
@@ -83,6 +86,9 @@ interface DiagramCanvasProps {
 }
 
 export function DiagramCanvas({
+  sheetId,
+  savedViewport,
+  onViewportChange,
   computed,
   lens,
   buildActiveWireId,
@@ -147,6 +153,9 @@ export function DiagramCanvas({
   }, [contextMenu]);
 
   const interaction = useCanvasInteraction({
+    sheetId,
+    savedViewport,
+    onViewportChange,
     computed,
     lens,
     effectiveDragLocked,
@@ -743,6 +752,27 @@ export function DiagramCanvas({
               <span>Reset Auto-Layout</span>
             </button>
           )}
+        </div>
+      )}
+
+      {/* Empty blank bench prompt */}
+      {computed.boards.length === 0 && (
+        <div
+          class="jb-blank-canvas-prompt"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div class="jb-blank-canvas-title">Blank Bench</div>
+          <div class="jb-blank-canvas-sub">
+            Add your first board or component, or right-click anywhere on the canvas.
+          </div>
+          <button
+            type="button"
+            class="jb-btn jb-btn-primary jb-btn-sm"
+            onClick={onOpenAddPart}
+          >
+            <IconPlus size={13} />
+            <span>Add Part</span>
+          </button>
         </div>
       )}
 

@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
 import { findWiresCrossedByPolyline } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
+import type { BenchViewport } from "../../state/benchTabs.js";
 
 export type CanvasToolMode = "select" | "pan";
 
 interface UseCanvasInteractionOptions {
+  sheetId: string;
+  savedViewport: BenchViewport | null;
+  onViewportChange: (viewport: BenchViewport) => void;
   computed: ComputedDiagram;
   lens: BenchLens;
   effectiveDragLocked: boolean;
@@ -30,6 +34,9 @@ function rectsIntersect(a: Rect, b: Rect): boolean {
 }
 
 export function useCanvasInteraction({
+  sheetId,
+  savedViewport,
+  onViewportChange,
   computed,
   lens,
   effectiveDragLocked,
@@ -43,8 +50,8 @@ export function useCanvasInteraction({
   onOpenAddPart,
   onToggleShortcuts,
 }: UseCanvasInteractionOptions) {
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(() => savedViewport?.zoom ?? 1);
+  const [pan, setPan] = useState(() => savedViewport?.pan ?? { x: 0, y: 0 });
   // Figma / KiCad / Blender standard: Left-drag selects by default; Space/Middle/Right-drag pans!
   const [toolMode, setToolMode] = useState<CanvasToolMode>("select");
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -59,7 +66,10 @@ export function useCanvasInteraction({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const worldGroupRef = useRef<SVGGElement | null>(null);
   const suppressContextMenuRef = useRef(false);
-  const initialFitDiagramIdRef = useRef<string | null>(null);
+  const initialFitSheetIdRef = useRef<string | null>(savedViewport ? sheetId : null);
+  const activeSheetIdRef = useRef<string>(sheetId);
+  const savedViewportRef = useRef<BenchViewport | null>(savedViewport);
+  savedViewportRef.current = savedViewport;
 
   const panDragRef = useRef<{
     active: boolean;
@@ -211,19 +221,46 @@ export function useCanvasInteraction({
     });
   }, [circuitBounds, getViewportMetrics]);
 
-  // Auto-center & fit once when a diagram first loads (never re-fits while dragging boards!)
+  // Restore saved camera & reset transient canvas interactions when switching sheet tabs
   useEffect(() => {
-    const diagramId = computed.diagram.id;
-    if (initialFitDiagramIdRef.current === diagramId) return;
+    if (activeSheetIdRef.current === sheetId) return;
+    activeSheetIdRef.current = sheetId;
+    setSelectedBoardIds(new Set());
+    setWiringFromRef(null);
+    setMarqueeRect(null);
+    setKnifeTrail(null);
+    setKnifeHitWireIds(new Set());
+
+    const vp = savedViewportRef.current;
+    if (vp) {
+      initialFitSheetIdRef.current = sheetId;
+      setZoom(vp.zoom);
+      setPan(vp.pan);
+    } else {
+      initialFitSheetIdRef.current = null;
+    }
+  }, [sheetId]);
+
+  // Auto-center & fit once when a sheet without a saved viewport first loads (never re-fits while dragging boards!)
+  useEffect(() => {
+    if (initialFitSheetIdRef.current === sheetId && savedViewport !== null) return;
+    if (initialFitSheetIdRef.current === sheetId) return;
     const raf = window.requestAnimationFrame(() => {
       const rect = svgRef.current?.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
-        initialFitDiagramIdRef.current = diagramId;
+        initialFitSheetIdRef.current = sheetId;
         fitToCircuit();
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [computed.diagram.id, fitToCircuit]);
+  }, [fitToCircuit, savedViewport, sheetId]);
+
+  // Persist camera changes back to the active sheet tab
+  useEffect(() => {
+    if (activeSheetIdRef.current !== sheetId) return;
+    if (initialFitSheetIdRef.current !== sheetId) return;
+    onViewportChange({ zoom, pan });
+  }, [onViewportChange, pan, sheetId, zoom]);
 
   const focusBoard = useCallback(
     (boardId: string) => {

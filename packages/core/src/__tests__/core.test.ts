@@ -96,6 +96,23 @@ describe("@jumperbench/core schema & presets", () => {
     expect(pwrWire?.inferredPresetId).toBe("3v3");
   });
 
+  it("supports empty blank benches with 0 boards for fresh sheet tabs", () => {
+    const normalized = normalizeWiringSpec({ title: "Blank Bench", boards: [], wires: [] });
+    expect(normalized.boards).toHaveLength(0);
+    expect(normalized.wires).toHaveLength(0);
+    expect(normalized.tabs).toEqual(["All"]);
+
+    const computed = computeDiagram(normalized);
+    expect(computed.boards).toHaveLength(0);
+    expect(computed.width).toBeGreaterThan(0);
+    expect(computed.height).toBeGreaterThan(0);
+    expect(computed.issues).toHaveLength(0);
+
+    const svg = renderDiagramSvg(computed, { theme: "dark" });
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("Blank Bench");
+  });
+
   it("throws descriptive errors on unknown pin references", () => {
     expect(() =>
       normalizeWiringSpec({

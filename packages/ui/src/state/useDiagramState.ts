@@ -32,11 +32,20 @@ import {
 } from "@jumperbench/core";
 import { createJumperBenchBridge } from "../bridge/createBridge.js";
 import type { PersistedDiagramState } from "../bridge/types.js";
+import {
+  MAX_TAB_HISTORY,
+  createBlankBenchTab,
+  createSheetTabId,
+  duplicateBenchTab,
+  loadPersistedWorkspace,
+  savePersistedWorkspace,
+} from "./benchTabs.js";
+import type { BenchTabRecord, BenchViewport } from "./benchTabs.js";
 import { useBenchLenses } from "./useBenchLenses.js";
-import { useCircuitHistory } from "./useCircuitHistory.js";
 import { useUserLibrary } from "./useUserLibrary.js";
 
 export type { BenchLens } from "./useBenchLenses.js";
+export type { BenchTabRecord, BenchViewport } from "./benchTabs.js";
 export type UiPalette = "eda" | "mono" | "warm";
 
 const THEME_STORAGE_KEY = "jumperbench_theme_v1";
@@ -60,16 +69,22 @@ function readSavedPalette(): UiPalette {
   }
 }
 
+interface WorkspaceState {
+  tabs: BenchTabRecord[];
+  activeTabId: string;
+}
+
 export function useDiagramState() {
   const bridgeRef = useRef(createJumperBenchBridge());
   const bridge = bridgeRef.current;
 
-  const [baseDiagramId, setBaseDiagramId] = useState<string | null>(null);
-  const [originalSpec, setOriginalSpec] = useState<WiringSpecInput | null>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceState>(() => {
+    const saved = loadPersistedWorkspace();
+    return saved ? { tabs: saved.tabs, activeTabId: saved.activeTabId } : { tabs: [], activeTabId: "" };
+  });
 
   const [theme, setThemeState] = useState<ThemeMode>(() => readSavedTheme() ?? "dark");
   const [palette, setPaletteState] = useState<UiPalette>(() => readSavedPalette());
-  const [activeTab, setActiveTab] = useState<string>("All");
   const [hoveredTab, setHoveredTab] = useState<string | null>(null);
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null);
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null);
@@ -87,15 +102,56 @@ export function useDiagramState() {
   const [layoutLocked, setLayoutLocked] = useState<boolean>(false);
   const [allowUnsafeWiring, setAllowUnsafeWiring] = useState<boolean>(false);
 
-  const [wiredKeys, setWiredKeys] = useState<Set<string>>(() => new Set());
-  const [colorOverrides, setColorOverrides] = useState<Record<string, string>>({});
-  const [boardPositions, setBoardPositions] = useState<Record<string, Point>>({});
-
   const [caps, setCaps] = useState({
     canSendMessage: bridge.canSendMessage,
     canUpdateContext: bridge.canUpdateContext,
   });
   const [toast, setToast] = useState<string | null>(null);
+
+  const activeSheet: BenchTabRecord | null = useMemo(() => {
+    if (workspace.tabs.length === 0) return null;
+    return (
+      workspace.tabs.find((t) => t.id === workspace.activeTabId) ??
+      workspace.tabs[0] ??
+      null
+    );
+  }, [workspace]);
+
+  const spec = activeSheet?.spec ?? null;
+  const parseError = activeSheet?.parseError ?? null;
+  const activeTab = activeSheet?.filterTab ?? "All";
+  const colorOverrides = activeSheet?.colorOverrides ?? {};
+  const boardPositions = activeSheet?.boardPositions ?? {};
+  const wiredKeys = useMemo(
+    () => new Set<string>(activeSheet?.wiredKeys ?? []),
+    [activeSheet?.wiredKeys],
+  );
+  const canUndo = (activeSheet?.past.length ?? 0) > 0;
+  const canRedo = (activeSheet?.future.length ?? 0) > 0;
+
+  // Keep latest workspace in a ref for clean beforeunload persistence
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+
+  // Persist workspace to localStorage whenever tabs or activeTabId change (debounced lightly for smooth pan/zoom)
+  useEffect(() => {
+    if (workspace.tabs.length === 0) return;
+    const timer = window.setTimeout(() => {
+      savePersistedWorkspace(workspace.activeTabId, workspace.tabs);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [workspace]);
+
+  useEffect(() => {
+    const flush = () => {
+      const curr = workspaceRef.current;
+      if (curr.tabs.length > 0) {
+        savePersistedWorkspace(curr.activeTabId, curr.tabs);
+      }
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, []);
 
   const setTheme = useCallback(
     (updater: ThemeMode | ((prev: ThemeMode) => ThemeMode)) => {
@@ -121,32 +177,6 @@ export function useDiagramState() {
 
   const library = useUserLibrary(bridge, showToast);
 
-  // Ref holds the latest persist callback so useCircuitHistory doesn't depend on computed
-  const persistRef = useRef<
-    (params: {
-      wired?: Set<string>;
-      colors?: Record<string, string>;
-      positions?: Record<string, Point>;
-      nextSpec?: WiringSpecInput | null;
-    }) => void
-  >(() => {});
-
-  const history = useCircuitHistory({
-    onCommitted: ({ nextSpec, tabs, positions, toastMsg }) => {
-      setActiveTab((prev) => (tabs.includes(prev) ? prev : "All"));
-      if (positions) setBoardPositions(positions);
-      persistRef.current({ nextSpec, positions });
-      if (toastMsg) showToast(toastMsg);
-    },
-    onUndoRedo: (nextSpec, toastMsg) => {
-      persistRef.current({ nextSpec });
-      showToast(toastMsg);
-    },
-    onError: showToast,
-  });
-
-  const { spec, parseError, canUndo, canRedo, resetHistory, commitSpec, undo, redo } = history;
-
   const setPalette = useCallback((next: UiPalette) => {
     setPaletteState(next);
     try {
@@ -162,6 +192,44 @@ export function useDiagramState() {
     document.documentElement.setAttribute("data-palette", palette);
   }, [palette, theme]);
 
+  const clearTransientSelection = useCallback(() => {
+    setHoveredTab(null);
+    setHoveredWireId(null);
+    setSelectedWireId(null);
+    setColorPickerWireId(null);
+    setEditingBoardId(null);
+    setEditingPinRef(null);
+  }, []);
+
+  // Sync a single sheet's desk state back to the host bridge (MCP / Live Server / legacy localStorage)
+  const syncSheetToBridge = useCallback(
+    (sheet: BenchTabRecord) => {
+      let diagramId = sheet.sourceDiagramId;
+      if (!diagramId) {
+        try {
+          diagramId = normalizeWiringSpec(sheet.spec).id;
+        } catch {
+          diagramId = sheet.spec.id ?? null;
+        }
+      }
+      if (!diagramId) return;
+
+      const payload: PersistedDiagramState = {
+        wiredKeys: [...sheet.wiredKeys],
+        colorOverrides: sheet.colorOverrides,
+        boardPositions:
+          Object.keys(sheet.boardPositions).length > 0 ? sheet.boardPositions : undefined,
+        specOverride:
+          sheet.originalSpec &&
+          JSON.stringify(sheet.spec) !== JSON.stringify(sheet.originalSpec)
+            ? sheet.spec
+            : undefined,
+      };
+      void bridge.saveState(diagramId, payload);
+    },
+    [bridge],
+  );
+
   // Connect to host bridge on mount
   useEffect(() => {
     void bridge.start({
@@ -175,44 +243,120 @@ export function useDiagramState() {
       onCapabilitiesChange: (nextCaps) => setCaps(nextCaps),
       onDiagram: ({ spec: incomingSpec, savedState, userLibrary }) => {
         library.hydrateLibrary(userLibrary);
-        setOriginalSpec(incomingSpec);
+
+        let baseId: string;
+        let parseErr: string | null = null;
         try {
-          const baseNormalized = normalizeWiringSpec(incomingSpec);
-          setBaseDiagramId(baseNormalized.id);
-
-          const local = bridge.loadLocalState(baseNormalized.id);
-          const effectiveSpec =
-            savedState?.specOverride ?? local?.specOverride ?? incomingSpec;
-
-          const effectiveNormalized = normalizeWiringSpec(effectiveSpec);
-          resetHistory(effectiveSpec, null);
-
-          setWiredKeys(
-            new Set<string>([
-              ...(local?.wiredKeys ?? []),
-              ...(savedState?.wiredKeys ?? []),
-            ]),
-          );
-          setColorOverrides({
-            ...(local?.colorOverrides ?? {}),
-            ...(savedState?.colorOverrides ?? {}),
-          });
-          setBoardPositions({
-            ...(local?.boardPositions ?? {}),
-            ...(savedState?.boardPositions ?? {}),
-          });
-          setActiveTab((prev) =>
-            effectiveNormalized.tabs.includes(prev) ? prev : "All",
-          );
+          baseId = normalizeWiringSpec(incomingSpec).id;
         } catch (err) {
-          resetHistory(
-            incomingSpec,
-            err instanceof Error ? err.message : String(err),
-          );
+          baseId = incomingSpec.id ?? "invalid-diagram";
+          parseErr = err instanceof Error ? err.message : String(err);
         }
+
+        const local = bridge.loadLocalState(baseId);
+        const effectiveSpec =
+          savedState?.specOverride ?? local?.specOverride ?? incomingSpec;
+
+        let effectiveTabs: string[] = ["All"];
+        if (!parseErr) {
+          try {
+            effectiveTabs = normalizeWiringSpec(effectiveSpec).tabs;
+          } catch (err) {
+            parseErr = err instanceof Error ? err.message : String(err);
+          }
+        }
+
+        const mergedWiredKeys = Array.from(
+          new Set<string>([
+            ...(local?.wiredKeys ?? []),
+            ...(savedState?.wiredKeys ?? []),
+          ]),
+        );
+        const mergedColors = {
+          ...(local?.colorOverrides ?? {}),
+          ...(savedState?.colorOverrides ?? {}),
+        };
+        const mergedPositions = {
+          ...(local?.boardPositions ?? {}),
+          ...(savedState?.boardPositions ?? {}),
+        };
+
+        setWorkspace((prev) => {
+          const existingIdx = prev.tabs.findIndex((t) => t.sourceDiagramId === baseId);
+
+          if (existingIdx >= 0) {
+            const existing = prev.tabs[existingIdx]!;
+            const sameOriginal =
+              existing.originalSpec !== null &&
+              JSON.stringify(existing.originalSpec) === JSON.stringify(incomingSpec);
+
+            // On standalone reload with the same base spec and no new server savedState,
+            // keep the user's restored localStorage workspace & active tab untouched.
+            if (sameOriginal && bridge.mode === "standalone" && !savedState) {
+              return prev;
+            }
+
+            // If MCP/Live-server sent a fresh or updated diagram for this tab, update it in place.
+            const nextSpec =
+              sameOriginal && !savedState?.specOverride ? existing.spec : effectiveSpec;
+            const nextWired = sameOriginal
+              ? Array.from(new Set([...existing.wiredKeys, ...(savedState?.wiredKeys ?? [])]))
+              : mergedWiredKeys;
+            const nextColors = sameOriginal
+              ? { ...existing.colorOverrides, ...(savedState?.colorOverrides ?? {}) }
+              : mergedColors;
+            const nextPositions = sameOriginal
+              ? { ...existing.boardPositions, ...(savedState?.boardPositions ?? {}) }
+              : mergedPositions;
+
+            const updated: BenchTabRecord = {
+              ...existing,
+              originalSpec: incomingSpec,
+              spec: nextSpec,
+              parseError: parseErr,
+              wiredKeys: nextWired,
+              colorOverrides: nextColors,
+              boardPositions: nextPositions,
+              filterTab: effectiveTabs.includes(existing.filterTab)
+                ? existing.filterTab
+                : "All",
+              viewport: sameOriginal ? existing.viewport : null,
+              past: sameOriginal ? existing.past : [],
+              future: sameOriginal ? existing.future : [],
+            };
+
+            const nextTabs = [...prev.tabs];
+            nextTabs[existingIdx] = updated;
+            return {
+              tabs: nextTabs,
+              activeTabId: updated.id,
+            };
+          }
+
+          // No matching tab yet: open in a new tab without wiping user scratch tabs!
+          const newTab: BenchTabRecord = {
+            id: createSheetTabId(),
+            sourceDiagramId: baseId,
+            originalSpec: incomingSpec,
+            spec: effectiveSpec,
+            parseError: parseErr,
+            wiredKeys: mergedWiredKeys,
+            colorOverrides: mergedColors,
+            boardPositions: mergedPositions,
+            viewport: null,
+            filterTab: "All",
+            past: [],
+            future: [],
+          };
+
+          return {
+            tabs: [...prev.tabs, newTab],
+            activeTabId: newTab.id,
+          };
+        });
       },
     });
-  }, [bridge, library.hydrateLibrary, resetHistory]);
+  }, [bridge, library.hydrateLibrary]);
 
   const computed: ComputedDiagram | null = useMemo(() => {
     if (!spec) return null;
@@ -224,69 +368,307 @@ export function useDiagramState() {
     }
   }, [spec, boardPositions]);
 
-  const persistAll = useCallback(
-    (params: {
-      wired?: Set<string>;
-      colors?: Record<string, string>;
-      positions?: Record<string, Point>;
-      nextSpec?: WiringSpecInput | null;
-    }) => {
-      const id = baseDiagramId ?? computed?.diagram.id;
-      if (!id) return;
-      const nextWired = params.wired ?? wiredKeys;
-      const nextColors = params.colors ?? colorOverrides;
-      const nextPositions = params.positions ?? boardPositions;
-      const nextSpecVal = params.nextSpec !== undefined ? params.nextSpec : spec;
-
-      const payload: PersistedDiagramState = {
-        wiredKeys: Array.from(nextWired),
-        colorOverrides: nextColors,
-        boardPositions:
-          Object.keys(nextPositions).length > 0 ? nextPositions : undefined,
-        specOverride:
-          nextSpecVal &&
-          originalSpec &&
-          JSON.stringify(nextSpecVal) !== JSON.stringify(originalSpec)
-            ? nextSpecVal
-            : undefined,
-      };
-      void bridge.saveState(id, payload);
+  // Helper to update the currently active sheet atomically
+  const updateActiveSheet = useCallback(
+    (
+      updater: (sheet: BenchTabRecord) => BenchTabRecord | null,
+      options?: { syncBridge?: boolean },
+    ) => {
+      setWorkspace((prev) => {
+        const idx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
+        if (idx < 0) return prev;
+        const curr = prev.tabs[idx]!;
+        const next = updater(curr);
+        if (!next || next === curr) return prev;
+        const nextTabs = [...prev.tabs];
+        nextTabs[idx] = next;
+        if (options?.syncBridge) {
+          syncSheetToBridge(next);
+        }
+        return { ...prev, tabs: nextTabs };
+      });
     },
-    [baseDiagramId, boardPositions, bridge, colorOverrides, computed, originalSpec, spec, wiredKeys],
+    [syncSheetToBridge],
   );
-  persistRef.current = persistAll;
+
+  const setActiveTab = useCallback(
+    (updater: string | ((prev: string) => string)) => {
+      updateActiveSheet((sheet) => {
+        const nextFilter =
+          typeof updater === "function" ? updater(sheet.filterTab) : updater;
+        if (nextFilter === sheet.filterTab) return null;
+        return { ...sheet, filterTab: nextFilter };
+      });
+    },
+    [updateActiveSheet],
+  );
+
+  const setActiveViewport = useCallback(
+    (viewport: BenchViewport) => {
+      updateActiveSheet((sheet) => {
+        if (
+          sheet.viewport &&
+          Math.abs(sheet.viewport.zoom - viewport.zoom) < 1e-4 &&
+          Math.abs(sheet.viewport.pan.x - viewport.pan.x) < 0.25 &&
+          Math.abs(sheet.viewport.pan.y - viewport.pan.y) < 0.25
+        ) {
+          return null;
+        }
+        return {
+          ...sheet,
+          viewport: { zoom: viewport.zoom, pan: { x: viewport.pan.x, y: viewport.pan.y } },
+        };
+      });
+    },
+    [updateActiveSheet],
+  );
+
+  const commitSpec = useCallback(
+    (
+      updater: (curr: WiringSpecInput) => WiringSpecInput,
+      options?: { positions?: Record<string, Point>; toastMsg?: string },
+    ) => {
+      let errorMsg: string | null = null;
+      let committed = false;
+
+      updateActiveSheet(
+        (sheet) => {
+          const nextSpec = updater(sheet.spec);
+          if (nextSpec === sheet.spec) return null;
+          try {
+            const normalized = normalizeWiringSpec(nextSpec);
+            committed = true;
+            return {
+              ...sheet,
+              spec: nextSpec,
+              parseError: null,
+              past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), sheet.spec],
+              future: [],
+              boardPositions: options?.positions ?? sheet.boardPositions,
+              filterTab: normalized.tabs.includes(sheet.filterTab)
+                ? sheet.filterTab
+                : "All",
+            };
+          } catch (err) {
+            errorMsg = err instanceof Error ? err.message : "Could not apply edit";
+            return null;
+          }
+        },
+        { syncBridge: true },
+      );
+
+      if (errorMsg) {
+        showToast(errorMsg);
+      } else if (committed && options?.toastMsg) {
+        showToast(options.toastMsg);
+      }
+    },
+    [showToast, updateActiveSheet],
+  );
+
+  const undo = useCallback(() => {
+    let didUndo = false;
+    updateActiveSheet(
+      (sheet) => {
+        if (sheet.past.length === 0) return null;
+        const previous = sheet.past[sheet.past.length - 1]!;
+        didUndo = true;
+        return {
+          ...sheet,
+          spec: previous,
+          parseError: null,
+          past: sheet.past.slice(0, -1),
+          future: [sheet.spec, ...sheet.future.slice(0, MAX_TAB_HISTORY - 1)],
+        };
+      },
+      { syncBridge: true },
+    );
+    if (didUndo) showToast("Undid last change");
+  }, [showToast, updateActiveSheet]);
+
+  const redo = useCallback(() => {
+    let didRedo = false;
+    updateActiveSheet(
+      (sheet) => {
+        if (sheet.future.length === 0) return null;
+        const next = sheet.future[0]!;
+        didRedo = true;
+        return {
+          ...sheet,
+          spec: next,
+          parseError: null,
+          past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), sheet.spec],
+          future: sheet.future.slice(1),
+        };
+      },
+      { syncBridge: true },
+    );
+    if (didRedo) showToast("Redid change");
+  }, [showToast, updateActiveSheet]);
+
+  // Global Ctrl+Z / Ctrl+Y keyboard shortcuts (scoped to active sheet tab)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [redo, undo]);
+
+  // Sheet tab actions
+  const selectSheetTab = useCallback(
+    (tabId: string) => {
+      setWorkspace((prev) => {
+        if (prev.activeTabId === tabId) return prev;
+        if (!prev.tabs.some((t) => t.id === tabId)) return prev;
+        return { ...prev, activeTabId: tabId };
+      });
+      clearTransientSelection();
+    },
+    [clearTransientSelection],
+  );
+
+  const createBlankTab = useCallback(() => {
+    let createdTitle = "Bench";
+    setWorkspace((prev) => {
+      const newTab = createBlankBenchTab(prev.tabs.map((t) => t.spec.title));
+      createdTitle = newTab.spec.title;
+      return {
+        tabs: [...prev.tabs, newTab],
+        activeTabId: newTab.id,
+      };
+    });
+    clearTransientSelection();
+    showToast(`Created "${createdTitle}"`);
+  }, [clearTransientSelection, showToast]);
+
+  const renameSheetTab = useCallback(
+    (tabId: string, rawTitle: string) => {
+      const trimmed = rawTitle.trim();
+      if (!trimmed) return;
+      setWorkspace((prev) => {
+        const idx = prev.tabs.findIndex((t) => t.id === tabId);
+        if (idx < 0) return prev;
+        const curr = prev.tabs[idx]!;
+        if (curr.spec.title === trimmed) return prev;
+        const nextSpec = updateBenchMeta(curr.spec, { title: trimmed });
+        const updated: BenchTabRecord = {
+          ...curr,
+          spec: nextSpec,
+          past: [...curr.past.slice(-(MAX_TAB_HISTORY - 1)), curr.spec],
+          future: [],
+        };
+        const nextTabs = [...prev.tabs];
+        nextTabs[idx] = updated;
+        syncSheetToBridge(updated);
+        return { ...prev, tabs: nextTabs };
+      });
+    },
+    [syncSheetToBridge],
+  );
+
+  const duplicateSheetTab = useCallback(
+    (tabId: string) => {
+      let dupTitle = "";
+      setWorkspace((prev) => {
+        const idx = prev.tabs.findIndex((t) => t.id === tabId);
+        if (idx < 0) return prev;
+        const source = prev.tabs[idx]!;
+        const copy = duplicateBenchTab(
+          source,
+          prev.tabs.map((t) => t.spec.title),
+        );
+        dupTitle = copy.spec.title;
+        const nextTabs = [...prev.tabs];
+        nextTabs.splice(idx + 1, 0, copy);
+        return {
+          tabs: nextTabs,
+          activeTabId: copy.id,
+        };
+      });
+      clearTransientSelection();
+      if (dupTitle) showToast(`Duplicated as "${dupTitle}"`);
+    },
+    [clearTransientSelection, showToast],
+  );
+
+  const closeSheetTab = useCallback(
+    (tabId: string) => {
+      let closed = false;
+      setWorkspace((prev) => {
+        if (prev.tabs.length <= 1) return prev;
+        const idx = prev.tabs.findIndex((t) => t.id === tabId);
+        if (idx < 0) return prev;
+        closed = true;
+        const nextTabs = prev.tabs.filter((t) => t.id !== tabId);
+        const nextActiveId =
+          prev.activeTabId === tabId
+            ? nextTabs[Math.min(idx, nextTabs.length - 1)]!.id
+            : prev.activeTabId;
+        return {
+          tabs: nextTabs,
+          activeTabId: nextActiveId,
+        };
+      });
+      if (closed) {
+        clearTransientSelection();
+      } else {
+        showToast("At least 1 bench tab must remain open");
+      }
+    },
+    [clearTransientSelection, showToast],
+  );
 
   const toggleWireChecked = useCallback(
     (stableKey: string) => {
-      setWiredKeys((prev) => {
-        const next = new Set(prev);
-        if (next.has(stableKey)) next.delete(stableKey);
-        else next.add(stableKey);
-        persistAll({ wired: next });
-        return next;
-      });
+      updateActiveSheet(
+        (sheet) => {
+          const next = new Set(sheet.wiredKeys);
+          if (next.has(stableKey)) next.delete(stableKey);
+          else next.add(stableKey);
+          return { ...sheet, wiredKeys: Array.from(next) };
+        },
+        { syncBridge: true },
+      );
     },
-    [persistAll],
+    [updateActiveSheet],
   );
 
   const setWireColorOverride = useCallback(
     (stableKey: string, colorValue: string | null) => {
-      setColorOverrides((prev) => {
-        const next = { ...prev };
-        if (!colorValue) delete next[stableKey];
-        else next[stableKey] = colorValue;
-        persistAll({ colors: next });
-        return next;
-      });
+      updateActiveSheet(
+        (sheet) => {
+          const next = { ...sheet.colorOverrides };
+          if (!colorValue) delete next[stableKey];
+          else next[stableKey] = colorValue;
+          return { ...sheet, colorOverrides: next };
+        },
+        { syncBridge: true },
+      );
     },
-    [persistAll],
+    [updateActiveSheet],
   );
 
   const clearChecklist = useCallback(() => {
-    const empty = new Set<string>();
-    setWiredKeys(empty);
-    persistAll({ wired: empty });
-  }, [persistAll]);
+    updateActiveSheet((sheet) => ({ ...sheet, wiredKeys: [] }), { syncBridge: true });
+  }, [updateActiveSheet]);
 
   // Bench editing actions
   const editBenchTitle = useCallback(
@@ -308,7 +690,7 @@ export function useDiagramState() {
           x: Math.max(40, Math.round(preferredPos.x / 10) * 10),
           y: Math.max(40, Math.round(preferredPos.y / 10) * 10),
         };
-      } else if (computed) {
+      } else if (computed && computed.boards.length > 0) {
         let maxX = 80;
         let minY = 80;
         for (const pb of computed.boards) {
@@ -369,25 +751,19 @@ export function useDiagramState() {
   const deleteBoards = useCallback(
     (boardIds: readonly string[]) => {
       if (!spec || boardIds.length === 0) return;
-      const removable =
-        boardIds.length >= spec.boards.length ? boardIds.slice(0, spec.boards.length - 1) : boardIds;
-      if (removable.length === 0) {
-        showToast("Bench must keep at least 1 part");
-        return;
-      }
       const nextPositions = { ...boardPositions };
-      for (const id of removable) delete nextPositions[id];
+      for (const id of boardIds) delete nextPositions[id];
       setEditingBoardId(null);
       setSelectedWireId(null);
-      commitSpec((s) => removeBoardsFromSpec(s, removable), {
+      commitSpec((s) => removeBoardsFromSpec(s, boardIds), {
         positions: nextPositions,
         toastMsg:
-          removable.length === 1
+          boardIds.length === 1
             ? "Removed 1 part"
-            : `Removed ${removable.length} parts (Ctrl+Z to undo)`,
+            : `Removed ${boardIds.length} parts (Ctrl+Z to undo)`,
       });
     },
-    [boardPositions, commitSpec, showToast, spec],
+    [boardPositions, commitSpec, spec],
   );
 
   const flipBoard = useCallback(
@@ -528,55 +904,102 @@ export function useDiagramState() {
         x: Math.max(40, Math.round(pos.x / 10) * 10),
         y: Math.max(40, Math.round(pos.y / 10) * 10),
       };
-      setBoardPositions((prev) => {
-        const next = { ...prev, [boardId]: snapped };
-        if (persistNow) persistAll({ positions: next });
-        return next;
-      });
+      updateActiveSheet(
+        (sheet) => ({
+          ...sheet,
+          boardPositions: { ...sheet.boardPositions, [boardId]: snapped },
+        }),
+        { syncBridge: persistNow },
+      );
     },
-    [persistAll],
+    [updateActiveSheet],
   );
 
   const moveBoards = useCallback(
     (moves: Record<string, Point>, persistNow = true) => {
-      setBoardPositions((prev) => {
-        const next = { ...prev };
-        for (const [id, pos] of Object.entries(moves)) {
-          next[id] = {
-            x: Math.max(40, Math.round(pos.x / 10) * 10),
-            y: Math.max(40, Math.round(pos.y / 10) * 10),
-          };
-        }
-        if (persistNow) persistAll({ positions: next });
-        return next;
-      });
+      updateActiveSheet(
+        (sheet) => {
+          const next = { ...sheet.boardPositions };
+          for (const [id, pos] of Object.entries(moves)) {
+            next[id] = {
+              x: Math.max(40, Math.round(pos.x / 10) * 10),
+              y: Math.max(40, Math.round(pos.y / 10) * 10),
+            };
+          }
+          return { ...sheet, boardPositions: next };
+        },
+        { syncBridge: persistNow },
+      );
     },
-    [persistAll],
+    [updateActiveSheet],
   );
 
   const resetLayout = useCallback(() => {
-    setBoardPositions({});
-    persistAll({ positions: {} });
+    updateActiveSheet((sheet) => ({ ...sheet, boardPositions: {} }), { syncBridge: true });
     showToast("Reset boards to auto-layout");
-  }, [persistAll, showToast]);
+  }, [showToast, updateActiveSheet]);
 
   const importSpecJson = useCallback(
     (rawJson: string) => {
       try {
         const parsed = JSON.parse(rawJson) as WiringSpecInput;
         normalizeWiringSpec(parsed);
-        setBoardPositions({});
-        commitSpec(() => parsed, {
-          positions: {},
-          toastMsg: `Imported "${parsed.title}"`,
+
+        setWorkspace((prev) => {
+          const activeIdx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
+          const active = activeIdx >= 0 ? (prev.tabs[activeIdx] ?? null) : null;
+          const isBlankActive =
+            active !== null &&
+            active.spec.boards.length === 0 &&
+            (active.spec.wires?.length ?? 0) === 0;
+
+          if (isBlankActive && active) {
+            const updated: BenchTabRecord = {
+              ...active,
+              spec: parsed,
+              parseError: null,
+              boardPositions: {},
+              wiredKeys: [],
+              colorOverrides: {},
+              viewport: null,
+              filterTab: "All",
+              past: [...active.past.slice(-(MAX_TAB_HISTORY - 1)), active.spec],
+              future: [],
+            };
+            const nextTabs = [...prev.tabs];
+            nextTabs[activeIdx] = updated;
+            return { ...prev, tabs: nextTabs };
+          }
+
+          const newTab: BenchTabRecord = {
+            id: createSheetTabId(),
+            sourceDiagramId: null,
+            originalSpec: null,
+            spec: parsed,
+            parseError: null,
+            wiredKeys: [],
+            colorOverrides: {},
+            boardPositions: {},
+            viewport: null,
+            filterTab: "All",
+            past: [],
+            future: [],
+          };
+          return {
+            tabs: [...prev.tabs, newTab],
+            activeTabId: newTab.id,
+          };
         });
+
+        clearTransientSelection();
+        showToast(`Imported "${parsed.title}"`);
         return true;
       } catch (err) {
         showToast(`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
         return false;
       }
     },
-    [commitSpec, showToast],
+    [clearTransientSelection, showToast],
   );
 
   const computeTabWireIds = useCallback(
@@ -611,7 +1034,7 @@ export function useDiagramState() {
   );
 
   const clearSelection = useCallback(() => setSelectedWireId(null), []);
-  const resetTabToAll = useCallback(() => setActiveTab("All"), []);
+  const resetTabToAll = useCallback(() => setActiveTab("All"), [setActiveTab]);
 
   const lenses = useBenchLenses({
     computed,
@@ -622,8 +1045,29 @@ export function useDiagramState() {
     showToast,
   });
 
+  // Reset Build/Trace lenses cleanly when switching sheet tabs
+  const prevSheetIdRef = useRef<string>(workspace.activeTabId);
+  useEffect(() => {
+    if (prevSheetIdRef.current !== workspace.activeTabId) {
+      prevSheetIdRef.current = workspace.activeTabId;
+      lenses.setTracedPinRef(null);
+      if (lenses.lens !== "workbench") {
+        lenses.setLens("workbench");
+      }
+    }
+  }, [lenses, workspace.activeTabId]);
+
   return {
     bridge,
+    sheetTabs: workspace.tabs,
+    activeSheetId: activeSheet?.id ?? "",
+    activeViewport: activeSheet?.viewport ?? null,
+    setActiveViewport,
+    selectSheetTab,
+    createBlankTab,
+    renameSheetTab,
+    duplicateSheetTab,
+    closeSheetTab,
     spec,
     computed,
     parseError,

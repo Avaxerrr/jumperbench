@@ -374,6 +374,15 @@ export function layoutBoards(
   metrics: LayoutMetrics = DEFAULT_LAYOUT_METRICS,
   boardPositionOverrides?: Record<string, Point>,
 ): BoardPlacementResult {
+  if (diagram.boards.length === 0) {
+    return {
+      boards: [],
+      pinPositions: new Map(),
+      width: 960,
+      height: 580,
+    };
+  }
+
   const sizes = new Map<string, { width: number; height: number; headerHeight: number }>();
   for (const board of diagram.boards) {
     sizes.set(board.id, measureBoardSize(board, metrics));
