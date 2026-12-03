@@ -7,21 +7,17 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
+  verify:
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [20, 22]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js ${{ matrix.node-version }}
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -33,5 +29,5 @@ jobs:
       - name: Typecheck all packages
         run: npm run typecheck
 
-      - name: Run unit and MCP E2E tests
+      - name: Run unit & MCP E2E tests
         run: npm test

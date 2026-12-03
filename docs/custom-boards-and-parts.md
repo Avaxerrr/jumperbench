@@ -231,12 +231,12 @@ If you want a board or module (MCU, sensor, display, driver, relay) to ship as a
     supplyRange: "1.8V–3.6V",
     summary: "Digital barometric pressure and temperature sensor over I2C or SPI.",
     notes: ["3.3V logic and power only (do not connect 5V directly unless using a regulator breakout)."],
-    pins: {
-      VCC: { maxVoltage: "3.6V", tags: [tag("3.3V", "power")] },
-      GND: { tags: [tag("GND", "gnd")] },
-      SCL: { tags: [tag("I2C SCL", "i2c")] },
-      SDA: { tags: [tag("I2C SDA", "i2c")] },
-    },
+    pins: [
+      { keys: ["VCC"], maxVoltage: "3.6V", tags: [tag("3.3V", "power")] },
+      { keys: ["GND"], tags: [tag("GND", "gnd")] },
+      { keys: ["SCL", "SCK"], tags: [tag("I2C SCL", "i2c")] },
+      { keys: ["SDA", "SDI"], tags: [tag("I2C SDA", "i2c")] },
+    ],
   },
 }
 ```
