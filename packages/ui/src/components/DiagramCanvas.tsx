@@ -401,6 +401,7 @@ export function DiagramCanvas({
             lens={lens}
             activeTrace={activeTrace}
             simulation={simulation}
+            dragOffsets={interaction.dragOffsets}
             visibleWireIds={visibleWireIds}
             focusWireId={focusWireId}
             selectedWireId={selectedWireId}
@@ -429,6 +430,7 @@ export function DiagramCanvas({
             activeTrace={activeTrace}
             simulation={simulation}
             simInput={simInput}
+            dragOffsets={interaction.dragOffsets}
             activeFilterBoardIds={activeFilterBoardIds}
             selectedBoardIds={interaction.selectedBoardIds}
             highlightedPins={highlightedPins}

@@ -37,6 +37,7 @@ interface BoardLayerProps {
   activeTrace: NetTraceResult | null;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
+  dragOffsets: Record<string, Point> | null;
   activeFilterBoardIds: Set<string> | null;
   selectedBoardIds: Set<string>;
   highlightedPins: Set<string>;
@@ -68,6 +69,7 @@ export function BoardLayer({
   activeTrace,
   simulation,
   simInput,
+  dragOffsets,
   activeFilterBoardIds,
   selectedBoardIds,
   highlightedPins,
@@ -121,13 +123,19 @@ export function BoardLayer({
         const isSimSwitchable =
           lens === "simulate" && (board.kind === "button" || board.kind === "switch");
 
+        const dragOff = dragOffsets?.[board.id];
         const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
 
         return (
           <g
             key={board.id}
             class={isFrameless ? "jb-frameless-part" : undefined}
-            style={{ opacity: boardOpacity, transition: "opacity 0.16s ease" }}
+            transform={dragOff ? `translate(${dragOff.x}, ${dragOff.y})` : undefined}
+            style={{
+              opacity: boardOpacity,
+              transition: dragOff ? "none" : "opacity 0.16s ease",
+              willChange: dragOff ? "transform" : undefined,
+            }}
             onClick={(e) => {
               e.stopPropagation();
               if (isSimSwitchable) {

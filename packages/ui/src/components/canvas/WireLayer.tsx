@@ -14,6 +14,7 @@ interface WireLayerProps {
   lens: BenchLens;
   activeTrace: NetTraceResult | null;
   simulation: SimulationResult | null;
+  dragOffsets: Record<string, Point> | null;
   visibleWireIds: Set<string>;
   focusWireId: string | null;
   selectedWireId: string | null;
@@ -41,6 +42,7 @@ export function WireLayer({
   lens,
   activeTrace,
   simulation,
+  dragOffsets,
   visibleWireIds,
   focusWireId,
   selectedWireId,
@@ -84,6 +86,22 @@ export function WireLayer({
           theme,
           idx,
         );
+
+        const fromOff = dragOffsets?.[rw.wire.fromBoardId];
+        const toOff = dragOffsets?.[rw.wire.toBoardId];
+        let activePathD = rw.pathD;
+        if (fromOff || toOff) {
+          const fPin = computed.pinPositions.get(rw.wire.fromRef);
+          const tPin = computed.pinPositions.get(rw.wire.toRef);
+          if (fPin && tPin) {
+            const x1 = fPin.x + (fromOff?.x ?? 0);
+            const y1 = fPin.y + (fromOff?.y ?? 0);
+            const x2 = tPin.x + (toOff?.x ?? 0);
+            const y2 = tPin.y + (toOff?.y ?? 0);
+            const midX = Math.round((x1 + x2) / 2);
+            activePathD = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+          }
+        }
 
         const simWire = lens === "simulate" ? simulation?.wireStates[rw.wire.id] : undefined;
         const simEnergized = Boolean(simulation?.powered && simWire?.energized && simWire.direction !== 0);
@@ -161,7 +179,7 @@ export function WireLayer({
           >
             {/* Generous invisible hit area */}
             <path
-              d={rw.pathD}
+              d={activePathD}
               fill="none"
               stroke="transparent"
               stroke-width="14"
@@ -170,7 +188,7 @@ export function WireLayer({
             />
             {/* Crossing clearance halo */}
             <path
-              d={rw.pathD}
+              d={activePathD}
               fill="none"
               stroke={bg}
               stroke-width={isIsolated ? 9.5 : 7.5}
@@ -179,7 +197,7 @@ export function WireLayer({
             />
             {/* Outer casing */}
             <path
-              d={rw.pathD}
+              d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#EF4444" : isTraced ? "#F59E0B" : resolved.casing}
               stroke-width={isKnifeHit || isIsolated ? 6.8 : 5}
@@ -188,7 +206,7 @@ export function WireLayer({
             />
             {/* Wire core */}
             <path
-              d={rw.pathD}
+              d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#FCA5A5" : resolved.stroke}
               stroke-width={isKnifeHit || isIsolated ? 4.4 : 3.2}
@@ -199,7 +217,7 @@ export function WireLayer({
             {/* Live DC current flow pulse overlay in Simulate lens */}
             {simEnergized && simWire && (
               <path
-                d={rw.pathD}
+                d={activePathD}
                 fill="none"
                 stroke={simulation?.shortCircuit ? "#FCA5A5" : "#FEF08A"}
                 stroke-width="2.6"

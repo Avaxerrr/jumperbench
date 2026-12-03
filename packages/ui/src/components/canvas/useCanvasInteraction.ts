@@ -117,6 +117,8 @@ export function useCanvasInteraction({
     moved: false,
   });
 
+  const [dragOffsets, setDragOffsets] = useState<Record<string, Point> | null>(null);
+
   const boardDragRef = useRef<{
     active: boolean;
     primaryBoardId: string;
@@ -580,11 +582,15 @@ export function useCanvasInteraction({
       const dy = world.y - boardDragRef.current.startWorldY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) boardDragRef.current.moved = true;
       const moves: Record<string, Point> = {};
+      const offsets: Record<string, Point> = {};
       for (const [id, orig] of Object.entries(boardDragRef.current.origins)) {
-        moves[id] = { x: orig.x + dx, y: orig.y + dy };
+        const snappedX = Math.max(40, Math.round((orig.x + dx) / 10) * 10);
+        const snappedY = Math.max(40, Math.round((orig.y + dy) / 10) * 10);
+        moves[id] = { x: snappedX, y: snappedY };
+        offsets[id] = { x: snappedX - orig.x, y: snappedY - orig.y };
       }
       boardDragRef.current.lastMoves = moves;
-      onMoveBoards(moves, false);
+      setDragOffsets(offsets);
       return;
     }
 
@@ -621,6 +627,7 @@ export function useCanvasInteraction({
     if (boardDragRef.current.active) {
       const { moved, lastMoves } = boardDragRef.current;
       boardDragRef.current.active = false;
+      setDragOffsets(null);
       if (moved && Object.keys(lastMoves).length > 0) {
         onMoveBoards(lastMoves, true);
       }
@@ -721,6 +728,7 @@ export function useCanvasInteraction({
     spaceHeld,
     selectedBoardIds,
     setSelectedBoardIds,
+    dragOffsets,
     clearBoardSelection,
     marqueeRect,
     knifeTrail,

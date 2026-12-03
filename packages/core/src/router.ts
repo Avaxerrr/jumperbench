@@ -458,6 +458,8 @@ function findMidpointOnPolyline(points: Point[]): Point {
 
 export interface ComputeDiagramOptions {
   boardPositionOverrides?: Record<string, Point>;
+  /** Optional pre-computed safety issues (skips re-running safety graph checks during drag/re-layout). */
+  precomputedIssues?: SafetyIssue[];
 }
 
 /**
@@ -473,7 +475,7 @@ export function computeDiagram(
     DEFAULT_LAYOUT_METRICS,
     options.boardPositionOverrides,
   );
-  const issues = runSafetyChecks(diagram);
+  const issues = options.precomputedIssues ?? runSafetyChecks(diagram);
 
   const endpointStubs = computeEndpointStubs(diagram, placement);
   const { xs, ys, obstacles } = buildRoutingGrid(placement, diagram, endpointStubs);
@@ -512,8 +514,11 @@ export function computeDiagram(
     }
   }
 
-  // Track occupied grid edges (mapped to net keys sharing that edge) & routed segments
-  const edgeNets = new Map<string, Set<string>>();
+  // Flat O(1) TypedArray tracking for occupied edges and perpendicular crossings (zero heap allocations in A*)
+  const hUsed = new Uint8Array(ny * Math.max(1, nx - 1));
+  const vUsed = new Uint8Array(Math.max(1, ny - 1) * nx);
+  const hVertexUsed = new Uint8Array(nx * ny);
+  const vVertexUsed = new Uint8Array(nx * ny);
   const routedSegments: Segment[] = [];
 
   // Order wires shortest Manhattan distance first so local direct routes stay ultra clean
@@ -567,6 +572,51 @@ export function computeDiagram(
 
     let goalState = -1;
 
+    const tryNeighbor = (
+      nxi: number,
+      nyi: number,
+      ndir: 0 | 1,
+      edgeIdx: number,
+      currSt: number,
+      currDir: 0 | 1,
+      currG: number,
+      cx: number,
+      cy: number,
+    ) => {
+      const nst = encode(nxi, nyi, ndir);
+      if (closed[nst]) return;
+
+      const nxPos = xs[nxi]!;
+      const nyPos = ys[nyi]!;
+      let stepCost = Math.abs(nxPos - cx) + Math.abs(nyPos - cy);
+
+      if (ndir !== currDir) {
+        stepCost += 36;
+      }
+      if (nxi === tx && nyi === ty && ndir !== endDir) {
+        stepCost += 18;
+      }
+
+      // Collinear track-sharing penalty keeps EVERY wire in its own distinct parallel lane (O(1) array lookup)
+      if ((ndir === 0 ? hUsed[edgeIdx] : vUsed[edgeIdx]) === 1) {
+        stepCost += 6500;
+      }
+
+      // Perpendicular crossing penalty in O(1)
+      const vIdx = nyi * nx + nxi;
+      if ((ndir === 0 ? vVertexUsed[vIdx] : hVertexUsed[vIdx]) === 1) {
+        stepCost += 150;
+      }
+
+      const tentativeG = currG + stepCost;
+      if (tentativeG < gScore[nst]!) {
+        gScore[nst] = tentativeG;
+        cameFrom[nst] = currSt;
+        const h = Math.abs(nxPos - goalX) + Math.abs(nyPos - goalY);
+        heap.push({ state: nst, f: tentativeG + h });
+      }
+    };
+
     while (heap.size > 0) {
       const current = heap.pop()!;
       const st = current.state;
@@ -587,58 +637,22 @@ export function computeDiagram(
       const cy = ys[yi]!;
       const currG = gScore[st]!;
 
-      // Explore 4 orthogonal neighbors
-      const neighbors: Array<[number, number, 0 | 1, boolean]> = [];
-      if (xi > 0) neighbors.push([xi - 1, yi, 0, hBlocked[yi * (nx - 1) + (xi - 1)] === 1]);
-      if (xi < nx - 1) neighbors.push([xi + 1, yi, 0, hBlocked[yi * (nx - 1) + xi] === 1]);
-      if (yi > 0) neighbors.push([xi, yi - 1, 1, vBlocked[(yi - 1) * nx + xi] === 1]);
-      if (yi < ny - 1) neighbors.push([xi, yi + 1, 1, vBlocked[yi * nx + xi] === 1]);
-
-      for (const [nxi, nyi, ndir, blocked] of neighbors) {
-        if (blocked) continue;
-        const nst = encode(nxi, nyi, ndir);
-        if (closed[nst]) continue;
-
-        const nxPos = xs[nxi]!;
-        const nyPos = ys[nyi]!;
-        const dist = Math.abs(nxPos - cx) + Math.abs(nyPos - cy);
-        let stepCost = dist;
-
-        // Bend penalty keeps routes tidy
-        if (ndir !== dir) {
-          stepCost += 36;
-        }
-        // Small preference to arrive aligned with destination stub direction
-        if (nxi === tx && nyi === ty && ndir !== endDir) {
-          stepCost += 18;
-        }
-
-        // Collinear track-sharing penalty keeps EVERY wire in its own distinct parallel lane
-        // (even wires sharing a terminal pin, so 2nd/3rd wires never piggyback on wire #1)
-        const eKey =
-          ndir === 0
-            ? edgeKey(0, xi, nxi, yi)
-            : edgeKey(1, yi, nyi, xi);
-        const existingNets = edgeNets.get(eKey);
-        if (existingNets && existingNets.size > 0) {
-          stepCost += 6500;
-        }
-
-        // Perpendicular crossing penalty minimizes visual crossings
-        for (const seg of routedSegments) {
-          if (seg.netKeys.has(wire.fromRef) || seg.netKeys.has(wire.toRef)) continue;
-          if (segmentsCrossPerpendicular(cx, cy, nxPos, nyPos, seg)) {
-            stepCost += 150;
-          }
-        }
-
-        const tentativeG = currG + stepCost;
-        if (tentativeG < gScore[nst]!) {
-          gScore[nst] = tentativeG;
-          cameFrom[nst] = st;
-          const h = Math.abs(nxPos - goalX) + Math.abs(nyPos - goalY);
-          heap.push({ state: nst, f: tentativeG + h });
-        }
+      // Unrolled 4 orthogonal neighbors (zero array/tuple allocations per A* step)
+      if (xi > 0) {
+        const eIdx = yi * (nx - 1) + (xi - 1);
+        if (hBlocked[eIdx] === 0) tryNeighbor(xi - 1, yi, 0, eIdx, st, dir, currG, cx, cy);
+      }
+      if (xi < nx - 1) {
+        const eIdx = yi * (nx - 1) + xi;
+        if (hBlocked[eIdx] === 0) tryNeighbor(xi + 1, yi, 0, eIdx, st, dir, currG, cx, cy);
+      }
+      if (yi > 0) {
+        const eIdx = (yi - 1) * nx + xi;
+        if (vBlocked[eIdx] === 0) tryNeighbor(xi, yi - 1, 1, eIdx, st, dir, currG, cx, cy);
+      }
+      if (yi < ny - 1) {
+        const eIdx = yi * nx + xi;
+        if (vBlocked[eIdx] === 0) tryNeighbor(xi, yi + 1, 1, eIdx, st, dir, currG, cx, cy);
       }
     }
 
@@ -656,21 +670,21 @@ export function computeDiagram(
       }
       revGrid.reverse();
 
-      // Mark occupied grid edges
+      // Mark occupied grid edges & vertices in O(1) flat TypedArrays
       for (let i = 0; i < revGrid.length - 1; i++) {
         const a = revGrid[i]!;
         const b = revGrid[i + 1]!;
-        const eKey =
-          a.yi === b.yi
-            ? edgeKey(0, a.xi, b.xi, a.yi)
-            : edgeKey(1, a.yi, b.yi, a.xi);
-        let set = edgeNets.get(eKey);
-        if (!set) {
-          set = new Set();
-          edgeNets.set(eKey, set);
+        if (a.yi === b.yi) {
+          const minX = Math.min(a.xi, b.xi);
+          hUsed[a.yi * (nx - 1) + minX] = 1;
+          hVertexUsed[a.yi * nx + a.xi] = 1;
+          hVertexUsed[b.yi * nx + b.xi] = 1;
+        } else {
+          const minY = Math.min(a.yi, b.yi);
+          vUsed[minY * nx + a.xi] = 1;
+          vVertexUsed[a.yi * nx + a.xi] = 1;
+          vVertexUsed[b.yi * nx + b.xi] = 1;
         }
-        set.add(wire.fromRef);
-        set.add(wire.toRef);
       }
 
       for (const g of revGrid) {

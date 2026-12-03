@@ -25,6 +25,7 @@ import {
   removeWireFromSpec,
   removeWiresFromSpec,
   reorderPinInSpec,
+  runSafetyChecks,
   updateBenchMeta,
   updateBoardInSpec,
   updatePinInSpec,
@@ -358,15 +359,28 @@ export function useDiagramState() {
     });
   }, [bridge, library.hydrateLibrary]);
 
-  const computed: ComputedDiagram | null = useMemo(() => {
+  const normalizedAndIssues = useMemo(() => {
     if (!spec) return null;
     try {
       const normalized = normalizeWiringSpec(spec);
-      return computeDiagram(normalized, { boardPositionOverrides: boardPositions });
+      const issues = runSafetyChecks(normalized);
+      return { normalized, issues };
     } catch {
       return null;
     }
-  }, [spec, boardPositions]);
+  }, [spec]);
+
+  const computed: ComputedDiagram | null = useMemo(() => {
+    if (!normalizedAndIssues) return null;
+    try {
+      return computeDiagram(normalizedAndIssues.normalized, {
+        boardPositionOverrides: boardPositions,
+        precomputedIssues: normalizedAndIssues.issues,
+      });
+    } catch {
+      return null;
+    }
+  }, [normalizedAndIssues, boardPositions]);
 
   // Helper to update the currently active sheet atomically
   const updateActiveSheet = useCallback(
