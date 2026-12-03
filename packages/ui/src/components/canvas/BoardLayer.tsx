@@ -37,6 +37,9 @@ interface BoardLayerProps {
   activeTrace: NetTraceResult | null;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
+  probeMode: boolean;
+  probeRedPin: string | null;
+  probeBlackPin: string | null;
   dragOffsets: Record<string, Point> | null;
   activeFilterBoardIds: Set<string> | null;
   selectedBoardIds: Set<string>;
@@ -61,6 +64,7 @@ interface BoardLayerProps {
   onTracePin: (pinRef: string | null) => void;
   onToggleSimSwitch: (boardId: string) => void;
   onCycleSimGpio: (pinRef: string) => void;
+  onPlaceSimProbePin: (pinRef: string) => void;
 }
 
 export function BoardLayer({
@@ -69,6 +73,9 @@ export function BoardLayer({
   activeTrace,
   simulation,
   simInput,
+  probeMode,
+  probeRedPin,
+  probeBlackPin,
   dragOffsets,
   activeFilterBoardIds,
   selectedBoardIds,
@@ -93,6 +100,7 @@ export function BoardLayer({
   onTracePin,
   onToggleSimSwitch,
   onCycleSimGpio,
+  onPlaceSimProbePin,
 }: BoardLayerProps) {
   return (
     <g>
@@ -520,12 +528,18 @@ export function BoardLayer({
 
               const isSimGpioPin =
                 lens === "simulate" &&
+                !probeMode &&
                 board.kind === "mcu" &&
                 pp.pin.role !== "gnd" &&
                 pp.pin.role !== "power_3v3" &&
                 pp.pin.role !== "power_5v" &&
                 pp.pin.role !== "power_vin";
-              const gpioDrive = isSimGpioPin ? simInput.gpioDrive[pp.pin.ref] : undefined;
+              const gpioDrive =
+                lens === "simulate" && board.kind === "mcu"
+                  ? simInput.gpioDrive[pp.pin.ref]
+                  : undefined;
+              const isProbeRed = lens === "simulate" && probeRedPin === pp.pin.ref;
+              const isProbeBlack = lens === "simulate" && probeBlackPin === pp.pin.ref;
 
               const labelText = pp.pin.row
                 ? `${pp.pin.label} [${pp.pin.row}]`
@@ -539,7 +553,7 @@ export function BoardLayer({
                   style={{
                     cursor: targetBlocked
                       ? "not-allowed"
-                      : lens === "trace" || isSimGpioPin
+                      : lens === "trace" || isSimGpioPin || (lens === "simulate" && probeMode)
                         ? "pointer"
                         : lens === "simulate"
                           ? "default"
@@ -562,6 +576,10 @@ export function BoardLayer({
                       return;
                     }
                     if (lens === "simulate") {
+                      if (probeMode) {
+                        onPlaceSimProbePin(pp.pin.ref);
+                        return;
+                      }
                       if (isSimGpioPin) onCycleSimGpio(pp.pin.ref);
                       return;
                     }
@@ -596,8 +614,33 @@ export function BoardLayer({
                     />
                   )}
 
+                  {/* 2-Probe Multimeter Red (+) / Black (-) marker */}
+                  {(isProbeRed || isProbeBlack) && (
+                    <g style={{ pointerEvents: "none" }}>
+                      <circle
+                        cx={pp.x}
+                        cy={pp.y}
+                        r="10"
+                        fill={isProbeRed ? "#DC2626" : "#18181B"}
+                        stroke="#FFFFFF"
+                        stroke-width="1.8"
+                      />
+                      <text
+                        x={pp.x}
+                        y={pp.y + 3.5}
+                        text-anchor="middle"
+                        fill="#FFFFFF"
+                        font-size="11"
+                        font-family="var(--jb-mono)"
+                        font-weight="900"
+                      >
+                        {isProbeRed ? "+" : "−"}
+                      </text>
+                    </g>
+                  )}
+
                   {/* MCU GPIO Drive badge in Simulate lens */}
-                  {gpioDrive && (
+                  {gpioDrive && !isProbeRed && !isProbeBlack && (
                     <g style={{ pointerEvents: "none" }}>
                       <circle
                         cx={pp.x}
@@ -622,7 +665,7 @@ export function BoardLayer({
                   )}
 
                   {/* Main pin pad / contact hole */}
-                  {!gpioDrive && (
+                  {!gpioDrive && !isProbeRed && !isProbeBlack && (
                     <circle
                       class="jb-pin-pad"
                       cx={pp.x}
@@ -760,7 +803,9 @@ export function BoardLayer({
                   isDanger ||
                   isWarn ||
                   simBoard.active ||
-                  board.kind === "potentiometer");
+                  board.kind === "potentiometer" ||
+                  board.template === "songle/relay-1ch-5v" ||
+                  board.kind === "mcu");
 
               const pillText = simBoard.detail ?? "";
               const pillW = Math.max(42, pillText.length * 6.4 + 14);

@@ -60,10 +60,18 @@ export function App() {
     activeTrace,
     simInput,
     simulation,
+    probeMode,
+    probeRedPin,
+    probeBlackPin,
+    multimeterReading,
     toggleSimPower,
     toggleSimSwitch,
     setSimPotPosition,
     cycleSimGpio,
+    toggleSimMcuUsb,
+    toggleProbeMode,
+    placeSimProbePin,
+    clearSimProbes,
     resetSimControls,
     activeTab,
     setActiveTab,
@@ -317,6 +325,9 @@ export function App() {
             traceThroughPassives={traceThroughPassives}
             simulation={simulation}
             simInput={simInput}
+            probeMode={probeMode}
+            probeRedPin={probeRedPin}
+            probeBlackPin={probeBlackPin}
             activeTab={canvasActiveTab}
             visibleWireIds={canvasVisibleWireIds}
             hoveredWireId={hoveredWireId}
@@ -360,6 +371,7 @@ export function App() {
             onToggleTraceThroughPassives={() => setTraceThroughPassives((v) => !v)}
             onToggleSimSwitch={toggleSimSwitch}
             onCycleSimGpio={cycleSimGpio}
+            onPlaceSimProbePin={placeSimProbePin}
           />
 
           {lens === "simulate" && simulation && (
@@ -367,7 +379,14 @@ export function App() {
               computed={computed}
               simInput={simInput}
               simulation={simulation}
+              probeMode={probeMode}
+              probeRedPin={probeRedPin}
+              probeBlackPin={probeBlackPin}
+              multimeterReading={multimeterReading}
               onTogglePower={toggleSimPower}
+              onToggleMcuUsb={toggleSimMcuUsb}
+              onToggleProbeMode={toggleProbeMode}
+              onClearProbes={clearSimProbes}
               onSetPotPosition={setSimPotPosition}
               onResetControls={resetSimControls}
             />

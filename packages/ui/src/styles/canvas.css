@@ -564,6 +564,8 @@
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.14s ease;
 }
@@ -597,6 +599,8 @@
   font-family: var(--jb-mono);
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--jb-text);
 }
 

@@ -1,11 +1,14 @@
 import { useCallback, useMemo, useState } from "preact/hooks";
 import type {
   ComputedDiagram,
+  MultimeterReading,
   SimulationInputState,
   SimulationResult,
 } from "@jumperbench/core";
 import {
   DEFAULT_SIMULATION_INPUT,
+  isMcuUsbPowered,
+  measureMultimeter,
   simulateDiagram,
   traceElectricalNet,
 } from "@jumperbench/core";
@@ -36,6 +39,9 @@ export function useBenchLenses({
   const [simInput, setSimInput] = useState<SimulationInputState>(
     DEFAULT_SIMULATION_INPUT,
   );
+  const [probeMode, setProbeMode] = useState<boolean>(false);
+  const [probeRedPin, setProbeRedPin] = useState<string | null>(null);
+  const [probeBlackPin, setProbeBlackPin] = useState<string | null>(null);
 
   // Ordered wires for Guided Build Mode: Power First wires first, then signals
   const buildOrderedWires = useMemo(() => {
@@ -126,11 +132,76 @@ export function useBenchLenses({
     });
   }, []);
 
+  const toggleSimMcuUsb = useCallback(
+    (boardId: string) => {
+      if (!computed) return;
+      const board = computed.diagram.boardMap.get(boardId);
+      if (!board) return;
+      setSimInput((prev) => {
+        const curr = isMcuUsbPowered(computed.diagram, board, prev);
+        return {
+          ...prev,
+          mcuUsbPower: {
+            ...(prev.mcuUsbPower ?? {}),
+            [boardId]: !curr,
+          },
+        };
+      });
+    },
+    [computed],
+  );
+
+  const toggleProbeMode = useCallback(() => {
+    setProbeMode((prev) => {
+      if (prev) {
+        setProbeRedPin(null);
+        setProbeBlackPin(null);
+      }
+      return !prev;
+    });
+  }, []);
+
+  const placeSimProbePin = useCallback((pinRef: string) => {
+    if (!probeRedPin) {
+      setProbeRedPin(pinRef);
+    } else if (!probeBlackPin) {
+      if (pinRef === probeRedPin) {
+        setProbeRedPin(null);
+      } else {
+        setProbeBlackPin(pinRef);
+      }
+    } else {
+      // Third click starts a fresh red probe measurement
+      setProbeRedPin(pinRef);
+      setProbeBlackPin(null);
+    }
+  }, [probeBlackPin, probeRedPin]);
+
+  const clearSimProbes = useCallback(() => {
+    setProbeRedPin(null);
+    setProbeBlackPin(null);
+  }, []);
+
+  const multimeterReading: MultimeterReading | null = useMemo(() => {
+    if (lens !== "simulate" || !computed || !simulation || !probeRedPin || !probeBlackPin) {
+      return null;
+    }
+    return measureMultimeter(
+      computed.diagram,
+      simulation,
+      simInput,
+      probeRedPin,
+      probeBlackPin,
+    );
+  }, [computed, lens, probeBlackPin, probeRedPin, simInput, simulation]);
+
   const resetSimControls = useCallback(() => {
     setSimInput((prev) => ({
       ...DEFAULT_SIMULATION_INPUT,
       powered: prev.powered,
     }));
+    setProbeRedPin(null);
+    setProbeBlackPin(null);
   }, []);
 
   return {
@@ -147,10 +218,18 @@ export function useBenchLenses({
     activeTrace,
     simInput,
     simulation,
+    probeMode,
+    probeRedPin,
+    probeBlackPin,
+    multimeterReading,
     toggleSimPower,
     toggleSimSwitch,
     setSimPotPosition,
     cycleSimGpio,
+    toggleSimMcuUsb,
+    toggleProbeMode,
+    placeSimProbePin,
+    clearSimProbes,
     resetSimControls,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeWiringSpec } from "../schema.js";
-import { DEFAULT_SIMULATION_INPUT, simulateDiagram } from "../simulate.js";
+import { DEFAULT_SIMULATION_INPUT, measureMultimeter, simulateDiagram } from "../simulate.js";
 
 describe("DC Nodal Simulation Engine", () => {
   it("returns unpowered zero state when powered is false", () => {
@@ -571,5 +571,196 @@ describe("DC Nodal Simulation Engine", () => {
     expect(res.boardStates["led1"]!.status).toBe("reversed");
     expect(res.boardStates["led1"]!.active).toBe(false);
     expect(res.boardStates["led1"]!.currentMa).toBe(0);
+  });
+
+  it("stacks two 9V batteries in series to 18.00V via true floating MNA and reads +18.00 V on multimeter", () => {
+    const diagram = normalizeWiringSpec({
+      title: "18V Series Batteries",
+      boards: [
+        { id: "b1", name: "9V Bat 1", kind: "battery", props: { nominalVoltageV: 9 } },
+        { id: "b2", name: "9V Bat 2", kind: "battery", props: { nominalVoltageV: 9 } },
+        { id: "r1", name: "Load", kind: "resistor", props: { resistanceOhms: 1000 } },
+      ],
+      wires: [
+        { from: "b1.POS", to: "b2.NEG" },
+        { from: "b2.POS", to: "r1.A" },
+        { from: "r1.B", to: "b1.NEG" },
+      ],
+    });
+
+    const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(sim.shortCircuit).toBe(false);
+    const reading = measureMultimeter(diagram, sim, DEFAULT_SIMULATION_INPUT, "b2.POS", "b1.NEG");
+    expect(reading.isolated).toBe(false);
+    expect(reading.voltageV).toBeCloseTo(18.0, 0);
+    // 18V across 1kΩ ≈ 18 mA
+    expect(sim.boardStates["r1"]!.currentMa).toBeCloseTo(18.0, 0);
+  });
+
+  it("enforces real missing-common-ground isolation (0 mA without return wire)", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Missing Ground Loop",
+      boards: [
+        { id: "psu", name: "5V PSU", kind: "psu", props: { outputVoltageV: 5 } },
+        { id: "mcu", name: "ESP32-S3", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        { id: "r1", name: "R1", kind: "resistor", props: { resistanceOhms: 220 } },
+        { id: "led1", name: "LED", kind: "led", props: { color: "red", forwardVoltageV: 2.0 } },
+      ],
+      wires: [
+        // PSU +5V -> R1 -> LED -> MCU.GND, with NO wire from MCU.GND back to PSU.GND!
+        { from: "psu.VOUT", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "mcu.GND" },
+      ],
+    });
+
+    const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(sim.boardStates["led1"]!.status).toBe("idle");
+    expect(sim.boardStates["led1"]!.currentMa).toBe(0);
+  });
+
+  it("models a 3.3V voltage regulator stepping down a 9V battery to drive an LED", () => {
+    const diagram = normalizeWiringSpec({
+      title: "9V -> 3.3V Regulator -> LED",
+      boards: [
+        { id: "bat", name: "9V Bat", kind: "battery", props: { nominalVoltageV: 9 } },
+        { id: "reg", name: "AMS1117 3.3V", kind: "regulator", props: { outputVoltageV: 3.3 } },
+        { id: "r1", name: "R1", kind: "resistor", props: { resistanceOhms: 220 } },
+        { id: "led1", name: "Red LED", kind: "led", props: { color: "red", forwardVoltageV: 2.0 } },
+      ],
+      wires: [
+        { from: "bat.POS", to: "reg.IN" },
+        { from: "bat.NEG", to: "reg.GND" },
+        { from: "reg.OUT", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "reg.GND" },
+      ],
+    });
+
+    const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(sim.boardStates["reg"]!.active).toBe(true);
+    const vReg = measureMultimeter(diagram, sim, DEFAULT_SIMULATION_INPUT, "reg.OUT", "reg.GND");
+    expect(vReg.voltageV).toBeCloseTo(3.3, 1);
+    expect(sim.boardStates["led1"]!.status).toBe("lit");
+    // (3.3 - 2.0) / 235 ≈ 5.5 mA
+    expect(sim.boardStates["led1"]!.currentMa).toBeGreaterThan(4);
+    expect(sim.boardStates["led1"]!.currentMa).toBeLessThan(7);
+  });
+
+  it("converges cleanly with two Red LEDs wired in series", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Two Series LEDs",
+      boards: [
+        { id: "bat", name: "9V Bat", kind: "battery", props: { nominalVoltageV: 9 } },
+        { id: "r1", name: "R1", kind: "resistor", props: { resistanceOhms: 220 } },
+        { id: "led1", name: "LED 1", kind: "led", props: { color: "red", forwardVoltageV: 2.0, maxCurrentMa: 25 } },
+        { id: "led2", name: "LED 2", kind: "led", props: { color: "red", forwardVoltageV: 2.0, maxCurrentMa: 25 } },
+      ],
+      wires: [
+        { from: "bat.POS", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "led2.A" },
+        { from: "led2.K", to: "bat.NEG" },
+      ],
+    });
+
+    const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(sim.boardStates["led1"]!.status).toBe("lit");
+    expect(sim.boardStates["led2"]!.status).toBe("lit");
+    // (9.0 - 4.0) / (220 + 15 + 15) ≈ 20 mA
+    expect(sim.boardStates["led1"]!.currentMa).toBeGreaterThan(16);
+    expect(sim.boardStates["led2"]!.currentMa).toBeGreaterThan(16);
+  });
+
+  it("energizes a 1-Ch 5V Relay to switch COM->NO and light an isolated 12V LED load", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Isolated Relay Load",
+      boards: [
+        { id: "mcu", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        { id: "relay", template: "songle/relay-1ch-5v" },
+        { id: "bat12", name: "12V Bat", kind: "battery", props: { nominalVoltageV: 12 } },
+        { id: "r_load", name: "R_load", kind: "resistor", props: { resistanceOhms: 680 } },
+        { id: "lamp", name: "12V Lamp LED", kind: "led", props: { color: "green", forwardVoltageV: 2.2, maxCurrentMa: 25 } },
+      ],
+      wires: [
+        { from: "mcu.5V", to: "relay.VCC" },
+        { from: "mcu.GND", to: "relay.GND" },
+        { from: "mcu.GPIO13", to: "relay.IN" },
+        // Galvanically isolated 12V load side through COM -> NO
+        { from: "bat12.POS", to: "relay.COM" },
+        { from: "relay.NO", to: "r_load.A" },
+        { from: "r_load.B", to: "lamp.A" },
+        { from: "lamp.K", to: "bat12.NEG" },
+      ],
+    });
+
+    const idleSim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(idleSim.boardStates["relay"]!.active).toBe(false);
+    expect(idleSim.boardStates["lamp"]!.status).toBe("idle");
+
+    const onSim = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      gpioDrive: { "mcu.GPIO13": "high" },
+    });
+    expect(onSim.boardStates["relay"]!.active).toBe(true);
+    expect(onSim.boardStates["relay"]!.detail).toContain("NO");
+    expect(onSim.boardStates["lamp"]!.status).toBe("lit");
+    expect(onSim.boardStates["lamp"]!.currentMa).toBeGreaterThan(10);
+  });
+
+  it("drives L298N motor outputs forward and reverse based on IN1/IN2 logic", () => {
+    const diagram = normalizeWiringSpec({
+      title: "L298N H-Bridge",
+      boards: [
+        { id: "mcu", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        { id: "psu12", name: "12V PSU", kind: "psu", props: { outputVoltageV: 12 } },
+        { id: "drv", template: "st/l298n-motor-driver" },
+      ],
+      wires: [
+        { from: "psu12.VOUT", to: "drv.12V" },
+        { from: "psu12.GND", to: "drv.GND" },
+        { from: "mcu.GND", to: "drv.GND" },
+        { from: "mcu.GPIO11", to: "drv.IN1" },
+        { from: "mcu.GPIO12", to: "drv.IN2" },
+      ],
+    });
+
+    const fwd = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      gpioDrive: { "mcu.GPIO11": "high", "mcu.GPIO12": "low" },
+    });
+    expect(fwd.boardStates["drv"]!.detail).toContain("M1 FWD");
+    const vFwd = measureMultimeter(diagram, fwd, DEFAULT_SIMULATION_INPUT, "drv.OUT1", "drv.OUT2");
+    expect(vFwd.voltageV).toBeGreaterThan(9);
+
+    const rev = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      gpioDrive: { "mcu.GPIO11": "low", "mcu.GPIO12": "high" },
+    });
+    expect(rev.boardStates["drv"]!.detail).toContain("M1 REV");
+    const vRev = measureMultimeter(diagram, rev, DEFAULT_SIMULATION_INPUT, "drv.OUT1", "drv.OUT2");
+    expect(vRev.voltageV).toBeLessThan(-9);
+  });
+
+  it("reports Power-OFF multimeter continuity beep across wires and open across open switches", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Continuity Check",
+      boards: [
+        { id: "btn", name: "Button", kind: "button" },
+      ],
+      wires: [],
+    });
+
+    const offInput = { ...DEFAULT_SIMULATION_INPUT, powered: false, switchClosed: { btn: false } };
+    const offSim = simulateDiagram(diagram, offInput);
+    const openBeep = measureMultimeter(diagram, offSim, offInput, "btn.A", "btn.B");
+    expect(openBeep.mode).toBe("continuity");
+    expect(openBeep.continuity).toBe(false);
+
+    const closedInput = { ...DEFAULT_SIMULATION_INPUT, powered: false, switchClosed: { btn: true } };
+    const closedSim = simulateDiagram(diagram, closedInput);
+    const closedBeep = measureMultimeter(diagram, closedSim, closedInput, "btn.A", "btn.B");
+    expect(closedBeep.continuity).toBe(true);
+    expect(closedBeep.label).toContain("BEEP");
   });
 });

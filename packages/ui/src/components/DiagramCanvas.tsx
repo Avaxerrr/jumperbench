@@ -50,6 +50,9 @@ interface DiagramCanvasProps {
   traceThroughPassives: boolean;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
+  probeMode: boolean;
+  probeRedPin: string | null;
+  probeBlackPin: string | null;
   activeTab: string;
   visibleWireIds: Set<string>;
   hoveredWireId: string | null;
@@ -87,6 +90,7 @@ interface DiagramCanvasProps {
   onToggleTraceThroughPassives: () => void;
   onToggleSimSwitch: (boardId: string) => void;
   onCycleSimGpio: (pinRef: string) => void;
+  onPlaceSimProbePin: (pinRef: string) => void;
 }
 
 export function DiagramCanvas({
@@ -100,6 +104,9 @@ export function DiagramCanvas({
   traceThroughPassives,
   simulation,
   simInput,
+  probeMode,
+  probeRedPin,
+  probeBlackPin,
   activeTab,
   visibleWireIds,
   hoveredWireId,
@@ -137,6 +144,7 @@ export function DiagramCanvas({
   onToggleTraceThroughPassives,
   onToggleSimSwitch,
   onCycleSimGpio,
+  onPlaceSimProbePin,
 }: DiagramCanvasProps) {
   const [hoveredPin, setHoveredPin] = useState<NormalizedPin | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -430,6 +438,9 @@ export function DiagramCanvas({
             activeTrace={activeTrace}
             simulation={simulation}
             simInput={simInput}
+            probeMode={probeMode}
+            probeRedPin={probeRedPin}
+            probeBlackPin={probeBlackPin}
             dragOffsets={interaction.dragOffsets}
             activeFilterBoardIds={activeFilterBoardIds}
             selectedBoardIds={interaction.selectedBoardIds}
@@ -457,6 +468,7 @@ export function DiagramCanvas({
             onTracePin={onTracePin}
             onToggleSimSwitch={onToggleSimSwitch}
             onCycleSimGpio={onCycleSimGpio}
+            onPlaceSimProbePin={onPlaceSimProbePin}
           />
 
           {/* Live Marquee / Lasso Selection Box */}
