@@ -756,6 +756,10 @@ export function BoardLayer({
 
               const pillText = simBoard.detail ?? "";
               const pillW = Math.max(42, pillText.length * 6.4 + 14);
+              const hasTopPins = pb.pins.some((p) => p.pin.side === "top");
+              const isBottomOnlyLed =
+                isLed && pb.pins.length > 0 && pb.pins.every((p) => p.pin.side === "bottom");
+              const pillY = hasTopPins || isBottomOnlyLed ? rect.y - 26 : rect.y - 14;
               const pillBg = isDanger
                 ? "#DC2626"
                 : isWarn
@@ -820,7 +824,7 @@ export function BoardLayer({
                     >
                       <rect
                         x={cx - pillW / 2}
-                        y={rect.y - 14}
+                        y={pillY}
                         width={pillW}
                         height="16"
                         rx="8"
@@ -830,7 +834,7 @@ export function BoardLayer({
                       />
                       <text
                         x={cx}
-                        y={rect.y - 3}
+                        y={pillY + 11}
                         text-anchor="middle"
                         fill="#FFFFFF"
                         font-size="9"

@@ -243,7 +243,11 @@ export function renderFramelessComponentMarkup(
     case "led": {
       // Studio upright standing 5mm bullet-dome LED with flanged base collar, internal leadframe,
       // glossy curved glass reflection, and vertical tinned-copper leads dropping down!
-      const glow = resolveLedColorPalette(board.value, board.color);
+      const ledColorHint =
+        typeof board.props?.color === "string" && board.props.color.trim()
+          ? board.props.color
+          : board.value;
+      const glow = resolveLedColorPalette(ledColorHint, board.color);
       const hasBottomOnly =
         pins.length > 0 && pins.every((p) => p.pin.side === "bottom");
       const domeTopY = hasBottomOnly ? rect.y + 8 : rect.y + 2;

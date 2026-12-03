@@ -423,8 +423,14 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       if (psuV && Math.abs(psuV - 5) > 0.05) {
         effectivePins = {
           right: [
-            { id: "V5", label: `+${psuV}V`, role: psuV <= 3.6 ? "power_3v3" : "power_vcc", voltage: `${psuV}V` },
-            { id: "GND", label: "GND", role: "gnd" },
+            {
+              id: "V5",
+              label: `+${psuV}V`,
+              role: psuV <= 3.6 ? "power_3v3" : "power_vcc",
+              voltage: `${psuV}V`,
+              aliases: ["VOUT", "VCC", "+", `${psuV}V`],
+            },
+            { id: "GND", label: "GND", role: "gnd", aliases: ["-", "NEG"] },
           ],
         };
       }
@@ -555,6 +561,11 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     }
     const fromRef = fromPin.ref;
     const toRef = toPin.ref;
+    if (fromRef === toRef) {
+      throw new Error(
+        `Wire #${index + 1} connects pin "${fromRef}" to itself (self-loop wire is invalid).`,
+      );
+    }
 
     const baseKey = [fromRef, toRef].sort().join("--");
     const count = wireKeyCounts.get(baseKey) ?? 0;

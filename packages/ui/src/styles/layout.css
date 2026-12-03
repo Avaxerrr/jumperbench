@@ -672,6 +672,8 @@
   background: var(--jb-warn-bg);
   border-bottom: 1px solid var(--jb-warn-border);
   flex-shrink: 0;
+  max-height: 148px;
+  overflow-y: auto;
 }
 
 .jb-safety-error {

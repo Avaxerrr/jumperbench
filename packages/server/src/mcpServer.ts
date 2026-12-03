@@ -487,12 +487,18 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       const headerNote =
         appliedChanges.length > 0
-          ? `Applied edits: ${appliedChanges.join("; ")}.`
-          : "No changes applied.";
-      const markdown = renderMarkdownSummary(computed, savedState?.colorOverrides);
+          ? `Applied edits to "${normalized.title}" (${normalized.boards.length} parts, ${normalized.wires.length} wires): ${appliedChanges.join("; ")}.`
+          : `No changes applied to "${normalized.title}" (${normalized.boards.length} parts, ${normalized.wires.length} wires).`;
+      const safetyLines =
+        computed.issues.length > 0
+          ? [
+              `Safety check: ${errorCount} error(s), ${warningCount} warning(s).`,
+              ...computed.issues.map((i) => `- [${i.severity.toUpperCase()}] ${i.title}: ${i.message}`),
+            ]
+          : ["Safety check: 0 error(s), 0 warning(s)."];
 
       return {
-        content: [{ type: "text", text: `${headerNote}\n\n${markdown}` }],
+        content: [{ type: "text", text: [headerNote, ...safetyLines].join("\n") }],
         structuredContent: {
           spec: nextSpec,
           diagramId: normalized.id,
@@ -536,7 +542,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       const sections: string[] = [];
       const q = query?.trim().toLowerCase() ?? "";
 
-      if (topic === "all" || topic === "workflow") {
+      if ((!q && topic === "all") || topic === "workflow") {
         sections.push(
           "## Token-Efficient AI Agent Workflow",
           "- **Create:** Call `render_wiring_diagram` with a compact `spec` (`title`, `boards`, `wires`). Use `template` for manufacturer boards (1 line, exact pinout!) and omit `pins` on standard discrete parts (`resistor`, `led`, `capacitor`, `diode`, `battery`, `psu`, `button`, `transistor`, `mosfet`, `regulator`).",
@@ -547,7 +553,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         );
       }
 
-      if (topic === "all" || topic === "colors") {
+      if ((!q && topic === "all") || topic === "colors") {
         sections.push(
           "## Wire Color Presets (optional — auto-inferred if omitted)",
           `Semantic: ${SEMANTIC_PRESETS.map((p) => `\`${p.id}\` (${p.shortLabel})`).join(", ")}`,

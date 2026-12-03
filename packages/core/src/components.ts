@@ -151,19 +151,19 @@ export const DEFAULT_PINS_BY_KIND: Partial<Record<BoardKind, BoardSpec["pins"]>>
   },
   potentiometer: {
     left: [
-      { id: "VCC", label: "VCC", role: "power_vcc" },
-      { id: "OUT", label: "OUT", role: "analog" },
-      { id: "GND", label: "GND", role: "gnd" },
+      { id: "VCC", label: "VCC", role: "power_vcc", aliases: ["CW", "1", "HIGH"] },
+      { id: "OUT", label: "OUT", role: "analog", aliases: ["WIPER", "W", "2", "MID"] },
+      { id: "GND", label: "GND", role: "gnd", aliases: ["CCW", "3", "LOW"] },
     ],
   },
   battery: {
-    left: [{ id: "NEG", label: "-", role: "gnd" }],
-    right: [{ id: "POS", label: "+", role: "power_vin" }],
+    left: [{ id: "NEG", label: "-", role: "gnd", aliases: ["GND", "-"] }],
+    right: [{ id: "POS", label: "+", role: "power_vin", aliases: ["VCC", "+"] }],
   },
   psu: {
     right: [
-      { id: "V5", label: "+5V", role: "power_5v" },
-      { id: "GND", label: "GND", role: "gnd" },
+      { id: "V5", label: "+5V", role: "power_5v", aliases: ["VOUT", "5V", "VCC", "+"] },
+      { id: "GND", label: "GND", role: "gnd", aliases: ["-", "NEG"] },
     ],
   },
   regulator: {

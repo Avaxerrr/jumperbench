@@ -333,4 +333,76 @@ describe("DC Nodal Simulation Engine", () => {
     expect(res.totalCurrentMa).toBeGreaterThan(2000);
     expect(res.alerts.some((a) => a.severity === "error")).toBe(true);
   });
+
+  it("rejects invalid self-loop wires connecting a pin to itself", () => {
+    expect(() =>
+      normalizeWiringSpec({
+        title: "Self-Loop",
+        boards: [{ id: "r1", name: "R1", kind: "resistor" }],
+        wires: [{ from: "r1.A", to: "r1.A" }],
+      }),
+    ).toThrow(/self-loop/i);
+  });
+
+  it("resolves potentiometer CW/WIPER/CCW aliases and matches exact Ohm's law divider math", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Alias Divider",
+      boards: [
+        { id: "psu", name: "10V PSU", kind: "psu", props: { outputVoltageV: 10 } },
+        { id: "pot", name: "10k Pot", kind: "potentiometer", props: { resistanceOhms: 10000 } },
+      ],
+      wires: [
+        { from: "psu.VOUT", to: "pot.CW" },
+        { from: "pot.CCW", to: "psu.GND" },
+      ],
+    });
+
+    const res = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      potPosition: { pot: 0.3 },
+    });
+    // 10V * 0.3 = 3.00V, total current = 10V / 10kΩ = 1.0 mA
+    expect(res.pinVoltages["pot.OUT"]).toBeCloseTo(3.0, 1);
+    expect(res.totalCurrentMa).toBeCloseTo(1.0, 1);
+  });
+
+  it("detects capacitor overvoltage and reverse polarity accurately", () => {
+    const overvolt = normalizeWiringSpec({
+      title: "Cap Overvolt",
+      boards: [
+        { id: "psu", name: "12V PSU", kind: "psu", props: { outputVoltageV: 12 } },
+        {
+          id: "c1",
+          name: "C1",
+          kind: "capacitor",
+          props: { capacitanceUf: 100, ratedVoltageV: 10, capType: "electrolytic" },
+        },
+      ],
+      wires: [
+        { from: "psu.VOUT", to: "c1.POS" },
+        { from: "c1.NEG", to: "psu.GND" },
+      ],
+    });
+    const ovRes = simulateDiagram(overvolt, DEFAULT_SIMULATION_INPUT);
+    expect(ovRes.boardStates["c1"]!.status).toBe("overvoltage");
+
+    const reversed = normalizeWiringSpec({
+      title: "Cap Reversed",
+      boards: [
+        { id: "psu", name: "5V PSU", kind: "psu", props: { outputVoltageV: 5 } },
+        {
+          id: "c1",
+          name: "C1",
+          kind: "capacitor",
+          props: { capacitanceUf: 100, ratedVoltageV: 16, capType: "electrolytic" },
+        },
+      ],
+      wires: [
+        { from: "psu.VOUT", to: "c1.NEG" },
+        { from: "c1.POS", to: "psu.GND" },
+      ],
+    });
+    const revRes = simulateDiagram(reversed, DEFAULT_SIMULATION_INPUT);
+    expect(revRes.boardStates["c1"]!.status).toBe("reversed");
+  });
 });

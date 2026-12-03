@@ -526,15 +526,15 @@
 /* Interactive DC Simulation Bar & Animations */
 .jb-sim-bar {
   position: absolute;
-  top: 14px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   max-width: calc(100% - 28px);
-  padding: 7px 12px;
-  border-radius: 12px;
+  padding: 5px 10px;
+  border-radius: 10px;
   background: var(--jb-glass);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -548,8 +548,8 @@
 .jb-sim-bar-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
 }
 
 .jb-sim-power-btn {
@@ -636,6 +636,12 @@
   font-size: 11px;
   color: var(--jb-text-subtle);
   white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .jb-sim-hint {
+    display: none;
+  }
 }
 
 .jb-sim-pots-row {
