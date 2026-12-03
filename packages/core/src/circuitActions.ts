@@ -10,6 +10,7 @@ import type {
   WiringSpecInput,
 } from "./schema.js";
 import { getDefaultPinsForKind } from "./components.js";
+import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { parsePinRef } from "./schema.js";
 
 function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
@@ -44,7 +45,11 @@ export function generateUniqueBoardId(spec: WiringSpecInput, baseName: string): 
 export function generateUniquePinId(board: BoardSpec, baseLabel: string): string {
   const existing = new Set<string>();
   const sides: PinSide[] = ["left", "right", "top", "bottom"];
-  const pins = board.pins ?? getDefaultPinsForKind(board.kind ?? "module") ?? {};
+  const pins =
+    board.pins ??
+    getBoardDatabaseEntry(board.template)?.spec.pins ??
+    getDefaultPinsForKind(board.kind ?? "module") ??
+    {};
   for (const side of sides) {
     for (const p of pins[side] ?? []) {
       existing.add(typeof p === "string" ? p : p.id);
@@ -98,7 +103,9 @@ export function flipBoardPinsInSpec(
   const next = cloneSpec(spec);
   const board = next.boards.find((b) => b.id === boardId);
   if (!board) return spec;
-  const defaultPins = getDefaultPinsForKind(board.kind ?? "module");
+  const defaultPins =
+    getBoardDatabaseEntry(board.template)?.spec.pins ??
+    getDefaultPinsForKind(board.kind ?? "module");
   const pins = board.pins ?? (defaultPins ? JSON.parse(JSON.stringify(defaultPins)) : {});
   const oldLeft = pins.left;
   const oldRight = pins.right;
@@ -180,7 +187,9 @@ export function updateBoardInSpec(
 
 function ensureBoardPins(board: BoardSpec): NonNullable<BoardSpec["pins"]> {
   if (!board.pins) {
-    const def = getDefaultPinsForKind(board.kind ?? "module");
+    const def =
+      getBoardDatabaseEntry(board.template)?.spec.pins ??
+      getDefaultPinsForKind(board.kind ?? "module");
     board.pins = def ? (JSON.parse(JSON.stringify(def)) as NonNullable<BoardSpec["pins"]>) : {};
   }
   return board.pins;

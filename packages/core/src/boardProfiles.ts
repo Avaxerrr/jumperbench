@@ -1,5 +1,6 @@
 import type { NormalizedBoard, NormalizedPin } from "./schema.js";
 import { resolveBoardSilhouette } from "./boardSilhouettes.js";
+import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
 export type PinCapabilityCategory =
   | "io"
@@ -30,9 +31,11 @@ export interface PinProfileEntry {
 }
 
 export interface BoardProfile {
-  /** Matches silhouette ID (e.g. "esp32-s3", "arduino-uno", "rpi-pico") */
+  /** Matches database template ID or silhouette ID (e.g. "espressif/esp32-s3-devkitc-1-n16r8", "arduino-uno") */
   id: string;
   name: string;
+  manufacturer?: string;
+  revision?: string;
   mcu: string;
   logicVoltage: string;
   inputVoltage: string;
@@ -368,6 +371,10 @@ export function getAllBoardProfiles(): BoardProfile[] {
 }
 
 export function getBoardProfile(board: NormalizedBoard): BoardProfile | null {
+  if (board.template) {
+    const dbEntry = getBoardDatabaseEntry(board.template);
+    if (dbEntry) return dbEntry.profile;
+  }
   const silhouetteId = resolveBoardSilhouette(board);
   return PROFILE_REGISTRY.get(silhouetteId) ?? null;
 }

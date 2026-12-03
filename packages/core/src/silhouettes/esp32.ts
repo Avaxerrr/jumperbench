@@ -33,24 +33,34 @@ export function registerEsp32Silhouettes(): void {
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
       const bodyCy = bodyTop + bodyH / 2;
-      const canW = Math.min(48, Math.max(36, w * 0.28));
-      const canH = Math.min(44, Math.max(32, bodyH * 0.36));
+      const canW = Math.min(64, Math.max(46, w * 0.36));
+      const canH = Math.min(60, Math.max(40, bodyH * 0.46));
+      const canY = bodyCy - canH / 2 - 4;
+      const modelTag =
+        /c3/i.test(`${pb.board.template ?? ""} ${pb.board.name}`)
+          ? "XIAO-C3"
+          : /s3/i.test(`${pb.board.template ?? ""} ${pb.board.name}`)
+            ? "XIAO-S3"
+            : "XIAO";
 
       return [
-        usbPort(cx, y - 11, 34, 16, "USB-C"),
+        // Prominent overhanging silver USB-C receptacle at top center
+        usbPort(cx, y - 13, 38, 18, "USB-C"),
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#10141C" stroke="url(#jb-gold-pad)" stroke-width="2.1" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="url(#jb-pcb-sheen)" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="10.5" fill="#1B2230" />`,
         `<line x1="${x + 10}" y1="${bodyTop}" x2="${x + w - 10}" y2="${bodyTop}" stroke="#EAB308" stroke-width="0.7" opacity="0.35" />`,
         castellatedNotches(pb),
-        // Subtle copper traces
-        `<path d="M ${cx - 10} ${bodyTop + 10} V ${bodyCy - canH / 2} M ${cx + 10} ${bodyTop + 10} V ${bodyCy - canH / 2}" stroke="#EAB308" stroke-width="0.8" opacity="0.18" fill="none" />`,
-        // Central metallic RF/MCU shield can
-        rfShieldCan(cx - canW / 2, bodyCy - canH / 2 - 4, canW, canH, "XIAO", "MCU"),
-        // Flanking micro SMD passives & power LED
-        smdCap(cx - 12, bodyCy + canH / 2 + 8),
-        smdResistor(cx + 12, bodyCy + canH / 2 + 8),
-        smdStatusLed(cx, bodyCy + canH / 2 + 16, "#22C55E"),
+        // Iconic matte-white Seeed Studio shield with exact revision silkscreen
+        `<rect x="${cx - canW / 2}" y="${canY}" width="${canW}" height="${canH}" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4" />`,
+        `<text x="${cx}" y="${canY + canH * 0.42}" text-anchor="middle" fill="#0F172A" font-size="6.8" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">seeed studio</text>`,
+        `<text x="${cx}" y="${canY + canH * 0.68}" text-anchor="middle" fill="#334155" font-size="6.2" font-weight="700" font-family="ui-monospace, monospace">${modelTag}</text>`,
+        // Iconic bottom landmarks: tiny R / B tactile buttons + gold u.FL antenna jack
+        smdTactileButton(cx - 18, y + h - 18, "R"),
+        `<circle cx="${cx}" cy="${y + h - 18}" r="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" />` +
+          `<circle cx="${cx}" cy="${y + h - 18}" r="2.6" fill="url(#jb-gold-pad)" />` +
+          `<circle cx="${cx}" cy="${y + h - 18}" r="1" fill="#0F172A" />`,
+        smdTactileButton(cx + 18, y + h - 18, "B"),
       ].join("");
     },
   });
@@ -95,24 +105,20 @@ export function registerEsp32Silhouettes(): void {
         `<path d="M ${cx - 8} ${shieldY + shieldH} V ${y + h - 30} M ${cx + 8} ${shieldY + shieldH} V ${y + h - 30}" stroke="#38BDF8" stroke-width="0.8" opacity="0.14" fill="none" />`,
         // Brushed aluminum ESP32-S3 WROOM-1 RF shield can
         rfShieldCan(shieldX, shieldY, shieldW, shieldH, "ESP32-S3", "WROOM-1"),
-        // Center SMD detail cluster (NanoS3-inspired passives, crystal, bridge IC, WS2812 RGB LED)
+        // Clean iconic landmarks (RGB@IO48 WS2812 LED + CP2102 USB-UART IC — no tiny clutter)
         bodyH > 155
           ? [
-              smdCap(cx - 18, midY - 12),
-              smdCap(cx - 18, midY - 4),
-              smdResistor(cx + 18, midY - 10),
-              crystalOsc(cx - 14, midY + 12, 11, 8),
-              qfnChip(cx + 12, midY + 14, 18, { pinsPerSide: 4 }),
-              smdCap(cx - 14, midY + 26),
-              smdResistor(cx + 14, midY + 30),
-              smdRgbLed(cx, y + h - 54, "#38BDF8"),
-              smdStatusLed(cx - 16, y + h - 54, "#EF4444"),
+              smdRgbLed(cx, midY, "#38BDF8"),
+              `<text x="${cx}" y="${midY - 8}" text-anchor="middle" fill="#94A3B8" font-size="6" font-family="ui-monospace, monospace" font-weight="600">RGB@IO48</text>`,
+              qfnChip(cx, midY + 34, 18, { pinsPerSide: 4 }),
             ].join("")
           : smdRgbLed(cx, y + h - 46, "#38BDF8"),
-        // Metallic tactile RST & BOOT switches
-        smdTactileButton(cx - 20, y + h - 28, "RST"),
-        smdTactileButton(cx + 20, y + h - 28, "BOOT"),
-        // Dual brushed USB-C receptacles
+        // Metallic tactile BOOT & RESET switches above dual USB-C
+        smdTactileButton(cx - 20, y + h - 32, "BOOT"),
+        smdTactileButton(cx + 20, y + h - 32, "RESET"),
+        // Dual brushed USB-C receptacles (UART left, Native USB right)
+        `<text x="${cx - 19}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">UART</text>`,
+        `<text x="${cx + 19}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">USB</text>`,
         usbPort(cx - 19, y + h - 9, 23, 14, "USB-C UART"),
         usbPort(cx + 19, y + h - 9, 23, 14, "USB-C Native"),
       ].join("");

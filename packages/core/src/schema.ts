@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { inferSemanticPresetId } from "./presets.js";
 import { getDefaultPinsForKind } from "./components.js";
+import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
 export const PinSideSchema = z.enum(["left", "right", "top", "bottom"]);
 export type PinSide = z.infer<typeof PinSideSchema>;
@@ -110,6 +111,8 @@ export type BoardSizeMode = z.infer<typeof BoardSizeModeSchema>;
 
 export const BoardSpecSchema = z.object({
   id: z.string().min(1, "Board id is required"),
+  /** Optional manufacturer-keyed revision template (e.g. "espressif/esp32-s3-devkitc-1-n16r8", "seeed/xiao-esp32c3") */
+  template: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   subtitle: z.string().optional(),
   kind: BoardKindSchema.optional().default("module"),
@@ -210,6 +213,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
       : undefined;
 
   return {
+    template: board.template,
     name: board.name,
     subtitle: board.subtitle,
     kind: board.kind,
@@ -254,6 +258,7 @@ export interface NormalizedPin {
 
 export interface NormalizedBoard {
   id: string;
+  template?: string;
   name: string;
   subtitle?: string;
   kind: BoardKind;
@@ -392,7 +397,12 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       throw new Error(`Duplicate board id "${rawBoard.id}". Board IDs must be unique.`);
     }
 
-    const boardVoltage = parseVoltageRange(rawBoard.voltage);
+    const dbEntry = getBoardDatabaseEntry(rawBoard.template);
+    const resolvedKind =
+      rawBoard.kind !== "module" || !dbEntry ? rawBoard.kind : (dbEntry.spec.kind ?? rawBoard.kind);
+    const resolvedVisual =
+      rawBoard.visual !== "auto" || !dbEntry ? rawBoard.visual : (dbEntry.spec.visual ?? rawBoard.visual);
+    const boardVoltage = parseVoltageRange(rawBoard.voltage ?? dbEntry?.spec.voltage);
     const pinsBySide: Record<PinSide, NormalizedPin[]> = {
       left: [],
       right: [],
@@ -402,10 +412,12 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     const boardPins: NormalizedPin[] = [];
 
     const effectivePins =
-      rawBoard.pins ?? getDefaultPinsForKind(rawBoard.kind) ?? {};
+      rawBoard.pins ?? dbEntry?.spec.pins ?? getDefaultPinsForKind(resolvedKind) ?? {};
     const displayName =
       rawBoard.name?.trim() ||
-      (rawBoard.value ? `${rawBoard.value} ${rawBoard.kind}` : rawBoard.id);
+      dbEntry?.spec.name ||
+      (rawBoard.value ? `${rawBoard.value} ${resolvedKind}` : rawBoard.id);
+    const resolvedSubtitle = rawBoard.subtitle ?? dbEntry?.spec.subtitle;
 
     const sides: PinSide[] = ["left", "right", "top", "bottom"];
     for (const side of sides) {
@@ -456,10 +468,11 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
 
     const normalizedBoard: NormalizedBoard = {
       id: rawBoard.id,
+      template: dbEntry?.id ?? rawBoard.template,
       name: displayName,
-      subtitle: rawBoard.subtitle,
-      kind: rawBoard.kind,
-      visual: rawBoard.visual,
+      subtitle: resolvedSubtitle,
+      kind: resolvedKind,
+      visual: resolvedVisual,
       sizeMode: rawBoard.sizeMode,
       customWidth: rawBoard.width,
       customHeight: rawBoard.height,
@@ -468,7 +481,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       props: rawBoard.props ? { ...rawBoard.props } : undefined,
       polarized: Boolean(
         rawBoard.polarized ??
-          (rawBoard.kind === "led" || rawBoard.kind === "diode"),
+          (resolvedKind === "led" || resolvedKind === "diode"),
       ),
       color: rawBoard.color,
       position: rawBoard.position,
@@ -502,20 +515,30 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       );
     }
 
-    const fromRef = `${fromParsed.boardId}.${fromParsed.pinId}`;
-    const toRef = `${toParsed.boardId}.${toParsed.pinId}`;
-    const fromPin = pinMap.get(fromRef);
+    const resolveBoardPin = (board: NormalizedBoard, pinToken: string): NormalizedPin | undefined => {
+      const exact = pinMap.get(`${board.id}.${pinToken}`);
+      if (exact) return exact;
+      const upper = pinToken.toUpperCase();
+      return (
+        board.pins.find((p) => p.id.toUpperCase() === upper) ??
+        board.pins.find((p) => p.aliases.some((a) => a.toUpperCase() === upper))
+      );
+    };
+
+    const fromPin = resolveBoardPin(fromBoard, fromParsed.pinId);
     if (!fromPin) {
       throw new Error(
         `Wire #${index + 1} references unknown pin "${fromParsed.pinId}" on board "${fromParsed.boardId}". Available pins: ${fromBoard.pins.map((p) => p.id).join(", ")}.`,
       );
     }
-    const toPin = pinMap.get(toRef);
+    const toPin = resolveBoardPin(toBoard, toParsed.pinId);
     if (!toPin) {
       throw new Error(
         `Wire #${index + 1} references unknown pin "${toParsed.pinId}" on board "${toParsed.boardId}". Available pins: ${toBoard.pins.map((p) => p.id).join(", ")}.`,
       );
     }
+    const fromRef = fromPin.ref;
+    const toRef = toPin.ref;
 
     const baseKey = [fromRef, toRef].sort().join("--");
     const count = wireKeyCounts.get(baseKey) ?? 0;

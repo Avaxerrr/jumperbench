@@ -6,6 +6,7 @@ export * from "./componentGlyphs.js";
 export * from "./svgDefs.js";
 export * from "./boardSilhouettes.js";
 export * from "./boardProfiles.js";
+export * from "./boardDatabase.js";
 export * from "./circuitActions.js";
 export * from "./safety.js";
 export * from "./trace.js";

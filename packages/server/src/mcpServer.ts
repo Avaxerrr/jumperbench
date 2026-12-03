@@ -21,6 +21,7 @@ import {
   addWireToSpec,
   computeDiagram,
   getAllComponentTemplates,
+  listBoardDatabaseEntries,
   normalizeWiringSpec,
   parsePinRef,
   removeBoardsFromSpec,
@@ -549,9 +550,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       }
 
       const allTemplates = getAllComponentTemplates();
+      const boardDb = listBoardDatabaseEntries();
       const userLibrary = await store.getUserLibrary();
       if (topic === "all" || topic === "components") {
         sections.push(
+          "## Manufacturer-Grounded Board Templates (1-line instantiation via `template`, auto-hydrates real pinout + aliases!)",
+          ...boardDb.map(
+            (b) => `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}, ${b.spec.voltage ?? "3.3V"})`,
+          ),
+          "",
           "## Built-in & Registered Components (pins optional — auto-populated!)",
           ...allTemplates.map(
             (t) => `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`,

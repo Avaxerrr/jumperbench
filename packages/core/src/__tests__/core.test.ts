@@ -15,11 +15,13 @@ import {
   formatValueFromProps,
   getAllComponentTemplates,
   getBoardProfile,
+  getBoardDatabaseEntry,
   getBoardSilhouetteOptions,
   getComponentGuide,
   getComponentKindOptions,
   inferLedForwardVoltage,
   isFramelessComponentKind,
+  listBoardDatabaseEntries,
   lookupPinProfile,
   normalizeWiringSpec,
   parseOhmsString,
@@ -145,6 +147,42 @@ describe("@jumperbench/core schema & presets", () => {
     expect(resolved.resistanceOhms).toBe(10000);
     expect(resolved.tolerancePct).toBe("1");
     expect(formatValueFromProps("resistor", resolved)).toBe("10kΩ");
+  });
+
+  it("hydrates manufacturer-keyed revision board templates and resolves pin aliases in wires", () => {
+    expect(listBoardDatabaseEntries().length).toBeGreaterThanOrEqual(7);
+    const n16r8 = getBoardDatabaseEntry("espressif/esp32-s3-devkitc-1-n16r8");
+    expect(n16r8?.manufacturer).toBe("Espressif Systems");
+
+    const normalized = normalizeWiringSpec({
+      title: "XIAO C3 vs S3 Revision Test",
+      boards: [
+        { id: "c3", template: "seeed/xiao-esp32c3" },
+        { id: "s3", template: "seeed/xiao-esp32s3" },
+        { id: "devkit", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+      ],
+      wires: [
+        // Wire using GPIO2 alias on XIAO-C3 (resolves to D0) -> GPIO1 alias on XIAO-S3 (resolves to D0)
+        { from: "c3.GPIO2", to: "s3.GPIO1" },
+      ],
+    });
+
+    const c3Board = normalized.boardMap.get("c3")!;
+    const s3Board = normalized.boardMap.get("s3")!;
+    const devkitBoard = normalized.boardMap.get("devkit")!;
+
+    expect(c3Board.pins).toHaveLength(14);
+    expect(s3Board.pins).toHaveLength(14);
+    expect(devkitBoard.pins).toHaveLength(44);
+
+    expect(getBoardProfile(c3Board)?.id).toBe("seeed/xiao-esp32c3");
+    expect(getBoardProfile(s3Board)?.id).toBe("seeed/xiao-esp32s3");
+    expect(lookupPinProfile(c3Board, c3Board.pins[0]!)?.tags.some((t) => t.label === "GPIO2")).toBe(true);
+    expect(lookupPinProfile(s3Board, s3Board.pins[0]!)?.tags.some((t) => t.label === "GPIO1")).toBe(true);
+
+    // Alias wire resolved cleanly to canonical D0 <-> D0
+    expect(normalized.wires[0]?.fromPinId).toBe("D0");
+    expect(normalized.wires[0]?.toPinId).toBe("D0");
   });
 
   it("throws descriptive errors on unknown pin references", () => {
