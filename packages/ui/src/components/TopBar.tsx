@@ -288,7 +288,7 @@ export function TopBar({
                 }}
               >
                 <IconUpload size={14} />
-                <span>Import JSON Spec...</span>
+                <span>Open Circuit (.json)...</span>
               </button>
               <button
                 type="button"
@@ -300,7 +300,7 @@ export function TopBar({
                 }}
               >
                 <IconFileCode size={14} />
-                <span>Export JSON Spec</span>
+                <span>Save Circuit (.json)</span>
               </button>
               <button
                 type="button"
@@ -312,7 +312,7 @@ export function TopBar({
                 }}
               >
                 <IconImage size={14} />
-                <span>Export Standalone SVG</span>
+                <span>Export Image (.svg)</span>
               </button>
               {canUpdateContext && (
                 <>

@@ -271,12 +271,12 @@
   gap: 3px;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  padding-bottom: 1px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .jb-float-filter-scroll::-webkit-scrollbar {
-  height: 4px;
+  display: none;
 }
 
 /* Floating Layer 2 — Top-Right Action Pill (Undo/Redo + Add Part) */
