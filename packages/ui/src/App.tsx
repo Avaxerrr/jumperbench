@@ -282,7 +282,7 @@ export function App() {
 
       <SafetyBanner
         issues={computed.issues}
-        expanded={safetyExpanded}
+        expanded={safetyExpanded && lens !== "build"}
         canSendMessage={caps.canSendMessage}
         onSelectWire={(wireId) => {
           setLens("workbench");

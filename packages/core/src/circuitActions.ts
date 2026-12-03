@@ -10,6 +10,7 @@ import type {
   WiringSpecInput,
 } from "./schema.js";
 import { getDefaultPinsForKind } from "./components.js";
+import { formatValueFromProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { parsePinRef } from "./schema.js";
 
@@ -178,7 +179,16 @@ export function updateBoardInSpec(
   if (patch.voltage !== undefined) target.voltage = patch.voltage.trim() || undefined;
   if (patch.value !== undefined) target.value = patch.value.trim() || undefined;
   if (patch.props !== undefined) {
-    target.props = Object.keys(patch.props).length > 0 ? { ...patch.props } : undefined;
+    if (Object.keys(patch.props).length > 0) {
+      target.props = { ...(target.props ?? {}), ...patch.props };
+      // Auto-sync compact `value` summary when props change and caller didn't pass an explicit value
+      if (patch.value === undefined) {
+        const synced = formatValueFromProps(target.kind ?? "module", target.props, target.value ?? "");
+        if (synced) target.value = synced;
+      }
+    } else {
+      target.props = undefined;
+    }
   }
   if (patch.polarized !== undefined) target.polarized = patch.polarized;
   if (patch.color !== undefined) target.color = patch.color.trim() || undefined;

@@ -43,6 +43,7 @@ import {
   runSafetyChecks,
   traceElectricalNet,
   updateBenchMeta,
+  updateBoardInSpec,
   updatePinInSpec,
 } from "../index.js";
 import type { WiringSpecInput } from "../index.js";
@@ -218,19 +219,35 @@ describe("@jumperbench/core schema & presets", () => {
     });
     expect(runSafetyChecks(safeLed).some((i) => i.ruleId === "led-current-check")).toBe(false);
 
-    // 2. Capacitor over-voltage (9V battery across 6.3V cap)
+    // 2. Capacitor over-voltage (9V PSU with default pins across 6.3V cap -> dynamically labeled +9V & flagged!)
     const capFail = normalizeWiringSpec({
       title: "Cap Overvoltage",
       boards: [
-        { id: "bat", kind: "battery", voltage: "9V", props: { nominalVoltageV: 9 } },
+        { id: "psu9", kind: "psu", voltage: "9V", props: { outputVoltageV: 9 } },
         { id: "c1", kind: "capacitor", value: "100µF", props: { capacitanceUf: 100, ratedVoltageV: 6.3 } },
       ],
       wires: [
-        { from: "bat.POS", to: "c1.POS" },
-        { from: "bat.NEG", to: "c1.NEG" },
+        { from: "psu9.V5", to: "c1.POS" },
+        { from: "psu9.GND", to: "c1.NEG" },
       ],
     });
+    expect(capFail.pinMap.get("psu9.V5")?.label).toBe("+9V");
     expect(runSafetyChecks(capFail).some((i) => i.ruleId === "capacitor-overvoltage" && i.severity === "error")).toBe(true);
+
+    // 2b. updateBoardInSpec shallow-merges props & auto-syncs compact value string
+    const patchedSpec = updateBoardInSpec(
+      {
+        title: "Patch Props",
+        boards: [
+          { id: "r1", kind: "resistor", value: "10Ω", props: { resistanceOhms: 10, tolerancePct: "5" } },
+        ],
+        wires: [],
+      },
+      "r1",
+      { props: { resistanceOhms: 4700 } },
+    );
+    expect(patchedSpec.boards[0]?.value).toBe("4.7kΩ");
+    expect(patchedSpec.boards[0]?.props?.tolerancePct).toBe("5");
 
     // 3. MOSFET Vgs(th)=4.0V driven by 3.3V XIAO ESP32-C3
     const mosfetWarn = normalizeWiringSpec({

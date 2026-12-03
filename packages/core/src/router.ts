@@ -1,6 +1,7 @@
 import type { NormalizedDiagram, NormalizedWire } from "./schema.js";
 import type { BoardPlacementResult, Point, PositionedBoard, PositionedPin, Rect } from "./layout.js";
 import { DEFAULT_LAYOUT_METRICS, layoutBoards } from "./layout.js";
+import { resolveBoardSilhouette } from "./boardSilhouettes.js";
 import type { SafetyIssue } from "./safety.js";
 import { runSafetyChecks } from "./safety.js";
 
@@ -182,19 +183,32 @@ function buildRoutingGrid(
   const boardXEdges: number[] = [];
   const boardYEdges: number[] = [];
 
+  const TOP_PROTRUSION_SILHOUETTES = new Set([
+    "seeed-xiao",
+    "esp32-s3",
+    "esp32-devkit",
+    "arduino-uno",
+    "arduino-nano",
+    "rpi-pico",
+  ]);
+  const BOT_PROTRUSION_SILHOUETTES = new Set(["esp32-s3", "esp32-devkit"]);
+
   for (const pb of placement.boards) {
     const r = pb.rect;
+    const silId = resolveBoardSilhouette(pb.board);
+    const topPad = TOP_PROTRUSION_SILHOUETTES.has(silId) ? OBSTACLE_PAD + 14 : OBSTACLE_PAD;
+    const botPad = BOT_PROTRUSION_SILHOUETTES.has(silId) ? OBSTACLE_PAD + 10 : OBSTACLE_PAD;
     obstacles.push({
       x: r.x - OBSTACLE_PAD,
-      y: r.y - OBSTACLE_PAD,
+      y: r.y - topPad,
       width: r.width + OBSTACLE_PAD * 2,
-      height: r.height + OBSTACLE_PAD * 2,
+      height: r.height + topPad + botPad,
     });
 
     const leftLine = r.x - DEFAULT_LAYOUT_METRICS.stubLength;
     const rightLine = r.x + r.width + DEFAULT_LAYOUT_METRICS.stubLength;
-    const topLine = r.y - DEFAULT_LAYOUT_METRICS.stubLength;
-    const bottomLine = r.y + r.height + DEFAULT_LAYOUT_METRICS.stubLength;
+    const topLine = r.y - Math.max(DEFAULT_LAYOUT_METRICS.stubLength, topPad + 6);
+    const bottomLine = r.y + r.height + Math.max(DEFAULT_LAYOUT_METRICS.stubLength, botPad + 6);
 
     rawXs.push(leftLine, rightLine);
     rawYs.push(topLine, bottomLine);

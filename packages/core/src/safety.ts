@@ -410,10 +410,7 @@ const ledMissingResistorRule: SafetyRule = {
 
 function resolvePinRailVoltage(pin: NormalizedPin, board: NormalizedBoard): number | null {
   if (pin.role === "gnd") return 0;
-  if (pin.role === "power_5v") return 5.0;
-  if (pin.role === "power_3v3") return 3.3;
-  const range = effectiveVoltage(pin, board);
-  if (range) return range.max;
+  // Prioritize explicit typed output voltage on power sources over default pin role
   if (board.kind === "battery") {
     const v = Number(resolveComponentProps(board).nominalVoltageV);
     if (Number.isFinite(v) && v > 0) return v;
@@ -422,6 +419,10 @@ function resolvePinRailVoltage(pin: NormalizedPin, board: NormalizedBoard): numb
     const v = Number(resolveComponentProps(board).outputVoltageV);
     if (Number.isFinite(v) && v > 0) return v;
   }
+  if (pin.role === "power_5v") return 5.0;
+  if (pin.role === "power_3v3") return 3.3;
+  const range = effectiveVoltage(pin, board);
+  if (range) return range.max;
   return null;
 }
 

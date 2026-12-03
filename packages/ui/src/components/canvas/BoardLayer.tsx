@@ -82,7 +82,7 @@ export function BoardLayer({
         const hasPartGuide = getComponentGuide(board.kind) !== null;
         const hasDatasheet = getBoardProfile(board) !== null || hasPartGuide;
 
-        const badgeText = board.value ?? board.voltage?.raw;
+        const badgeText = rect.width >= 220 ? (board.value ?? board.voltage?.raw) : undefined;
         const badgeWidth = badgeText ? Math.max(36, badgeText.length * 7 + 12) : 0;
         const editBtnX = rect.x + rect.width - 22;
         const infoBtnX = hasDatasheet ? editBtnX - 21 : editBtnX;

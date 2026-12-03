@@ -411,8 +411,24 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     };
     const boardPins: NormalizedPin[] = [];
 
-    const effectivePins =
+    const rawDefaultPins =
       rawBoard.pins ?? dbEntry?.spec.pins ?? getDefaultPinsForKind(resolvedKind) ?? {};
+    // Dynamically match a PSU's default positive pin label/role to its configured output voltage
+    let effectivePins = rawDefaultPins;
+    if (!rawBoard.pins && resolvedKind === "psu") {
+      const psuV =
+        typeof rawBoard.props?.outputVoltageV === "number" && rawBoard.props.outputVoltageV > 0
+          ? rawBoard.props.outputVoltageV
+          : boardVoltage?.max;
+      if (psuV && Math.abs(psuV - 5) > 0.05) {
+        effectivePins = {
+          right: [
+            { id: "V5", label: `+${psuV}V`, role: psuV <= 3.6 ? "power_3v3" : "power_vcc", voltage: `${psuV}V` },
+            { id: "GND", label: "GND", role: "gnd" },
+          ],
+        };
+      }
+    }
     const displayName =
       rawBoard.name?.trim() ||
       dbEntry?.spec.name ||
