@@ -523,6 +523,206 @@
   white-space: nowrap;
 }
 
+/* Interactive DC Simulation Bar & Animations */
+.jb-sim-bar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-width: calc(100% - 28px);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--jb-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid #10b981;
+  color: var(--jb-text);
+  font-size: 12px;
+  box-shadow: var(--jb-shadow-lg);
+  z-index: 22;
+}
+
+.jb-sim-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.jb-sim-power-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--jb-border-strong);
+  background: var(--jb-surface-2);
+  color: var(--jb-text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.jb-sim-power-btn.jb-sim-power-on {
+  background: #065f46;
+  border-color: #10b981;
+  color: #ecfdf5;
+}
+
+.jb-sim-power-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #71717a;
+}
+
+.jb-sim-power-on .jb-sim-power-dot {
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.jb-sim-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--jb-surface-2);
+  border: 1px solid var(--jb-border);
+  font-family: var(--jb-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--jb-text);
+}
+
+.jb-sim-meter-danger {
+  background: var(--jb-danger-bg);
+  border-color: var(--jb-danger-border);
+  color: var(--jb-danger-text);
+}
+
+.jb-sim-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  max-width: 380px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jb-sim-alert-error {
+  background: var(--jb-danger-bg);
+  border: 1px solid var(--jb-danger-border);
+  color: var(--jb-danger-text);
+}
+
+.jb-sim-alert-warn {
+  background: var(--jb-warn-bg);
+  border: 1px solid var(--jb-warn-border);
+  color: var(--jb-warn-text);
+}
+
+.jb-sim-hint {
+  font-size: 11px;
+  color: var(--jb-text-subtle);
+  white-space: nowrap;
+}
+
+.jb-sim-pots-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 5px;
+  border-top: 1px solid var(--jb-border);
+}
+
+.jb-sim-pot-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--jb-text);
+}
+
+.jb-sim-pot-control input[type="range"] {
+  width: 96px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.jb-sim-pot-val {
+  font-family: var(--jb-mono);
+  font-size: 11px;
+  color: var(--jb-text-muted);
+  min-width: 68px;
+}
+
+.jb-sim-probe-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-family: var(--jb-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--jb-text);
+}
+
+@keyframes jb-current-flow-fwd {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes jb-current-flow-rev {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 24;
+  }
+}
+
+.jb-wire-flow-fwd {
+  animation: jb-current-flow-fwd var(--jb-flow-dur, 1s) linear infinite;
+}
+
+.jb-wire-flow-rev {
+  animation: jb-current-flow-rev var(--jb-flow-dur, 1s) linear infinite;
+}
+
+@keyframes jb-sim-pulse {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.jb-sim-pulse {
+  animation: jb-sim-pulse 0.85s ease-in-out infinite;
+}
+
 @media (max-width: 900px) {
   .jb-hint-bar {
     display: none;

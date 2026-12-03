@@ -4,6 +4,8 @@ import type {
   NormalizedPin,
   Point,
   ProposedWireEvaluation,
+  SimulationInputState,
+  SimulationResult,
   ThemeMode,
 } from "@jumperbench/core";
 import {
@@ -15,13 +17,26 @@ import {
   renderComponentGlyphMarkup,
   renderFramelessComponentMarkup,
   resolveBoardAccent,
+  resolveComponentProps,
 } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
+
+function resolveLedGlowColor(raw: unknown): string {
+  const s = typeof raw === "string" ? raw.toLowerCase() : "red";
+  if (/green|lime|emerald/.test(s)) return "#22C55E";
+  if (/blue|cyan|aqua/.test(s)) return "#3B82F6";
+  if (/yellow|amber|orange/.test(s)) return "#FACC15";
+  if (/white/.test(s)) return "#F8FAFC";
+  if (/purple|violet|pink|magenta/.test(s)) return "#C084FC";
+  return "#EF4444";
+}
 
 interface BoardLayerProps {
   computed: ComputedDiagram;
   lens: BenchLens;
   activeTrace: NetTraceResult | null;
+  simulation: SimulationResult | null;
+  simInput: SimulationInputState;
   activeFilterBoardIds: Set<string> | null;
   selectedBoardIds: Set<string>;
   highlightedPins: Set<string>;
@@ -43,12 +58,16 @@ interface BoardLayerProps {
   onSetWiringFrom: (pinRef: string | null, startPos?: Point) => void;
   onConnectPins: (fromRef: string, toRef: string) => boolean;
   onTracePin: (pinRef: string | null) => void;
+  onToggleSimSwitch: (boardId: string) => void;
+  onCycleSimGpio: (pinRef: string) => void;
 }
 
 export function BoardLayer({
   computed,
   lens,
   activeTrace,
+  simulation,
+  simInput,
   activeFilterBoardIds,
   selectedBoardIds,
   highlightedPins,
@@ -70,6 +89,8 @@ export function BoardLayer({
   onSetWiringFrom,
   onConnectPins,
   onTracePin,
+  onToggleSimSwitch,
+  onCycleSimGpio,
 }: BoardLayerProps) {
   return (
     <g>
@@ -96,6 +117,9 @@ export function BoardLayer({
           !activeFilterBoardIds.has(board.id);
         const boardOpacity = traceDimmed ? 0.3 : filterDimmed ? 0.18 : 1;
         const isSelected = selectedBoardIds.has(board.id);
+        const simBoard = lens === "simulate" ? simulation?.boardStates[board.id] : undefined;
+        const isSimSwitchable =
+          lens === "simulate" && (board.kind === "button" || board.kind === "switch");
 
         const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
 
@@ -104,7 +128,12 @@ export function BoardLayer({
             key={board.id}
             class={isFrameless ? "jb-frameless-part" : undefined}
             style={{ opacity: boardOpacity, transition: "opacity 0.16s ease" }}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isSimSwitchable) {
+                onToggleSimSwitch(board.id);
+              }
+            }}
           >
             {isSelected && (
               <rect
@@ -126,11 +155,17 @@ export function BoardLayer({
                   height={rect.height - 4}
                   rx="8"
                   fill="transparent"
-                  style={{ cursor: effectiveDragLocked ? "default" : "move" }}
+                  style={{
+                    cursor: isSimSwitchable
+                      ? "pointer"
+                      : effectiveDragLocked
+                        ? "default"
+                        : "move",
+                  }}
                   onPointerDown={handleDrag}
                   onDblClick={(e) => {
                     e.stopPropagation();
-                    onEditBoard(board.id);
+                    if (!isSimSwitchable) onEditBoard(board.id);
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -475,6 +510,15 @@ export function BoardLayer({
                     ? 6.4
                     : 5.2;
 
+              const isSimGpioPin =
+                lens === "simulate" &&
+                board.kind === "mcu" &&
+                pp.pin.role !== "gnd" &&
+                pp.pin.role !== "power_3v3" &&
+                pp.pin.role !== "power_5v" &&
+                pp.pin.role !== "power_vin";
+              const gpioDrive = isSimGpioPin ? simInput.gpioDrive[pp.pin.ref] : undefined;
+
               const labelText = pp.pin.row
                 ? `${pp.pin.label} [${pp.pin.row}]`
                 : pp.pin.label;
@@ -487,9 +531,11 @@ export function BoardLayer({
                   style={{
                     cursor: targetBlocked
                       ? "not-allowed"
-                      : lens === "trace"
+                      : lens === "trace" || isSimGpioPin
                         ? "pointer"
-                        : "crosshair",
+                        : lens === "simulate"
+                          ? "default"
+                          : "crosshair",
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseEnter={() => onHoverPin(pp.pin)}
@@ -497,6 +543,7 @@ export function BoardLayer({
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (lens === "simulate") return;
                     onSetWiringFrom(null);
                     onEditPin(board.id, pp.pin.id);
                   }}
@@ -504,6 +551,10 @@ export function BoardLayer({
                     e.stopPropagation();
                     if (lens === "trace") {
                       onTracePin(pp.pin.ref);
+                      return;
+                    }
+                    if (lens === "simulate") {
+                      if (isSimGpioPin) onCycleSimGpio(pp.pin.ref);
                       return;
                     }
                     if (lens !== "workbench") return;
@@ -537,16 +588,43 @@ export function BoardLayer({
                     />
                   )}
 
+                  {/* MCU GPIO Drive badge in Simulate lens */}
+                  {gpioDrive && (
+                    <g style={{ pointerEvents: "none" }}>
+                      <circle
+                        cx={pp.x}
+                        cy={pp.y}
+                        r="8.5"
+                        fill={gpioDrive === "high" ? "#10B981" : "#3B82F6"}
+                        stroke="#FFFFFF"
+                        stroke-width="1.5"
+                      />
+                      <text
+                        x={pp.x}
+                        y={pp.y + 3.2}
+                        text-anchor="middle"
+                        fill="#FFFFFF"
+                        font-size="9"
+                        font-family="var(--jb-mono)"
+                        font-weight="800"
+                      >
+                        {gpioDrive === "high" ? "H" : "L"}
+                      </text>
+                    </g>
+                  )}
+
                   {/* Main pin pad / contact hole */}
-                  <circle
-                    class="jb-pin-pad"
-                    cx={pp.x}
-                    cy={pp.y}
-                    r={pinRadius}
-                    fill={pinFill}
-                    stroke={pinStroke}
-                    stroke-width="2.2"
-                  />
+                  {!gpioDrive && (
+                    <circle
+                      class="jb-pin-pad"
+                      cx={pp.x}
+                      cy={pp.y}
+                      r={pinRadius}
+                      fill={pinFill}
+                      stroke={pinStroke}
+                      stroke-width="2.2"
+                    />
+                  )}
 
                   {isFrameless ? (() => {
                     const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
@@ -652,6 +730,120 @@ export function BoardLayer({
                 </g>
               );
             })}
+
+            {/* Live DC Simulation visual overlays (LED glow, burnt alert, switch pill, live readout) */}
+            {lens === "simulate" && simBoard && (() => {
+              const cx = rect.x + rect.width / 2;
+              const isLed = board.kind === "led";
+              const ledGlowY = rect.y + 21;
+              const ledColor = isLed
+                ? resolveLedGlowColor(resolveComponentProps(board).color ?? board.value)
+                : "#10B981";
+              const isDanger =
+                simBoard.status === "burnt" ||
+                simBoard.status === "overvoltage" ||
+                simBoard.status === "reversed" ||
+                simBoard.status === "short";
+              const isWarn = simBoard.status === "overcurrent";
+              const isLit = isLed && (simBoard.status === "lit" || simBoard.status === "overcurrent");
+              const showBadge =
+                Boolean(simBoard.detail) &&
+                (isSimSwitchable ||
+                  isDanger ||
+                  isWarn ||
+                  simBoard.active ||
+                  board.kind === "potentiometer");
+
+              const pillText = simBoard.detail ?? "";
+              const pillW = Math.max(42, pillText.length * 6.4 + 14);
+              const pillBg = isDanger
+                ? "#DC2626"
+                : isWarn
+                  ? "#D97706"
+                  : isSimSwitchable
+                    ? simBoard.active
+                      ? "#059669"
+                      : "#475569"
+                    : simBoard.active
+                      ? "#065F46"
+                      : "#334155";
+
+              return (
+                <g style={{ pointerEvents: isSimSwitchable ? "auto" : "none" }}>
+                  {/* Glowing LED radial aura centered on the LED dome */}
+                  {isLit && (
+                    <g style={{ pointerEvents: "none" }}>
+                      <circle
+                        cx={cx}
+                        cy={ledGlowY}
+                        r="30"
+                        fill={ledColor}
+                        opacity={(simBoard.brightness ?? 0.8) * 0.24}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={ledGlowY}
+                        r="19"
+                        fill={ledColor}
+                        opacity={(simBoard.brightness ?? 0.8) * 0.44}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={ledGlowY}
+                        r="10"
+                        fill="#FFFFFF"
+                        opacity={(simBoard.brightness ?? 0.8) * 0.52}
+                      />
+                    </g>
+                  )}
+
+                  {/* Burnt LED charred ring */}
+                  {isLed && simBoard.status === "burnt" && (
+                    <circle
+                      class="jb-sim-pulse"
+                      cx={cx}
+                      cy={ledGlowY}
+                      r="20"
+                      fill="#DC2626"
+                      fill-opacity="0.28"
+                      stroke="#EF4444"
+                      stroke-width="2"
+                      stroke-dasharray="4 3"
+                    />
+                  )}
+
+                  {/* Compact live status pill */}
+                  {showBadge && (
+                    <g
+                      style={{ cursor: isSimSwitchable ? "pointer" : "default" }}
+                      class={isDanger ? "jb-sim-pulse" : undefined}
+                    >
+                      <rect
+                        x={cx - pillW / 2}
+                        y={rect.y - 14}
+                        width={pillW}
+                        height="16"
+                        rx="8"
+                        fill={pillBg}
+                        stroke="#FFFFFF"
+                        stroke-width="1"
+                      />
+                      <text
+                        x={cx}
+                        y={rect.y - 3}
+                        text-anchor="middle"
+                        fill="#FFFFFF"
+                        font-size="9"
+                        font-family="var(--jb-mono)"
+                        font-weight="800"
+                      >
+                        {pillText}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })()}
           </g>
         );
       })}

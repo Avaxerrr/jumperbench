@@ -3,6 +3,7 @@ import type {
   NetTraceResult,
   Point,
   ProposedWireEvaluation,
+  SimulationResult,
   ThemeMode,
 } from "@jumperbench/core";
 import { resolveWireColor } from "@jumperbench/core";
@@ -12,6 +13,7 @@ interface WireLayerProps {
   computed: ComputedDiagram;
   lens: BenchLens;
   activeTrace: NetTraceResult | null;
+  simulation: SimulationResult | null;
   visibleWireIds: Set<string>;
   focusWireId: string | null;
   selectedWireId: string | null;
@@ -38,6 +40,7 @@ export function WireLayer({
   computed,
   lens,
   activeTrace,
+  simulation,
   visibleWireIds,
   focusWireId,
   selectedWireId,
@@ -82,18 +85,28 @@ export function WireLayer({
           idx,
         );
 
+        const simWire = lens === "simulate" ? simulation?.wireStates[rw.wire.id] : undefined;
+        const simEnergized = Boolean(simulation?.powered && simWire?.energized && simWire.direction !== 0);
+        const simFlowDuration = simEnergized && simWire
+          ? `${Math.max(0.28, Math.min(2.2, 1.35 / Math.pow(Math.max(0.2, simWire.currentMa) / 5, 0.45))).toFixed(2)}s`
+          : undefined;
+
         const opacity =
           lens === "trace"
             ? isDimmed
               ? 0.12
               : 1
-            : !inTab
-              ? 0.08
-              : isDimmed
-                ? 0.14
-                : isWired && !isIsolated
-                  ? 0.55
-                  : 1;
+            : lens === "simulate"
+              ? !simulation?.powered
+                ? 0.72
+                : 1
+              : !inTab
+                ? 0.08
+                : isDimmed
+                  ? 0.14
+                  : isWired && !isIsolated
+                    ? 0.55
+                    : 1;
 
         return (
           <g
@@ -104,14 +117,15 @@ export function WireLayer({
               transition: "opacity 0.14s ease",
             }}
             onMouseEnter={() => {
-              if (lens === "workbench") onHoverWire(rw.wire.id);
+              if (lens === "workbench" || lens === "simulate") onHoverWire(rw.wire.id);
             }}
             onMouseLeave={() => {
-              if (lens === "workbench") onHoverWire(null);
+              if (lens === "workbench" || lens === "simulate") onHoverWire(null);
             }}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              if (lens === "simulate") return;
               if ((e.ctrlKey || e.metaKey) && lens === "workbench") {
                 onBreakWire(rw.wire.id);
                 return;
@@ -121,6 +135,7 @@ export function WireLayer({
             }}
             onClick={(e) => {
               e.stopPropagation();
+              if (lens === "simulate") return;
               if (lens === "trace") {
                 onTracePin(rw.wire.fromRef);
                 return;
@@ -141,7 +156,7 @@ export function WireLayer({
             }}
             onDblClick={(e) => {
               e.stopPropagation();
-              if (lens !== "trace") onOpenWireActions(rw.wire.id);
+              if (lens !== "trace" && lens !== "simulate") onOpenWireActions(rw.wire.id);
             }}
           >
             {/* Generous invisible hit area */}
@@ -181,6 +196,20 @@ export function WireLayer({
               stroke-linejoin="round"
               stroke-dasharray={isKnifeHit ? "6 4" : isError ? "8 4" : undefined}
             />
+            {/* Live DC current flow pulse overlay in Simulate lens */}
+            {simEnergized && simWire && (
+              <path
+                d={rw.pathD}
+                fill="none"
+                stroke={simulation?.shortCircuit ? "#FCA5A5" : "#FEF08A"}
+                stroke-width="2.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-dasharray="5 19"
+                class={simWire.direction > 0 ? "jb-wire-flow-fwd" : "jb-wire-flow-rev"}
+                style={{ "--jb-flow-dur": simFlowDuration, pointerEvents: "none" } as Record<string, string | undefined>}
+              />
+            )}
           </g>
         );
       })}

@@ -246,21 +246,21 @@ export function renderFramelessComponentMarkup(
       const glow = resolveLedColorPalette(board.value, board.color);
       const hasBottomOnly =
         pins.length > 0 && pins.every((p) => p.pin.side === "bottom");
-      const domeTopY = hasBottomOnly ? rect.y + 8 : rect.y + 8;
-      const domeR = 13;
-      const domeBaseY = domeTopY + 38;
+      const domeTopY = hasBottomOnly ? rect.y + 8 : rect.y + 2;
+      const domeR = hasBottomOnly ? 13 : 12;
+      const domeBaseY = hasBottomOnly ? domeTopY + 38 : domeTopY + 32;
       const collarY = domeBaseY - 4;
       const legStartY = domeBaseY + 2;
 
-      // Draw authentic vertical legs (or neatly bent legs when pins sit on left/right/top)
+      // Draw authentic vertical legs (or crisp 90-degree bent legs when pins sit on left/right/top)
       const ledLegs = pins
         .map((pp, idx) => {
           const isLeftSlot = idx === 0;
           const originX = hasBottomOnly
             ? Math.max(cx - 10, Math.min(cx + 10, pp.x))
             : isLeftSlot
-              ? cx - 6.5
-              : cx + 6.5;
+              ? cx - 6
+              : cx + 6;
 
           if (pp.pin.side === "bottom") {
             const crimpY = legStartY + 10;
@@ -276,12 +276,21 @@ export function renderFramelessComponentMarkup(
             ].join("");
           }
 
-          // Neat bent metallic legs from the upright LED base to side/top pins
-          const dropY = Math.max(legStartY + 10, pp.y);
-          const pathD =
-            pp.pin.side === "top"
-              ? `M ${originX} ${legStartY} L ${originX} ${legStartY + 10} L ${pp.x} ${pp.y}`
-              : `M ${originX} ${legStartY} L ${originX} ${dropY} L ${pp.x} ${pp.y}`;
+          // Crisp 90-degree orthogonal metallic legs (no diagonal upward bends!)
+          let pathD: string;
+          if (pp.pin.side === "top") {
+            const bendY = legStartY + 8;
+            const outX = pp.x < cx ? Math.min(pp.x, cx - domeR - 6) : Math.max(pp.x, cx + domeR + 6);
+            pathD = `M ${originX} ${legStartY} V ${bendY} H ${outX} V ${pp.y} H ${pp.x}`;
+          } else if (pp.y >= legStartY + 3) {
+            // Pin is below the collar: drop straight down to pin Y, then straight horizontal
+            pathD = `M ${originX} ${legStartY} V ${pp.y} H ${pp.x}`;
+          } else {
+            // Pin is slightly above/aligned with collar: short drop, horizontal out, short vertical to pin
+            const bendY = legStartY + 5;
+            const midX = pp.x < cx ? pp.x + 8 : pp.x - 8;
+            pathD = `M ${originX} ${legStartY} V ${bendY} H ${midX} V ${pp.y} H ${pp.x}`;
+          }
           return [
             `<path d="${pathD}" fill="none" stroke="${leadOuter}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />`,
             `<path d="${pathD}" fill="none" stroke="${leadInner}" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />`,

@@ -3,6 +3,8 @@ import type {
   NormalizedPin,
   ProposedWireEvaluation,
   RoutedWire,
+  SimulationInputState,
+  SimulationResult,
   ThemeMode,
 } from "@jumperbench/core";
 import {
@@ -15,6 +17,8 @@ import type { BenchLens } from "../../state/useBenchLenses.js";
 interface CanvasTooltipProps {
   computed: ComputedDiagram;
   lens: BenchLens;
+  simulation: SimulationResult | null;
+  simInput: SimulationInputState;
   hoveredPin: NormalizedPin | null;
   focusedWire: RoutedWire | null;
   proposedWireEval: ProposedWireEvaluation | null;
@@ -25,13 +29,15 @@ interface CanvasTooltipProps {
 export function CanvasTooltip({
   computed,
   lens,
+  simulation,
+  simInput,
   hoveredPin,
   focusedWire,
   proposedWireEval,
   colorOverrides,
   theme,
 }: CanvasTooltipProps) {
-  if (!hoveredPin && !(lens === "workbench" && focusedWire)) {
+  if (!hoveredPin && !((lens === "workbench" || lens === "simulate") && focusedWire)) {
     return null;
   }
 
@@ -120,6 +126,33 @@ export function CanvasTooltip({
             </div>
           )}
 
+          {lens === "simulate" && simulation && (() => {
+            const v = simulation.pinVoltages[hoveredPin.ref];
+            const isMcuGpio =
+              hoveredBoard?.kind === "mcu" &&
+              hoveredPin.role !== "gnd" &&
+              hoveredPin.role !== "power_3v3" &&
+              hoveredPin.role !== "power_5v" &&
+              hoveredPin.role !== "power_vin";
+            const drive = simInput.gpioDrive[hoveredPin.ref];
+            return (
+              <div class="jb-sim-probe-banner">
+                <span>
+                  {!simulation.powered
+                    ? "Power OFF"
+                    : v === null || v === undefined
+                      ? "Floating (Hi-Z)"
+                      : `${v.toFixed(2)} V`}
+                </span>
+                {isMcuGpio && (
+                  <span style={{ opacity: 0.85 }}>
+                    · GPIO: {drive ? drive.toUpperCase() : "Float"}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+
           <div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--jb-text-subtle)" }}>
             {proposedWireEval
               ? proposedWireEval.status === "block"
@@ -129,7 +162,15 @@ export function CanvasTooltip({
                   : "Click to complete wire connection"
               : lens === "trace"
                 ? "Click pin to trace connected net"
-                : "Click pin to wire · Right-click pin to edit"}
+                : lens === "simulate"
+                  ? hoveredBoard?.kind === "mcu" &&
+                    hoveredPin.role !== "gnd" &&
+                    hoveredPin.role !== "power_3v3" &&
+                    hoveredPin.role !== "power_5v" &&
+                    hoveredPin.role !== "power_vin"
+                    ? "Click GPIO pin to cycle HIGH / LOW / Float"
+                    : "Live DC voltage probe"
+                  : "Click pin to wire · Right-click pin to edit"}
           </div>
         </div>
       ) : focusedWire ? (() => {
@@ -169,8 +210,36 @@ export function CanvasTooltip({
                 {focusedWire.wire.note}
               </div>
             )}
+            {lens === "simulate" && simulation && (() => {
+              const sw = simulation.wireStates[focusedWire.wire.id];
+              if (!sw) return null;
+              const dirLabel =
+                sw.direction > 0
+                  ? `${focusedWire.wire.fromRef} → ${focusedWire.wire.toRef}`
+                  : sw.direction < 0
+                    ? `${focusedWire.wire.toRef} → ${focusedWire.wire.fromRef}`
+                    : "No current flow";
+              return (
+                <div class="jb-sim-probe-banner">
+                  <span>
+                    {!simulation.powered
+                      ? "Power OFF"
+                      : sw.voltageV === null
+                        ? "Floating"
+                        : `${sw.voltageV.toFixed(2)} V`}
+                  </span>
+                  <span>·</span>
+                  <span>{simulation.powered ? `${sw.currentMa.toFixed(1)} mA` : "0.0 mA"}</span>
+                  {simulation.powered && sw.energized && (
+                    <span style={{ opacity: 0.8, fontWeight: 600 }}>({dirLabel})</span>
+                  )}
+                </div>
+              );
+            })()}
             <div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--jb-text-subtle)" }}>
-              Alt+Click: Cut · Shift+Click: Wired ✓ · Right-click: Actions
+              {lens === "simulate"
+                ? "Live DC wire voltage & current probe"
+                : "Alt+Click: Cut · Shift+Click: Wired ✓ · Right-click: Actions"}
             </div>
           </div>
         );

@@ -10,6 +10,7 @@ export * from "./boardDatabase.js";
 export * from "./circuitActions.js";
 export * from "./safety.js";
 export * from "./trace.js";
+export * from "./simulate.js";
 export * from "./layout.js";
 export * from "./router.js";
 export * from "./renderSvg.js";

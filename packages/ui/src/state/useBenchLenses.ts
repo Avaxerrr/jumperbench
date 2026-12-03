@@ -1,8 +1,16 @@
 import { useCallback, useMemo, useState } from "preact/hooks";
-import type { ComputedDiagram } from "@jumperbench/core";
-import { traceElectricalNet } from "@jumperbench/core";
+import type {
+  ComputedDiagram,
+  SimulationInputState,
+  SimulationResult,
+} from "@jumperbench/core";
+import {
+  DEFAULT_SIMULATION_INPUT,
+  simulateDiagram,
+  traceElectricalNet,
+} from "@jumperbench/core";
 
-export type BenchLens = "workbench" | "build" | "trace";
+export type BenchLens = "workbench" | "build" | "trace" | "simulate";
 
 interface UseBenchLensesOptions {
   computed: ComputedDiagram | null;
@@ -25,6 +33,9 @@ export function useBenchLenses({
   const [buildStepIndex, setBuildStepIndex] = useState<number>(0);
   const [tracedPinRef, setTracedPinRef] = useState<string | null>(null);
   const [traceThroughPassives, setTraceThroughPassives] = useState<boolean>(true);
+  const [simInput, setSimInput] = useState<SimulationInputState>(
+    DEFAULT_SIMULATION_INPUT,
+  );
 
   // Ordered wires for Guided Build Mode: Power First wires first, then signals
   const buildOrderedWires = useMemo(() => {
@@ -44,6 +55,9 @@ export function useBenchLenses({
         );
         setBuildStepIndex(firstTodo >= 0 ? firstTodo : 0);
         onResetTabToAll();
+      } else if (nextLens === "simulate") {
+        onResetTabToAll();
+        setTracedPinRef(null);
       } else if (nextLens !== "trace") {
         setTracedPinRef(null);
       }
@@ -71,6 +85,54 @@ export function useBenchLenses({
     });
   }, [computed, lens, traceThroughPassives, tracedPinRef]);
 
+  const simulation: SimulationResult | null = useMemo(() => {
+    if (lens !== "simulate" || !computed) return null;
+    return simulateDiagram(computed.diagram, simInput);
+  }, [computed, lens, simInput]);
+
+  const toggleSimPower = useCallback(() => {
+    setSimInput((prev) => ({ ...prev, powered: !prev.powered }));
+  }, []);
+
+  const toggleSimSwitch = useCallback((boardId: string) => {
+    setSimInput((prev) => ({
+      ...prev,
+      switchClosed: {
+        ...prev.switchClosed,
+        [boardId]: !prev.switchClosed[boardId],
+      },
+    }));
+  }, []);
+
+  const setSimPotPosition = useCallback((boardId: string, pos: number) => {
+    const clamped = Math.max(0, Math.min(1, pos));
+    setSimInput((prev) => ({
+      ...prev,
+      potPosition: {
+        ...prev.potPosition,
+        [boardId]: clamped,
+      },
+    }));
+  }, []);
+
+  const cycleSimGpio = useCallback((pinRef: string) => {
+    setSimInput((prev) => {
+      const curr = prev.gpioDrive[pinRef];
+      const nextDrive = { ...prev.gpioDrive };
+      if (!curr) nextDrive[pinRef] = "high";
+      else if (curr === "high") nextDrive[pinRef] = "low";
+      else delete nextDrive[pinRef];
+      return { ...prev, gpioDrive: nextDrive };
+    });
+  }, []);
+
+  const resetSimControls = useCallback(() => {
+    setSimInput((prev) => ({
+      ...DEFAULT_SIMULATION_INPUT,
+      powered: prev.powered,
+    }));
+  }, []);
+
   return {
     lens,
     setLens,
@@ -83,5 +145,12 @@ export function useBenchLenses({
     traceThroughPassives,
     setTraceThroughPassives,
     activeTrace,
+    simInput,
+    simulation,
+    toggleSimPower,
+    toggleSimSwitch,
+    setSimPotPosition,
+    cycleSimGpio,
+    resetSimControls,
   };
 }

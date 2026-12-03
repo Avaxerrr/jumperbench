@@ -15,6 +15,7 @@ import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
+import { SimulateBar } from "./components/SimulateBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { IconCheck } from "./components/Icons.js";
 
@@ -55,6 +56,13 @@ export function App() {
     traceThroughPassives,
     setTraceThroughPassives,
     activeTrace,
+    simInput,
+    simulation,
+    toggleSimPower,
+    toggleSimSwitch,
+    setSimPotPosition,
+    cycleSimGpio,
+    resetSimControls,
     activeTab,
     setActiveTab,
     hoveredTab,
@@ -282,7 +290,7 @@ export function App() {
 
       <SafetyBanner
         issues={computed.issues}
-        expanded={safetyExpanded && lens !== "build"}
+        expanded={safetyExpanded && lens !== "build" && lens !== "simulate"}
         canSendMessage={caps.canSendMessage}
         onSelectWire={(wireId) => {
           setLens("workbench");
@@ -304,6 +312,8 @@ export function App() {
             buildActiveWireId={buildActiveWireId}
             activeTrace={activeTrace}
             traceThroughPassives={traceThroughPassives}
+            simulation={simulation}
+            simInput={simInput}
             activeTab={canvasActiveTab}
             visibleWireIds={canvasVisibleWireIds}
             hoveredWireId={hoveredWireId}
@@ -345,7 +355,20 @@ export function App() {
             onConnectPins={connectPins}
             onTracePin={setTracedPinRef}
             onToggleTraceThroughPassives={() => setTraceThroughPassives((v) => !v)}
+            onToggleSimSwitch={toggleSimSwitch}
+            onCycleSimGpio={cycleSimGpio}
           />
+
+          {lens === "simulate" && simulation && (
+            <SimulateBar
+              computed={computed}
+              simInput={simInput}
+              simulation={simulation}
+              onTogglePower={toggleSimPower}
+              onSetPotPosition={setSimPotPosition}
+              onResetControls={resetSimControls}
+            />
+          )}
 
           {lens === "workbench" && (
             <FilterTabs

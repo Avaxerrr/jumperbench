@@ -201,7 +201,7 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Compact 3-Lens Switcher */}
+      {/* Center: Compact 4-Lens Switcher */}
       <div class="jb-topbar-center">
         <div class="jb-lens-group" role="tablist" aria-label="Bench lens mode">
           <button
@@ -236,6 +236,17 @@ export function TopBar({
           >
             <IconZap size={12} />
             <span>Trace</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={lens === "simulate"}
+            class={`jb-lens-btn ${lens === "simulate" ? "jb-lens-btn-active jb-lens-btn-sim" : ""}`}
+            onClick={() => onChangeLens("simulate")}
+            title="Interactive DC bench simulation (power ON, live current & controls)"
+          >
+            <IconSparkles size={12} />
+            <span>Simulate</span>
           </button>
         </div>
       </div>

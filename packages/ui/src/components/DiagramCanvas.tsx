@@ -6,6 +6,8 @@ import type {
   NormalizedPin,
   Point,
   SavedLibraryItem,
+  SimulationInputState,
+  SimulationResult,
   ThemeMode,
 } from "@jumperbench/core";
 import {
@@ -48,6 +50,8 @@ interface DiagramCanvasProps {
   buildActiveWireId: string | null;
   activeTrace: NetTraceResult | null;
   traceThroughPassives: boolean;
+  simulation: SimulationResult | null;
+  simInput: SimulationInputState;
   activeTab: string;
   visibleWireIds: Set<string>;
   hoveredWireId: string | null;
@@ -83,6 +87,8 @@ interface DiagramCanvasProps {
   onConnectPins: (fromRef: string, toRef: string) => boolean;
   onTracePin: (pinRef: string | null) => void;
   onToggleTraceThroughPassives: () => void;
+  onToggleSimSwitch: (boardId: string) => void;
+  onCycleSimGpio: (pinRef: string) => void;
 }
 
 export function DiagramCanvas({
@@ -94,6 +100,8 @@ export function DiagramCanvas({
   buildActiveWireId,
   activeTrace,
   traceThroughPassives,
+  simulation,
+  simInput,
   activeTab,
   visibleWireIds,
   hoveredWireId,
@@ -129,6 +137,8 @@ export function DiagramCanvas({
   onConnectPins,
   onTracePin,
   onToggleTraceThroughPassives,
+  onToggleSimSwitch,
+  onCycleSimGpio,
 }: DiagramCanvasProps) {
   const [hoveredPin, setHoveredPin] = useState<NormalizedPin | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -396,6 +406,7 @@ export function DiagramCanvas({
             computed={computed}
             lens={lens}
             activeTrace={activeTrace}
+            simulation={simulation}
             visibleWireIds={visibleWireIds}
             focusWireId={focusWireId}
             selectedWireId={selectedWireId}
@@ -422,6 +433,8 @@ export function DiagramCanvas({
             computed={computed}
             lens={lens}
             activeTrace={activeTrace}
+            simulation={simulation}
+            simInput={simInput}
             activeFilterBoardIds={activeFilterBoardIds}
             selectedBoardIds={interaction.selectedBoardIds}
             highlightedPins={highlightedPins}
@@ -446,6 +459,8 @@ export function DiagramCanvas({
             }}
             onConnectPins={onConnectPins}
             onTracePin={onTracePin}
+            onToggleSimSwitch={onToggleSimSwitch}
+            onCycleSimGpio={onCycleSimGpio}
           />
 
           {/* Live Marquee / Lasso Selection Box */}
@@ -482,6 +497,8 @@ export function DiagramCanvas({
       <CanvasTooltip
         computed={computed}
         lens={lens}
+        simulation={simulation}
+        simInput={simInput}
         hoveredPin={hoveredPin}
         focusedWire={focusedWire}
         proposedWireEval={proposedWireEval}
