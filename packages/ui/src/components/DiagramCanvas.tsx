@@ -12,13 +12,11 @@ import type {
 } from "@jumperbench/core";
 import {
   evaluateProposedWire,
-  getAllComponentTemplates,
   renderSvgMaterialDefs,
 } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
 import type { BenchViewport, UiPalette } from "../state/useDiagramState.js";
 import {
-  IconBookmark,
   IconBoxSelect,
   IconGithub,
   IconHand,
@@ -34,10 +32,10 @@ import {
   IconZap,
   IconZoomIn,
   IconZoomOut,
-  PartKindIcon,
 } from "./Icons.js";
 import { BoardLayer } from "./canvas/BoardLayer.js";
 import { CanvasTooltip } from "./canvas/CanvasTooltip.js";
+import { QuickAddPopover } from "./canvas/QuickAddPopover.js";
 import { useCanvasInteraction } from "./canvas/useCanvasInteraction.js";
 import { WireLayer } from "./canvas/WireLayer.js";
 
@@ -281,10 +279,6 @@ export function DiagramCanvas({
       worldPos: { x: world.x - 60, y: world.y - 36 },
     });
   };
-
-  const quickTemplates = getAllComponentTemplates().filter((t) =>
-    ["resistor-220", "led-red", "cap-100uf", "button-tactile", "battery-9v"].includes(t.templateId),
-  );
 
   const canvasCursor =
     interaction.knifeTrail
@@ -669,107 +663,20 @@ export function DiagramCanvas({
         </button>
       </div>
 
-      {/* Right-Click Empty Canvas Context Menu (Add Part at Cursor!) */}
+      {/* Instant Searchable Right-Click Quick-Add Popover */}
       {contextMenu && (
-        <div
-          class="jb-menu-popover"
-          role="menu"
-          style={{
-            position: "fixed",
-            left: `${contextMenu.screenX}px`,
-            top: `${contextMenu.screenY}px`,
-            right: "auto",
-            minWidth: "218px",
-            zIndex: 75,
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            class="jb-menu-item"
-            role="menuitem"
-            style={{ fontWeight: 650, color: "var(--jb-accent-text)" }}
-            onClick={() => {
-              const pos = contextMenu.worldPos;
-              setContextMenu(null);
-              onOpenAddPartAt(pos);
-            }}
-          >
-            <IconPlus size={14} />
-            <span>Add Part / Board Here...</span>
-          </button>
-
-          <div class="jb-menu-sep" />
-          <div class="jb-select-group-label">Quick Drop</div>
-          {quickTemplates.map((tpl) => (
-            <button
-              key={tpl.templateId}
-              type="button"
-              class="jb-menu-item"
-              role="menuitem"
-              onClick={() => {
-                const pos = contextMenu.worldPos;
-                setContextMenu(null);
-                onQuickAddPartAt(tpl.spec, pos);
-              }}
-            >
-              <PartKindIcon kind={tpl.spec.kind} size={13} />
-              <span>{tpl.label}</span>
-            </button>
-          ))}
-
-          {userLibrary.length > 0 && (
-            <>
-              <div class="jb-menu-sep" />
-              <div class="jb-select-group-label">My Library</div>
-              {userLibrary.slice(0, 3).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  class="jb-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    const pos = contextMenu.worldPos;
-                    setContextMenu(null);
-                    onQuickAddPartAt(item.spec, pos);
-                  }}
-                >
-                  <IconBookmark size={13} />
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </>
-          )}
-
-          <div class="jb-menu-sep" />
-          <button
-            type="button"
-            class="jb-menu-item"
-            role="menuitem"
-            onClick={() => {
-              setContextMenu(null);
-              interaction.fitToCircuit();
-            }}
-          >
-            <IconMaximize size={13} />
-            <span>Fit Circuit to View (F)</span>
-          </button>
-          {hasCustomLayout && (
-            <button
-              type="button"
-              class="jb-menu-item"
-              role="menuitem"
-              onClick={() => {
-                setContextMenu(null);
-                onResetLayout();
-              }}
-            >
-              <IconRotateCcw size={13} />
-              <span>Reset Auto-Layout</span>
-            </button>
-          )}
-        </div>
+        <QuickAddPopover
+          screenX={contextMenu.screenX}
+          screenY={contextMenu.screenY}
+          worldPos={contextMenu.worldPos}
+          userLibrary={userLibrary}
+          hasCustomLayout={hasCustomLayout}
+          onQuickAddPartAt={onQuickAddPartAt}
+          onOpenAddPartAt={onOpenAddPartAt}
+          onFitToCircuit={interaction.fitToCircuit}
+          onResetLayout={onResetLayout}
+          onClose={() => setContextMenu(null)}
+        />
       )}
 
       {/* Empty blank bench prompt */}

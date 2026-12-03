@@ -946,16 +946,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
+  padding: 7px 11px;
   border-bottom: 1px solid var(--jb-border);
-  background: var(--jb-surface);
+  background: transparent;
+  transition: background-color 0.1s ease;
 }
 
 .jb-pinout-row:last-child {
   border-bottom: none;
 }
 
-.jb-pinout-row:nth-child(even) {
+.jb-pinout-row:hover {
   background: var(--jb-surface-alt);
 }
 
@@ -1149,17 +1150,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--jb-border);
-  background: var(--jb-surface);
+  background: transparent;
   font-size: 12px;
+  transition: background-color 0.1s ease;
 }
 
 .jb-shortcut-row:last-child {
   border-bottom: none;
 }
 
-.jb-shortcut-row:nth-child(even) {
+.jb-shortcut-row:hover {
   background: var(--jb-surface-alt);
 }
 

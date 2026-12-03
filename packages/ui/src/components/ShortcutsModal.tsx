@@ -21,7 +21,7 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
     items: [
       {
         title: "Add & arrange parts",
-        body: "Click + Add Part (or right-click empty canvas) to drop MCUs, sensors, power supplies, resistors, LEDs, and transistors. Drag parts to organize — wires automatically re-route cleanly.",
+        body: "Right-click anywhere on the canvas to search and drop MCUs, sensors, displays, resistors, LEDs, and saved library parts right at your cursor — or press Shift+A to browse the full catalog.",
       },
       {
         title: "Connect & customize wires",
@@ -34,11 +34,11 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
     ],
   },
   {
-    kicker: "3 Focus Lenses",
+    kicker: "4 Focus Lenses",
     items: [
       {
-        title: "Workbench · Build · Trace",
-        body: "Use Workbench to design and edit; switch to Build to wire 1 step at a time (Power First, press Space to check off & advance); use Trace to click any pin or wire and light up its full electrical net.",
+        title: "Workbench · Build · Trace · Simulate",
+        body: "Use Workbench to design and edit; Build to wire 1 step at a time (Power First, Space to advance); Trace to highlight electrical nets; and Simulate to power up your circuit with live V/mA probes, glowing LEDs, clickable buttons/switches, potentiometer sliders, and MCU GPIO toggles.",
       },
     ],
   },

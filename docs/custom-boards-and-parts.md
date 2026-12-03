@@ -189,6 +189,65 @@ Once registered:
 
 ---
 
+## Method 4: Adding a Built-In Board to the Manufacturer Database
+
+If you want a board or module (MCU, sensor, display, driver, relay) to ship as a first-class 1-line `template: "manufacturer/model"` across the UI, pinout sheets, electrical safety checks, Quick-Add search, and MCP `get_jumperbench_reference`, add **one typed record** under `packages/core/src/database/`:
+
+- **Microcontrollers:** `packages/core/src/database/mcus.ts`
+- **Sensors, Displays, Drivers & Actuators:** `packages/core/src/database/modules.ts`
+- **Registry entry point:** `packages/core/src/boardDatabase.ts` (spreads all category arrays into `BOARD_DATABASE`)
+
+### Minimal Example (`packages/core/src/database/modules.ts`)
+
+```ts
+{
+  id: "bosch/bmp280-breakout",
+  manufacturer: "Bosch Sensortec",
+  model: "BMP280",
+  revision: "Breakout",
+  silkscreenModel: "BMP280",
+  spec: {
+    template: "bosch/bmp280-breakout",
+    name: "BMP280 Pressure Sensor",
+    subtitle: "I2C/SPI Barometer (3.3V)",
+    kind: "sensor",
+    visual: "breakout", // Built-in breakout art — no SVG code required!
+    voltage: "3.3V",
+    color: "#5B21B6",
+    pins: {
+      left: [
+        pin("VCC", "VCC", { role: "power_3v3", voltage: "3.3V" }),
+        pin("GND", "GND", { role: "gnd" }),
+        pin("SCL", "SCL", { role: "i2c_scl", aliases: ["SCK"] }),
+        pin("SDA", "SDA", { role: "i2c_sda", aliases: ["SDI", "MOSI"] }),
+      ],
+    },
+  },
+  profile: {
+    id: "bosch/bmp280-breakout",
+    name: "Bosch BMP280 Pressure Sensor",
+    chip: "BMP280",
+    logicVoltage: "3.3V",
+    supplyRange: "1.8V–3.6V",
+    summary: "Digital barometric pressure and temperature sensor over I2C or SPI.",
+    notes: ["3.3V logic and power only (do not connect 5V directly unless using a regulator breakout)."],
+    pins: {
+      VCC: { maxVoltage: "3.6V", tags: [tag("3.3V", "power")] },
+      GND: { tags: [tag("GND", "gnd")] },
+      SCL: { tags: [tag("I2C SCL", "i2c")] },
+      SDA: { tags: [tag("I2C SDA", "i2c")] },
+    },
+  },
+}
+```
+
+Once added (and optionally exposed as a template entry in `packages/core/src/components.ts`), it automatically works everywhere with zero UI, routing, or MCP server changes:
+- 1-line AI specs: `{ "id": "baro", "template": "bosch/bmp280-breakout" }`
+- Searchable right-click Quick-Add popover & `get_jumperbench_reference({ query: "bmp280" })`
+- Interactive pinout sheet (`ⓘ`) and voltage/pin-constraint safety checks
+
+---
+
 ## See Also
 
 - [Wiring Spec & MCP Reference](./spec-reference.md)
