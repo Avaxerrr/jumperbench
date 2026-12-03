@@ -815,6 +815,38 @@
   display: none;
 }
 
+.jb-sheetbar-nav {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-left: 1px solid var(--jb-border);
+  background: var(--jb-surface);
+}
+
+.jb-sheetbar-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--jb-text-muted);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.jb-sheetbar-nav-btn:hover:not(:disabled) {
+  background: var(--jb-surface-alt);
+  color: var(--jb-text);
+}
+
+.jb-sheetbar-nav-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .jb-sheet-tab {
   position: relative;
   display: inline-flex;

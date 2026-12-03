@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { BenchTabRecord } from "../state/benchTabs.js";
-import { IconLayers, IconPencil, IconPlus, IconX } from "./Icons.js";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconLayers,
+  IconPencil,
+  IconPlus,
+  IconX,
+} from "./Icons.js";
 
 interface SheetTabBarProps {
   tabs: readonly BenchTabRecord[];
@@ -30,8 +37,68 @@ export function SheetTabBar({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [menu, setMenu] = useState<TabContextMenu | null>(null);
+  const [scrollState, setScrollState] = useState({
+    overflow: false,
+    canLeft: false,
+    canRight: false,
+  });
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
   const canClose = tabs.length > 1;
+
+  const updateScrollState = useCallback(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const overflow = el.scrollWidth > el.clientWidth + 2;
+    const canLeft = el.scrollLeft > 2;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setScrollState((prev) =>
+      prev.overflow === overflow && prev.canLeft === canLeft && prev.canRight === canRight
+        ? prev
+        : { overflow, canLeft, canRight },
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    const el = tabsRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => updateScrollState());
+    ro.observe(el);
+    window.addEventListener("resize", updateScrollState);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateScrollState);
+    };
+  }, [tabs.length, updateScrollState]);
+
+  // Auto-scroll active tab into view when switching or adding tabs
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const activeEl = el.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (activeEl) {
+      activeEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    }
+    const t = window.setTimeout(updateScrollState, 160);
+    return () => window.clearTimeout(t);
+  }, [activeTabId, tabs.length, updateScrollState]);
+
+  const scrollTabsBy = (delta: number) => {
+    const el = tabsRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const handleTabsWheel = (e: WheelEvent) => {
+    const el = tabsRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+      updateScrollState();
+    }
+  };
 
   useEffect(() => {
     if (renamingId) {
@@ -87,7 +154,14 @@ export function SheetTabBar({
         <IconPlus size={13} />
       </button>
 
-      <div class="jb-sheetbar-tabs" role="tablist" aria-label="Open wiring benches">
+      <div
+        ref={tabsRef}
+        class="jb-sheetbar-tabs"
+        role="tablist"
+        aria-label="Open wiring benches"
+        onScroll={updateScrollState}
+        onWheel={handleTabsWheel}
+      >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const isRenaming = renamingId === tab.id;
@@ -174,6 +248,31 @@ export function SheetTabBar({
           );
         })}
       </div>
+
+      {scrollState.overflow && (
+        <div class="jb-sheetbar-nav" aria-label="Scroll sheet tabs">
+          <button
+            type="button"
+            class="jb-sheetbar-nav-btn"
+            disabled={!scrollState.canLeft}
+            onClick={() => scrollTabsBy(-180)}
+            title="Scroll tabs left"
+            aria-label="Scroll tabs left"
+          >
+            <IconChevronLeft size={13} />
+          </button>
+          <button
+            type="button"
+            class="jb-sheetbar-nav-btn"
+            disabled={!scrollState.canRight}
+            onClick={() => scrollTabsBy(180)}
+            title="Scroll tabs right"
+            aria-label="Scroll tabs right"
+          >
+            <IconChevronRight size={13} />
+          </button>
+        </div>
+      )}
 
       {menu && menuTab && (
         <div
