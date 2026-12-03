@@ -7,16 +7,22 @@ import {
   addWireToSpec,
   boardToLibrarySpec,
   computeDiagram,
+  decodeResistorBands,
   evaluateProposedWire,
   findWiresCrossedByPolyline,
   flipBoardPinsInSpec,
+  formatOhms,
+  formatValueFromProps,
   getAllComponentTemplates,
   getBoardProfile,
   getBoardSilhouetteOptions,
+  getComponentGuide,
   getComponentKindOptions,
+  inferLedForwardVoltage,
   isFramelessComponentKind,
   lookupPinProfile,
   normalizeWiringSpec,
+  parseOhmsString,
   parseResistorColorBands,
   registerBoardSilhouette,
   registerComponent,
@@ -29,6 +35,7 @@ import {
   renderSvgMaterialDefs,
   reorderPinInSpec,
   resolveBoardSilhouette,
+  resolveComponentProps,
   resolveLedColorPalette,
   resolveWireColor,
   runSafetyChecks,
@@ -111,6 +118,33 @@ describe("@jumperbench/core schema & presets", () => {
     const svg = renderDiagramSvg(computed, { theme: "dark" });
     expect(svg).toContain("<svg");
     expect(svg).toContain("Blank Bench");
+  });
+
+  it("provides self-contained component guides, typed electrical props, and 4-band resistor decoding", () => {
+    const resGuide = getComponentGuide("resistor");
+    expect(resGuide).not.toBeNull();
+    expect(resGuide!.designator).toBe("R");
+    expect(getComponentGuide("potentiometer")?.properties.some((p) => p.key === "taper")).toBe(true);
+    expect(getComponentGuide("mosfet")?.properties.some((p) => p.key === "vgsThresholdV")).toBe(true);
+
+    expect(parseOhmsString("4.7kΩ")).toBe(4700);
+    expect(formatOhms(4700)).toBe("4.7kΩ");
+    expect(inferLedForwardVoltage("Blue")).toBe(3.2);
+    expect(inferLedForwardVoltage("Red")).toBe(2.0);
+
+    const bands = decodeResistorBands(220, 5);
+    expect(bands.map((b) => b.colorName)).toEqual(["Red", "Red", "Brown", "Gold"]);
+
+    const normalized = normalizeWiringSpec({
+      title: "Typed Props Test",
+      boards: [{ id: "r1", kind: "resistor", value: "10kΩ", props: { resistanceOhms: 10000, tolerancePct: "1" } }],
+      wires: [],
+    });
+    const r1 = normalized.boardMap.get("r1")!;
+    const resolved = resolveComponentProps(r1);
+    expect(resolved.resistanceOhms).toBe(10000);
+    expect(resolved.tolerancePct).toBe("1");
+    expect(formatValueFromProps("resistor", resolved)).toBe("10kΩ");
   });
 
   it("throws descriptive errors on unknown pin references", () => {

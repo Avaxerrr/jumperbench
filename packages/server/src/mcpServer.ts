@@ -265,6 +265,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     visual: BoardVisualSchema.optional(),
     voltage: z.string().optional(),
     value: z.string().optional(),
+    props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
     polarized: z.boolean().optional(),
     color: z.string().optional(),
   });

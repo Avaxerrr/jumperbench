@@ -125,6 +125,8 @@ export const BoardSpecSchema = z.object({
   voltage: z.string().optional(),
   /** Component value / spec, e.g. "220Ω", "100µF", "Red", "2N2222", "9V" */
   value: z.string().optional(),
+  /** Typed electrical properties per component kind (e.g. resistanceOhms, forwardVoltageV, vgsThresholdV) */
+  props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Marks polarized 2-pin parts (electrolytic capacitor, diode, LED) */
   polarized: z.boolean().optional(),
   /** Optional accent color preset or hex */
@@ -217,6 +219,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
     height: board.customHeight,
     voltage: board.voltage?.raw,
     value: board.value,
+    props: board.props && Object.keys(board.props).length > 0 ? { ...board.props } : undefined,
     polarized: board.polarized || undefined,
     color: board.color,
     pins: {
@@ -260,6 +263,7 @@ export interface NormalizedBoard {
   customHeight?: number;
   voltage: VoltageRange | null;
   value?: string;
+  props?: Record<string, string | number | boolean>;
   polarized: boolean;
   color?: string;
   position: BoardPositionHint;
@@ -461,6 +465,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       customHeight: rawBoard.height,
       voltage: boardVoltage,
       value: rawBoard.value,
+      props: rawBoard.props ? { ...rawBoard.props } : undefined,
       polarized: Boolean(
         rawBoard.polarized ??
           (rawBoard.kind === "led" || rawBoard.kind === "diode"),

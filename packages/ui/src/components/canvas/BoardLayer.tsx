@@ -9,6 +9,7 @@ import type {
 import {
   getBoardProfile,
   getBoardSilhouetteStyle,
+  getComponentGuide,
   isFramelessComponentKind,
   renderBoardSilhouetteMarkup,
   renderComponentGlyphMarkup,
@@ -78,7 +79,8 @@ export function BoardLayer({
         const accent = resolveBoardAccent(board.kind, board.color, theme);
         const silStyle = getBoardSilhouetteStyle(board, theme);
         const boardPinTextColor = isFrameless ? textPrimary : silStyle.pinLabelColor;
-        const hasDatasheet = !isFrameless && getBoardProfile(board) !== null;
+        const hasPartGuide = getComponentGuide(board.kind) !== null;
+        const hasDatasheet = getBoardProfile(board) !== null || hasPartGuide;
 
         const badgeText = board.value ?? board.voltage?.raw;
         const badgeWidth = badgeText ? Math.max(36, badgeText.length * 7 + 12) : 0;
@@ -156,6 +158,40 @@ export function BoardLayer({
                     __html: renderFramelessComponentMarkup(pb, theme),
                   }}
                 />
+
+                {hasPartGuide && (
+                  <g
+                    class="jb-frameless-chrome"
+                    style={{ cursor: "pointer" }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenBoardInfo(board.id);
+                    }}
+                  >
+                    <title>{board.name} Guide &amp; Electrical Specs</title>
+                    <rect
+                      x={rect.x + rect.width - 41}
+                      y={rect.y + 2}
+                      width="18"
+                      height="18"
+                      rx="5"
+                      fill={accent.headerBg}
+                    />
+                    <text
+                      x={rect.x + rect.width - 32}
+                      y={rect.y + 15}
+                      text-anchor="middle"
+                      fill={accent.headerText}
+                      font-size="11"
+                      font-weight="700"
+                      font-family="Georgia, serif"
+                      font-style="italic"
+                    >
+                      i
+                    </text>
+                  </g>
+                )}
 
                 <g
                   class="jb-frameless-chrome"

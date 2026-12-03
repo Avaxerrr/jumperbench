@@ -3,6 +3,7 @@ import type {
   BoardKind,
   BoardSizeMode,
   BoardVisual,
+  ComponentPropsMap,
   NormalizedBoard,
   PinRole,
   PinSide,
@@ -10,12 +11,17 @@ import type {
 import {
   LED_COLOR_PRESETS,
   PIN_ROLE_OPTIONS,
+  decodeResistorBands,
+  formatValueFromProps,
   getBoardSilhouette,
   getBoardSilhouetteOptions,
+  getComponentGuide,
   getComponentKindOptions,
+  inferLedForwardVoltage,
   inferPinRole,
   isFramelessComponentKind,
   resolveBoardSilhouette,
+  resolveComponentProps,
   resolveLedColorPalette,
 } from "@jumperbench/core";
 import {
@@ -57,6 +63,7 @@ interface BoardEditorModalProps {
     height?: number;
     voltage: string;
     value: string;
+    props?: ComponentPropsMap;
     polarized: boolean;
   }) => void;
   onSaveToLibrary: () => void;
@@ -100,7 +107,41 @@ export function BoardEditorModal({
   );
   const [voltage, setVoltage] = useState(board.voltage?.raw ?? "");
   const [value, setValue] = useState(board.value ?? "");
+  const [compProps, setCompProps] = useState<ComponentPropsMap>(() =>
+    resolveComponentProps(board),
+  );
   const [polarized, setPolarized] = useState(board.polarized);
+
+  const activeGuide = getComponentGuide(kind);
+
+  const handleChangeKind = (nextKind: BoardKind) => {
+    setKind(nextKind);
+    setCompProps(
+      resolveComponentProps({
+        kind: nextKind,
+        value,
+        voltage: board.voltage,
+        props: undefined,
+      }),
+    );
+  };
+
+  const updateProp = (key: string, nextVal: string | number | boolean) => {
+    setCompProps((prev) => {
+      const next = { ...prev, [key]: nextVal };
+      if (kind === "capacitor" && key === "capType") {
+        setPolarized(nextVal === "electrolytic");
+      }
+      if (
+        (kind === "battery" && key === "nominalVoltageV") ||
+        ((kind === "psu" || kind === "regulator") && key === "outputVoltageV")
+      ) {
+        const num = Number(nextVal);
+        if (Number.isFinite(num) && num > 0) setVoltage(`${num}V`);
+      }
+      return next;
+    });
+  };
 
   const [newPinLabel, setNewPinLabel] = useState("");
   const [newPinSide, setNewPinSide] = useState<PinSide>("right");
@@ -114,6 +155,9 @@ export function BoardEditorModal({
   const handleSave = (e: Event) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const syncedValue = activeGuide
+      ? formatValueFromProps(kind, compProps, value.trim())
+      : value.trim();
     onSaveBoard({
       name: name.trim(),
       subtitle: subtitle.trim(),
@@ -123,7 +167,8 @@ export function BoardEditorModal({
       width: sizeMode === "custom" ? Number(customWidth) || undefined : undefined,
       height: sizeMode === "custom" ? Number(customHeight) || undefined : undefined,
       voltage: voltage.trim(),
-      value: value.trim(),
+      value: syncedValue,
+      props: activeGuide ? compProps : undefined,
       polarized,
     });
     onClose();
@@ -221,21 +266,35 @@ export function BoardEditorModal({
                   <ThemedSelect
                     value={kind}
                     options={kindOptions}
-                    onChange={(v) => setKind(v as BoardKind)}
+                    onChange={(v) => handleChangeKind(v as BoardKind)}
                     ariaLabel="Component Type"
                   />
                 </div>
 
-                <div class="jb-field">
-                  <label class="jb-label">{kind === "led" ? "LED Color (Name or Hex)" : "Value / Rating"}</label>
-                  <input
-                    type="text"
-                    class="jb-input"
-                    value={value}
-                    onInput={(e) => setValue((e.target as HTMLInputElement).value)}
-                    placeholder={kind === "led" ? "e.g. Blue, Warm White, #00E5FF" : "e.g. 220Ω, 10kΩ, Red, 100µF, 9V"}
-                  />
-                </div>
+                {(!activeGuide || kind === "led") && (
+                  <div class="jb-field">
+                    <label class="jb-label">
+                      {kind === "led" ? "LED Emission Color" : "Badge Label (Optional)"}
+                    </label>
+                    <input
+                      type="text"
+                      class="jb-input"
+                      value={value}
+                      onInput={(e) => {
+                        const v = (e.target as HTMLInputElement).value;
+                        setValue(v);
+                        if (kind === "led") {
+                          updateProp("forwardVoltageV", inferLedForwardVoltage(v));
+                        }
+                      }}
+                      placeholder={
+                        kind === "led"
+                          ? "e.g. Red, Blue, Warm White, #00E5FF"
+                          : "e.g. N16R8, Rev 3, 3.3V"
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               {kind === "led" && (() => {
@@ -254,7 +313,10 @@ export function BoardEditorModal({
                             type="button"
                             class={`jb-led-swatch-btn ${isActive ? "jb-led-swatch-active" : ""}`}
                             title={preset.name}
-                            onClick={() => setValue(preset.name)}
+                            onClick={() => {
+                              setValue(preset.name);
+                              updateProp("forwardVoltageV", inferLedForwardVoltage(preset.name));
+                            }}
                           >
                             <span
                               class="jb-led-swatch-dot"
@@ -277,6 +339,145 @@ export function BoardEditorModal({
                   </div>
                 );
               })()}
+
+              {/* Domain-Specific Typed Electrical Properties (per component kind) */}
+              {activeGuide && activeGuide.properties.length > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "9px",
+                    padding: "10px 11px",
+                    borderRadius: "9px",
+                    background: "var(--jb-surface-alt)",
+                    border: "1px solid var(--jb-border)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span class="jb-section-kicker" style={{ marginBottom: 0 }}>
+                      {activeGuide.designator} · Electrical Properties
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: "var(--jb-mono)",
+                        fontSize: "10.5px",
+                        fontWeight: 650,
+                        color: "var(--jb-accent-text)",
+                      }}
+                    >
+                      {formatValueFromProps(kind, compProps, value)}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                      gap: "9px",
+                    }}
+                  >
+                    {activeGuide.properties.map((propDef) => {
+                      const rawVal = compProps[propDef.key] ?? propDef.defaultValue;
+                      return (
+                        <div key={propDef.key} class="jb-field">
+                          <label class="jb-label">
+                            {propDef.label}
+                            {propDef.unit ? ` (${propDef.unit})` : ""}
+                          </label>
+                          {propDef.type === "number" ? (
+                            <ThemedNumberInput
+                              value={String(rawVal)}
+                              min={propDef.min ?? 0}
+                              max={propDef.max ?? 10_000_000}
+                              step={propDef.step ?? 1}
+                              unit={propDef.unit}
+                              ariaLabel={propDef.label}
+                              onChange={(val) => {
+                                const parsed = Number(val);
+                                updateProp(
+                                  propDef.key,
+                                  Number.isFinite(parsed) ? parsed : rawVal,
+                                );
+                              }}
+                            />
+                          ) : propDef.type === "select" && propDef.options ? (
+                            <ThemedSelect
+                              value={String(rawVal)}
+                              options={[...propDef.options]}
+                              ariaLabel={propDef.label}
+                              onChange={(v) => updateProp(propDef.key, v)}
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              class="jb-input"
+                              value={String(rawVal)}
+                              placeholder={propDef.placeholder}
+                              onInput={(e) =>
+                                updateProp(propDef.key, (e.target as HTMLInputElement).value)
+                              }
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Live 4-Band Color Code Decoder inside Resistor Editor */}
+                  {kind === "resistor" && (() => {
+                    const bands = decodeResistorBands(
+                      Number(compProps.resistanceOhms) || 220,
+                      Number(compProps.tolerancePct) || 5,
+                    );
+                    return (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "6px",
+                          paddingTop: "4px",
+                          borderTop: "1px dashed var(--jb-border)",
+                        }}
+                      >
+                        {bands.map((b) => (
+                          <span
+                            key={b.position}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "5px",
+                              padding: "2px 7px",
+                              borderRadius: "6px",
+                              background: "var(--jb-surface)",
+                              border: "1px solid var(--jb-border)",
+                              fontSize: "10.5px",
+                              color: "var(--jb-text-muted)",
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: "8px",
+                                height: "8px",
+                                borderRadius: "2px",
+                                backgroundColor: b.hex,
+                                border: "1px solid rgba(128,128,128,0.35)",
+                              }}
+                            />
+                            <strong style={{ color: "var(--jb-text)" }}>{b.colorName}</strong>
+                            <span>({b.meaning})</span>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
               {!isFramelessComponentKind(kind) && (
                 <>

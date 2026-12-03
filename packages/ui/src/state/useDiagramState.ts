@@ -723,6 +723,7 @@ export function useDiagramState() {
         height?: number;
         voltage?: string;
         value?: string;
+        props?: Record<string, string | number | boolean>;
         polarized?: boolean;
         color?: string;
       },

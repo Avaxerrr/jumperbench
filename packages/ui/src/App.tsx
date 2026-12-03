@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Point, SafetyIssue } from "@jumperbench/core";
-import { getBoardProfile, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
+import { getBoardProfile, getComponentGuide, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
 import { useDiagramState } from "./state/useDiagramState.js";
 import { TopBar } from "./components/TopBar.js";
 import { FilterTabs } from "./components/FilterTabs.js";
@@ -11,6 +11,7 @@ import { ColorPopover } from "./components/ColorPopover.js";
 import { PinEditorModal } from "./components/PinEditorModal.js";
 import { BoardEditorModal } from "./components/BoardEditorModal.js";
 import { BoardInfoModal } from "./components/BoardInfoModal.js";
+import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
@@ -164,6 +165,7 @@ export function App() {
     ? computed.diagram.boardMap.get(infoBoardId) ?? null
     : null;
   const infoBoardProfile = infoBoard ? getBoardProfile(infoBoard) : null;
+  const infoPartGuide = infoBoard && !infoBoardProfile ? getComponentGuide(infoBoard.kind) : null;
   const editingPinBoard = editingPinRef
     ? computed.diagram.boardMap.get(editingPinRef.boardId) ?? null
     : null;
@@ -475,6 +477,15 @@ export function App() {
         <BoardInfoModal
           board={infoBoard}
           profile={infoBoardProfile}
+          onEditBoard={setEditingBoardId}
+          onClose={() => setInfoBoardId(null)}
+        />
+      )}
+
+      {infoBoard && infoPartGuide && (
+        <PartInfoModal
+          board={infoBoard}
+          guide={infoPartGuide}
           onEditBoard={setEditingBoardId}
           onClose={() => setInfoBoardId(null)}
         />

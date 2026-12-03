@@ -1,6 +1,7 @@
 export * from "./presets.js";
 export * from "./schema.js";
 export * from "./components.js";
+export * from "./componentSpecs.js";
 export * from "./componentGlyphs.js";
 export * from "./svgDefs.js";
 export * from "./boardSilhouettes.js";

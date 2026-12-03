@@ -148,6 +148,7 @@ export function updateBoardInSpec(
     height?: number;
     voltage?: string;
     value?: string;
+    props?: Record<string, string | number | boolean>;
     polarized?: boolean;
     color?: string;
   },
@@ -169,6 +170,9 @@ export function updateBoardInSpec(
   }
   if (patch.voltage !== undefined) target.voltage = patch.voltage.trim() || undefined;
   if (patch.value !== undefined) target.value = patch.value.trim() || undefined;
+  if (patch.props !== undefined) {
+    target.props = Object.keys(patch.props).length > 0 ? { ...patch.props } : undefined;
+  }
   if (patch.polarized !== undefined) target.polarized = patch.polarized;
   if (patch.color !== undefined) target.color = patch.color.trim() || undefined;
   return next;
