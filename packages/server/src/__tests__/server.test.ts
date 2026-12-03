@@ -126,4 +126,86 @@ describe("jumperbench server & MCP Apps integration", () => {
     await server.close();
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
+
+  it("supports low-token incremental edits via edit_wiring_diagram", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "jumperbench-edit-test-"));
+    const { server } = createJumperBenchMcpServer({ dataDir: tmpDir });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "jumperbench-edit-client", version: "0.1.0" });
+
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    // Calling edit before any diagram exists returns a clear error
+    const emptyEdit = await client.callTool({
+      name: "edit_wiring_diagram",
+      arguments: { addBoards: [{ id: "r1", kind: "resistor", value: "220Ω" }] },
+    });
+    expect(emptyEdit.isError).toBe(true);
+
+    // Seed initial diagram
+    const initRes = await client.callTool({
+      name: "render_wiring_diagram",
+      arguments: { spec: SAMPLE_SPEC },
+    });
+    expect(initRes.isError).toBeFalsy();
+
+    // Insert a 220Ω resistor in series between uno.D13 and led.IN without resending full spec
+    const patchRes = await client.callTool({
+      name: "edit_wiring_diagram",
+      arguments: {
+        addBoards: [{ id: "r1", kind: "resistor", value: "220Ω" }],
+        removeWires: [{ from: "uno.D13", to: "led.IN" }],
+        addWires: [
+          { from: "uno.D13", to: "r1.A", color: "green" },
+          { from: "r1.B", to: "led.IN", color: "green" },
+        ],
+        updateBoards: [{ id: "r1", value: "330Ω" }],
+      },
+    });
+    expect(patchRes.isError).toBeFalsy();
+    const patched = patchRes.structuredContent as {
+      spec: { boards: Array<{ id: string; value?: string }>; wires: Array<{ from: string; to: string }> };
+      appliedChanges: string[];
+      summary: { boardCount: number; wireCount: number; errorCount: number };
+    };
+    expect(patched.summary.boardCount).toBe(3);
+    expect(patched.summary.wireCount).toBe(3);
+    expect(patched.summary.errorCount).toBe(0);
+    expect(patched.spec.boards.find((b) => b.id === "r1")?.value).toBe("330Ω");
+    expect(patched.appliedChanges.length).toBeGreaterThanOrEqual(3);
+
+    // dryRun validates without mutating stored diagram
+    const dryPatch = await client.callTool({
+      name: "edit_wiring_diagram",
+      arguments: {
+        removeBoards: ["r1"],
+        dryRun: true,
+      },
+    });
+    expect(dryPatch.isError).toBeFalsy();
+    expect((dryPatch.structuredContent as { summary: { boardCount: number } }).summary.boardCount).toBe(2);
+
+    // Re-opening last diagram still has r1 because previous call was dryRun
+    const reopen = await client.callTool({
+      name: "render_wiring_diagram",
+      arguments: {},
+    });
+    expect((reopen.structuredContent as { summary: { boardCount: number } }).summary.boardCount).toBe(3);
+
+    // Now remove r1 for real and confirm its attached wires are cleaned up
+    const removeRes = await client.callTool({
+      name: "edit_wiring_diagram",
+      arguments: { removeBoards: ["r1"] },
+    });
+    expect(removeRes.isError).toBeFalsy();
+    const removed = removeRes.structuredContent as {
+      summary: { boardCount: number; wireCount: number };
+    };
+    expect(removed.summary.boardCount).toBe(2);
+    expect(removed.summary.wireCount).toBe(1);
+
+    await client.close();
+    await server.close();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
 });

@@ -1,6 +1,6 @@
 # JumperBench Wiring Spec & Reference
 
-This document describes the declarative JSON schema accepted by JumperBench's CLI (`render`, `serve`, `validate`) and MCP tool (`render_wiring_diagram`).
+This document describes the declarative JSON schema accepted by JumperBench's CLI (`render`, `serve`, `validate`) and MCP tools (`render_wiring_diagram`, `edit_wiring_diagram`).
 
 ---
 
@@ -21,7 +21,7 @@ This document describes the declarative JSON schema accepted by JumperBench's CL
 | `title` | Yes | Diagram title (shown in top bar, SVG export, and Markdown summary). |
 | `id` | No | Stable persistence key for checked-off wires & layout overrides. Auto-derived from `title` if omitted. |
 | `description` | No | Optional short description displayed under the title. |
-| `boards` | Yes | Array of boards, modules, power supplies, or discrete electronic components. |
+| `boards` | Yes | Array of boards, modules, power supplies, or discrete electronic components (may be `[]` for blank scratch sheets). |
 | `wires` | No | Array of point-to-point jumper wires connecting `boardId.pinId` endpoints. |
 
 ---
@@ -132,3 +132,37 @@ If `color` is omitted, JumperBench automatically chooses a high-contrast semanti
 | `wired-unused-pin` | Warning | Wire connected to a pin marked `unused: true` or `NC`. |
 | `led-missing-resistor` | Error / Warning | LED connected straight to a power rail or MCU GPIO without a series resistor. |
 | `reverse-polarity` | Error | Polarized part (LED, electrolytic capacitor, diode) wired backwards (`+` to `GND` or `−` to `VCC`). |
+
+---
+
+## Incremental MCP Patching (`edit_wiring_diagram`)
+
+Once a diagram has been created with `render_wiring_diagram`, AI agents should use `edit_wiring_diagram` for follow-up iterations instead of resending the entire JSON spec. It automatically builds on top of any saved user UI edits (`specOverride`), re-runs safety checks, and updates the matching sheet tab in the interactive viewer without wiping the user's other scratch tabs.
+
+```json
+{
+  "addBoards": [
+    { "id": "r1", "kind": "resistor", "value": "220Ω" }
+  ],
+  "removeWires": [
+    { "from": "uno.D13", "to": "led.IN" }
+  ],
+  "addWires": [
+    { "from": "uno.D13", "to": "r1.A", "color": "green" },
+    { "from": "r1.B", "to": "led.IN", "color": "green" }
+  ],
+  "updateBoards": [
+    { "id": "r1", "value": "330Ω" }
+  ]
+}
+```
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `title` / `description` | `string` | Optionally rename the diagram or update its description. |
+| `addBoards` | `BoardSpec[]` | Add new boards or discrete parts (`id` optional; `pins` optional for standard parts). |
+| `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`) by `id`. |
+| `removeBoards` | `string[]` | Remove board IDs (automatically cleans up attached wires). |
+| `addWires` | `WireSpec[]` | Connect new wires (`from`, `to`, optional `color`, `groups`, `label`, `note`). |
+| `removeWires` | `(string \| { from, to })[]` | Remove wires by wire ID or by `{ from, to }` pin pair (matches either direction). |
+| `dryRun` | `boolean` | Validate patched circuit & safety rules without mutating stored state or updating the viewer. |

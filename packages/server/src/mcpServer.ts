@@ -8,16 +8,27 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import {
+  BoardKindSchema,
+  BoardSpecSchema,
+  BoardVisualSchema,
   DUPONT_PRESETS,
   PersistedDiagramStateSchema,
   SEMANTIC_PRESETS,
   SavedLibraryItemSchema,
+  WireSpecSchema,
   WiringSpecSchema,
+  addBoardToSpec,
+  addWireToSpec,
   computeDiagram,
   getAllComponentTemplates,
   normalizeWiringSpec,
+  parsePinRef,
+  removeBoardsFromSpec,
+  removeWiresFromSpec,
   renderDiagramSvg,
   renderMarkdownSummary,
+  updateBenchMeta,
+  updateBoardInSpec,
 } from "@jumperbench/core";
 import { buildStandaloneHtml, loadViewerHtmlTemplate } from "./htmlBuilder.js";
 import type { LiveViewerServer } from "./liveServer.js";
@@ -47,9 +58,10 @@ function slugify(text: string): string {
  * Creates a vendor-neutral, token-efficient MCP Apps server exposing JumperBench tools
  * and the `ui://` interactive viewer resource.
  *
- * Exposes just 2 model-visible tools (`render_wiring_diagram` with `dryRun` validation,
- * and `get_jumperbench_reference`) plus 1 app-only persistence tool (`save_diagram_state`)
- * to keep per-turn LLM context overhead minimal without sacrificing usability.
+ * Exposes 3 model-visible tools (`render_wiring_diagram`, `edit_wiring_diagram` for
+ * low-token incremental patching, and `get_jumperbench_reference`) plus 2 app-only
+ * persistence tools (`save_diagram_state`, `save_user_library`) to keep per-turn LLM
+ * context overhead minimal without sacrificing usability.
  */
 export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {}): {
   server: McpServer;
@@ -244,16 +256,269 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     },
   );
 
-  // 3. Single compact reference tool (replaces separate color + component list tools)
+  // 2b. Incremental patch tool: edit_wiring_diagram (low-token iterative edits on the active diagram)
+  const BoardPatchSchema = z.object({
+    id: z.string().min(1, "Board id is required"),
+    name: z.string().min(1).optional(),
+    subtitle: z.string().optional(),
+    kind: BoardKindSchema.optional(),
+    visual: BoardVisualSchema.optional(),
+    voltage: z.string().optional(),
+    value: z.string().optional(),
+    polarized: z.boolean().optional(),
+    color: z.string().optional(),
+  });
+
+  const WireRemovalSelectorSchema = z.union([
+    z.string().min(1).describe("Wire ID (e.g. 'w1')"),
+    z
+      .object({
+        from: z.string().min(3),
+        to: z.string().min(3),
+      })
+      .describe("Pin pair matching a wire in either direction (e.g. { from: 'uno.D13', to: 'led.IN' })"),
+  ]);
+
+  const AddBoardItemSchema = BoardSpecSchema.extend({
+    id: z.string().min(1).optional(),
+  });
+
+  registerAppTool(
+    server,
+    "edit_wiring_diagram",
+    {
+      title: "Incrementally Edit Active Wiring Diagram",
+      description:
+        "Token-efficient incremental patch tool for iterating on the currently active wiring diagram without resending the full spec. Supports adding/updating/removing boards and adding/removing wires (by wire ID or { from, to } pin pair), then re-runs safety checks and updates the interactive viewer.",
+      inputSchema: z.object({
+        title: z.string().min(1).optional().describe("Optional new diagram title."),
+        description: z.string().optional().describe("Optional new diagram description."),
+        addBoards: z
+          .array(AddBoardItemSchema)
+          .optional()
+          .describe("Boards/parts to add (`id` optional; `pins` optional for standard discrete parts)."),
+        updateBoards: z
+          .array(BoardPatchSchema)
+          .optional()
+          .describe("Metadata/value patches for existing boards by `id`."),
+        removeBoards: z
+          .array(z.string().min(1))
+          .optional()
+          .describe("Board IDs to remove (automatically removes attached wires)."),
+        addWires: z
+          .array(WireSpecSchema)
+          .optional()
+          .describe("Wires to add (e.g. `{ from: 'uno.D9', to: 'r1.A' }`)."),
+        removeWires: z
+          .array(WireRemovalSelectorSchema)
+          .optional()
+          .describe("Wires to remove by wire ID or `{ from, to }` pin pair."),
+        dryRun: z
+          .boolean()
+          .optional()
+          .describe("If true, validates the patched diagram without saving or updating the viewer."),
+      }),
+      _meta: {
+        ui: {
+          resourceUri: JUMPERBENCH_UI_RESOURCE_URI,
+        },
+      },
+    },
+    async ({
+      title,
+      description,
+      addBoards,
+      updateBoards,
+      removeBoards,
+      addWires,
+      removeWires,
+      dryRun,
+    }) => {
+      const lastSpec = await store.getLastSpec();
+      if (!lastSpec) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "No active wiring diagram to edit yet. Call `render_wiring_diagram` first to create a diagram.",
+            },
+          ],
+        };
+      }
+
+      // Build on top of any persisted manual UI edits (specOverride) so user tweaks aren't lost
+      let baseDiagramId: string | null = null;
+      try {
+        baseDiagramId = normalizeWiringSpec(lastSpec).id;
+      } catch {
+        baseDiagramId = lastSpec.id ?? null;
+      }
+      const prevSavedState = baseDiagramId ? await store.getState(baseDiagramId) : undefined;
+      let nextSpec = prevSavedState?.specOverride ?? lastSpec;
+      const appliedChanges: string[] = [];
+
+      if (title !== undefined || description !== undefined) {
+        nextSpec = updateBenchMeta(nextSpec, { title, description });
+        if (title !== undefined) appliedChanges.push(`renamed diagram to "${title.trim()}"`);
+        if (description !== undefined) appliedChanges.push("updated description");
+      }
+
+      if (removeBoards && removeBoards.length > 0) {
+        nextSpec = removeBoardsFromSpec(nextSpec, removeBoards);
+        appliedChanges.push(`removed board(s): ${removeBoards.join(", ")}`);
+      }
+
+      if (addBoards && addBoards.length > 0) {
+        const addedIds: string[] = [];
+        for (const board of addBoards) {
+          const res = addBoardToSpec(nextSpec, board);
+          nextSpec = res.spec;
+          addedIds.push(res.boardId);
+        }
+        appliedChanges.push(`added board(s): ${addedIds.join(", ")}`);
+      }
+
+      if (updateBoards && updateBoards.length > 0) {
+        for (const patch of updateBoards) {
+          const { id, ...rest } = patch;
+          nextSpec = updateBoardInSpec(nextSpec, id, rest);
+        }
+        appliedChanges.push(`updated board(s): ${updateBoards.map((b) => b.id).join(", ")}`);
+      }
+
+      if (removeWires && removeWires.length > 0) {
+        const currentNormalized = normalizeWiringSpec(nextSpec);
+        const wireIdsToRemove = new Set<string>();
+
+        const canonicalPair = (a: string, b: string) => {
+          const pa = parsePinRef(a);
+          const pb = parsePinRef(b);
+          const ra = `${pa.boardId}.${pa.pinId}`;
+          const rb = `${pb.boardId}.${pb.pinId}`;
+          return ra < rb ? `${ra}<->${rb}` : `${rb}<->${ra}`;
+        };
+
+        for (const selector of removeWires) {
+          if (typeof selector === "string") {
+            wireIdsToRemove.add(selector);
+          } else {
+            const targetPair = canonicalPair(selector.from, selector.to);
+            for (const w of currentNormalized.wires) {
+              if (canonicalPair(w.fromRef, w.toRef) === targetPair) {
+                wireIdsToRemove.add(w.id);
+              }
+            }
+          }
+        }
+
+        if (wireIdsToRemove.size > 0) {
+          nextSpec = removeWiresFromSpec(nextSpec, Array.from(wireIdsToRemove));
+          appliedChanges.push(`removed ${wireIdsToRemove.size} wire(s)`);
+        }
+      }
+
+      if (addWires && addWires.length > 0) {
+        let addedCount = 0;
+        for (const wire of addWires) {
+          const res = addWireToSpec(nextSpec, wire);
+          if (res.added) {
+            nextSpec = res.spec;
+            addedCount++;
+          }
+        }
+        if (addedCount > 0) {
+          appliedChanges.push(`added ${addedCount} wire(s)`);
+        }
+      }
+
+      let normalized;
+      try {
+        normalized = normalizeWiringSpec(nextSpec);
+      } catch (err) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Patch produced an invalid wiring spec: ${err instanceof Error ? err.message : String(err)}`,
+            },
+          ],
+        };
+      }
+
+      const computed = computeDiagram(normalized);
+      const errorCount = computed.issues.filter((i) => i.severity === "error").length;
+      const warningCount = computed.issues.filter((i) => i.severity === "warning").length;
+
+      if (dryRun) {
+        const lines = [
+          `Dry-run patch valid for "${normalized.title}" (${normalized.boards.length} parts, ${normalized.wires.length} wires).`,
+          ...(appliedChanges.length > 0 ? [`Changes: ${appliedChanges.join("; ")}.`] : []),
+          `Safety check: ${errorCount} error(s), ${warningCount} warning(s).`,
+          ...computed.issues.map((i) => `- [${i.severity.toUpperCase()}] ${i.title}: ${i.message}`),
+        ];
+        return {
+          content: [{ type: "text", text: lines.join("\n") }],
+          structuredContent: {
+            valid: errorCount === 0,
+            diagramId: normalized.id,
+            appliedChanges,
+            summary: {
+              boardCount: normalized.boards.length,
+              wireCount: normalized.wires.length,
+              errorCount,
+              warningCount,
+            },
+            issues: computed.issues,
+          },
+        };
+      }
+
+      await store.setLastSpec(nextSpec);
+      const savedState = await store.getState(normalized.id);
+      const userLibrary = await store.getUserLibrary();
+
+      if (options.liveViewer) {
+        options.liveViewer.setSpec(nextSpec);
+      }
+
+      const headerNote =
+        appliedChanges.length > 0
+          ? `Applied edits: ${appliedChanges.join("; ")}.`
+          : "No changes applied.";
+      const markdown = renderMarkdownSummary(computed, savedState?.colorOverrides);
+
+      return {
+        content: [{ type: "text", text: `${headerNote}\n\n${markdown}` }],
+        structuredContent: {
+          spec: nextSpec,
+          diagramId: normalized.id,
+          savedState: savedState ?? null,
+          userLibrary,
+          appliedChanges,
+          summary: {
+            boardCount: normalized.boards.length,
+            wireCount: normalized.wires.length,
+            errorCount,
+            warningCount,
+          },
+          issues: computed.issues,
+        },
+      };
+    },
+  );
+
+  // 3. Single compact reference tool (workflow + color presets + component catalog)
   server.registerTool(
     "get_jumperbench_reference",
     {
-      title: "Get Color Presets & Electronic Component Reference",
+      title: "Get AI Workflow, Color Presets & Component Reference",
       description:
-        "Returns JumperBench semantic & 10-color Dupont wire preset keys and/or built-in electronic component kinds (with auto-default pin IDs).",
+        "Returns JumperBench's token-efficient AI workflow cheat-sheet, semantic & 10-color Dupont wire preset keys, and built-in electronic component kinds (with auto-default pin IDs).",
       inputSchema: z.object({
         topic: z
-          .enum(["all", "colors", "components"])
+          .enum(["all", "workflow", "colors", "components"])
           .optional()
           .default("all")
           .describe("Which reference section to return."),
@@ -261,6 +526,17 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     },
     async ({ topic }) => {
       const sections: string[] = [];
+
+      if (topic === "all" || topic === "workflow") {
+        sections.push(
+          "## Token-Efficient AI Agent Workflow",
+          "- **Create:** Call `render_wiring_diagram` with a compact `spec` (`title`, `boards`, `wires`). Use string pin shorthands (`[\"3V3\",\"GND\"]`) and omit `pins` on standard discrete parts (`resistor`, `led`, `capacitor`, `diode`, `battery`, `psu`, `button`, `transistor`, `mosfet`, `regulator`).",
+          "- **Iterate:** Call `edit_wiring_diagram` for follow-up tweaks (`addBoards`, `updateBoards`, `removeBoards`, `addWires`, `removeWires`) instead of resending the full spec.",
+          "- **Remove wires easily:** Pass `{ from: \"boardA.pin\", to: \"boardB.pin\" }` in `removeWires` (direction-insensitive — no need to look up wire IDs).",
+          "- **Validate first:** Pass `dryRun: true` on either tool to check schema & safety guardrails without mutating or exporting.",
+          "- **Multi-tab safe:** Incoming diagrams update their matching tab by `id` (or open in a new tab) without wiping the user's other scratch tabs.",
+        );
+      }
 
       if (topic === "all" || topic === "colors") {
         sections.push(
