@@ -50,10 +50,8 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
-  background: var(--jb-logo-bg);
-  color: var(--jb-logo-fg);
-  border: 1px solid var(--jb-border-strong);
+  border-radius: 7px;
+  background: transparent;
   flex-shrink: 0;
 }
 

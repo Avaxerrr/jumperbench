@@ -134,7 +134,7 @@ export function TopBar({
       {/* Left: Brand + Single-Line Editable Title + Conditional Safety Badge */}
       <div class="jb-topbar-left">
         <div class="jb-logo" title="JumperBench Interactive Wiring Workbench">
-          <IconLogoMark size={16} />
+          <IconLogoMark size={26} />
         </div>
         <div class="jb-title-wrap">
           {editingTitle ? (

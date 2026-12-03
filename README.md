@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./assets/logo.svg" alt="JumperBench Logo" width="56" height="56" />
+</p>
+
 # JumperBench
 
 **Universal, vendor-neutral interactive wiring workbench & MCP App for AI agents and makers.**
