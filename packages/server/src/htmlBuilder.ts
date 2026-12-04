@@ -88,3 +88,12 @@ export async function buildLiveServerHtml(): Promise<string> {
   const template = await loadViewerHtmlTemplate();
   return injectHeadScript(template, "window.__JUMPERBENCH_LIVE_SERVER__ = true;");
 }
+
+/** Read the currently packaged UI, so a running companion sees rebuilt assets. */
+export async function getViewerRelease(includeHtml = false) {
+  const html = await loadViewerHtmlTemplate();
+  const build = /<meta name="jumperbench-build" content="([^"]+)"/.exec(html)?.[1];
+  const version = /<meta name="jumperbench-version" content="([^"]+)"/.exec(html)?.[1];
+  if (!build || !version) throw new Error("Rebuild JumperBench to enable UI updates.");
+  return { build, version, ...(includeHtml ? { html } : {}) };
+}

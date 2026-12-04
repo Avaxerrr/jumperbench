@@ -109,7 +109,12 @@ export function ProjectFilesPanel({ bridge, diagramId, onClose }: { bridge: Jump
     const warn = (event: BeforeUnloadEvent) => {
       if ([...drafts.current.values()].some((item) => item.text !== item.disk)) { event.preventDefault(); event.returnValue = ""; }
     };
-    window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
+    const protectRefresh = (event: Event) => {
+      if ([...drafts.current.values()].some((item) => item.text !== item.disk)) event.preventDefault();
+    };
+    window.addEventListener("jumperbench-before-refresh", protectRefresh);
+    window.addEventListener("beforeunload", warn);
+    return () => { window.removeEventListener("beforeunload", warn); window.removeEventListener("jumperbench-before-refresh", protectRefresh); };
   }, []);
   const dirty = doc && doc.text !== doc.disk;
   return <section class="jb-project-files" aria-label="Project code and files" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>

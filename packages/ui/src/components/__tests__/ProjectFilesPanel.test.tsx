@@ -65,12 +65,14 @@ describe("source inspection and editing", () => {
   it("retains drafts across file switches and writes only after explicit Save", async () => {
     await mount(); expect(editor.text).toBe(disk);
     act(() => editor.change("// human draft"));
+    expect(window.dispatchEvent(new Event("jumperbench-before-refresh", { cancelable: true }))).toBe(false);
     expect(request.mock.calls.filter(([req]) => req.action === "save")).toHaveLength(0);
     button("other.py").click(); await settle();
     button("main.ino").click(); await settle();
     expect(editor.text).toBe("// human draft");
     button("Save").click(); await settle();
     expect(disk).toBe("// human draft");
+    expect(window.dispatchEvent(new Event("jumperbench-before-refresh", { cancelable: true }))).toBe(true);
     expect(container.textContent).toContain("main.ino · Saved");
     expect(localStorage.length).toBe(0);
   });

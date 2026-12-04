@@ -4,12 +4,15 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconLayers,
+  IconFileCode,
   IconPencil,
   IconPlus,
   IconX,
 } from "./Icons.js";
 
 interface SheetTabBarProps {
+  onOpenCode?: () => void;
+  codeOpen?: boolean;
   tabs: readonly BenchTabRecord[];
   activeTabId: string;
   onSelectTab: (tabId: string) => void;
@@ -26,6 +29,7 @@ interface TabContextMenu {
 }
 
 export function SheetTabBar({
+  onOpenCode, codeOpen,
   tabs,
   activeTabId,
   onSelectTab,
@@ -144,6 +148,11 @@ export function SheetTabBar({
 
   return (
     <footer class="jb-sheetbar" aria-label="Bench sheets">
+      {onOpenCode && <button type="button" class="jb-sheetbar-add jb-sheetbar-code"
+        aria-label="Code & files" title="Code & files" aria-pressed={codeOpen} onClick={onOpenCode}>
+        <IconFileCode size={15} />
+      </button>}
+
       <button
         type="button"
         class="jb-sheetbar-add"

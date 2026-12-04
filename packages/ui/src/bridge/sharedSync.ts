@@ -33,11 +33,13 @@ export class SharedSync {
     this.callbacks = callbacks; this.stopped = false;
     this.lastStatus.clear();
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisible);
+    if (typeof window !== "undefined") window.addEventListener?.("online", this.onVisible);
     void this.refresh();
   }
   stop() {
     this.stopped = true; clearTimeout(this.timer);
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisible);
+    if (typeof window !== "undefined") window.removeEventListener?.("online", this.onVisible);
   }
   private onVisible = () => { if (!document.hidden) void this.refresh(); };
   watch(diagrams: Array<{ diagramId: string; revision?: number }>) {
@@ -85,6 +87,7 @@ export class SharedSync {
     this.callbacks?.onDiagram({ ...snapshot, activate });
     this.status(id, "saved");
   }
+  hasUnconfirmedEdits() { return this.pending.size > 0 || this.busy.size > 0; }
   async refresh() {
     clearTimeout(this.timer);
     if (this.polling || this.stopped || (typeof document !== "undefined" && document.hidden)) return;

@@ -148,7 +148,7 @@ Begin with observation-only tests. Output-driving tests need an explicit start a
 
 - [ ] Separate simulated and real-device terminology in the interface.
 - [ ] Mark catalog support independently for artwork, verified pinout, simulation and hardware telemetry.
-- [ ] Make the loaded UI build identifiable and provide an understandable refresh/update path.
+- [x] Identify the loaded UI build, check for updates, and provide a guarded refresh/reconnect path in the existing view. MCP document-refresh behavior still needs validation per host.
 - [ ] Verify save/reopen, manual edits, shared undo and reconnect without duplicated canvases or lost work.
 - [ ] Provide a small guided LED/button example with plain-language explanations.
 

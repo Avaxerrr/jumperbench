@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -30,7 +31,7 @@ import {
   updateBenchMeta,
   updateBoardInSpec,
 } from "@jumperbench/core";
-import { buildStandaloneHtml, loadViewerHtmlTemplate } from "./htmlBuilder.js";
+import { buildStandaloneHtml, loadViewerHtmlTemplate, getViewerRelease, resolveViewerHtmlPath } from "./htmlBuilder.js";
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
@@ -42,7 +43,17 @@ function failedEdit(error: unknown) {
       : error instanceof DeletedCircuit ? { deletedDiagramId: error.diagramId } : { error: true } };
 }
 
-export const JUMPERBENCH_UI_RESOURCE_URI = "ui://jumperbench/viewer.html";
+// A rebuilt resource gets a fresh identity in hosts that cache app resources.
+// Normal circuit edits keep using the same resource and existing canvas.
+function viewerResourceUri() {
+  try {
+    const html = readFileSync(resolveViewerHtmlPath(), "utf8");
+    const build = /<meta name="jumperbench-build" content="([a-f0-9]+)"/.exec(html)?.[1];
+    if (build) return `ui://jumperbench/viewer-${build}.html`;
+  } catch { /* The build may not exist yet in source-only test environments. */ }
+  return "ui://jumperbench/viewer.html";
+}
+export const JUMPERBENCH_UI_RESOURCE_URI = viewerResourceUri();
 
 export interface JumperBenchServerOptions {
   workspacePath?: string;
@@ -114,6 +125,14 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       };
     },
   );
+
+  registerAppTool(server, "get_viewer_release", {
+    description: "Check the packaged viewer build, optionally returning fresh UI for an explicit in-place refresh. Does not change circuits.",
+    inputSchema: z.object({ includeHtml: z.boolean().optional() }), _meta: { ui: { visibility: ["app"] } },
+  }, async ({ includeHtml }) => {
+    try { return { content: [], structuredContent: await getViewerRelease(includeHtml) }; }
+    catch (error) { return failedEdit(error); }
+  });
 
   // 2. Primary tool: render_wiring_diagram (renders inline MCP App + validates safety + optional dryRun/HTML/SVG)
   registerAppTool(

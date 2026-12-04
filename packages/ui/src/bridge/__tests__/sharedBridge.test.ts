@@ -73,3 +73,48 @@ it("recognizes app-only conflict metadata and keeps the unconfirmed draft", asyn
   expect(received.at(-1)?.spec.title).toBe("A");
   expect(window.localStorage.length).toBe(1);
 });
+
+it("refreshes the existing app document without rendering another canvas and blocks source drafts", async () => {
+  host.calls.mockImplementation(async ({name}) => name === "get_viewer_release"
+    ? { structuredContent: { build:"new", version:"0.1.0", html:'<html><meta name="jumperbench-build" content="new"></html>' } }
+    : { structuredContent: { snapshots:[] } });
+  const write = vi.fn(), open = vi.fn(), close = vi.fn();
+  Object.assign(document, {write,open,close});
+  const dispatch = vi.fn(() => false); Object.assign(window, {dispatchEvent:dispatch});
+  bridge = createSharedBridge("mcp-app", {readState:()=>null,writeState:vi.fn(),readLibrary:()=>[],writeLibrary:vi.fn()});
+  await bridge.start({onDiagram:vi.fn(),onTheme:vi.fn()}); await settle();
+  await expect(bridge.refreshViewer!()).rejects.toThrow("source drafts");
+  expect(write).not.toHaveBeenCalled();
+  dispatch.mockReturnValue(true);
+  await bridge.refreshViewer!();
+  expect(write).toHaveBeenCalledWith(expect.stringContaining('content="new"'));
+  expect(open).toHaveBeenCalledOnce(); expect(close).toHaveBeenCalledOnce();
+  expect(host.apps).toHaveLength(1);
+  expect(host.calls.mock.calls.map(([args]) => args.name)).not.toContain("render_wiring_diagram");
+});
+
+it("times out a hung read and reconnects the same app after the server returns", async () => {
+  const statuses: SyncStatus[] = [];
+  host.calls.mockImplementation(() => new Promise(() => {}));
+  bridge = createSharedBridge("mcp-app", {readState:()=>null,writeState:vi.fn(),readLibrary:()=>[],writeLibrary:vi.fn()});
+  await bridge.start({onDiagram:vi.fn(),onTheme:vi.fn(),onSyncStatus: status => statuses.push(status)});
+  await vi.advanceTimersByTimeAsync(10001);
+  expect(statuses.at(-1)?.state).toBe("disconnected");
+  host.calls.mockResolvedValue({structuredContent:{snapshots:[host.snapshot],latestDiagramId:"a"}});
+  await bridge.reconnect!(); await settle();
+  expect(statuses.at(-1)?.state).toBe("saved");
+  expect(host.apps).toHaveLength(1);
+});
+
+it("refuses refresh while circuit edits have not been confirmed", async () => {
+  host.calls.mockImplementation(async ({name}) => {
+    if(name === "get_diagram_updates") return {structuredContent:{snapshots:[host.snapshot]}};
+    if(name === "save_diagram_state") throw new Error("server offline");
+    throw new Error("refresh must not request HTML while unsaved");
+  });
+  bridge = createSharedBridge("mcp-app", {readState:()=>null,writeState:vi.fn(),readLibrary:()=>[],writeLibrary:vi.fn()});
+  await bridge.start({onDiagram:vi.fn(),onTheme:vi.fn()}); await settle();
+  await bridge.saveState("a", {wiredKeys:[],colorOverrides:{},specOverride:{...host.snapshot.spec,title:"Retained draft"}}); await settle();
+  await expect(bridge.refreshViewer!()).rejects.toThrow("circuit edits");
+  expect(window.localStorage.length).toBe(1);
+});

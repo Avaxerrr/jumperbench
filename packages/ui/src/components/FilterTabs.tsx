@@ -1,4 +1,3 @@
-import { ProjectMenu, type ProjectMenuProps } from "./ProjectMenu.js";
 import { useRef, useState } from "preact/hooks";
 import type { ComputedDiagram } from "@jumperbench/core";
 import {
@@ -11,7 +10,7 @@ import {
   IconZap,
 } from "./Icons.js";
 
-interface FilterTabsProps extends ProjectMenuProps {
+interface FilterTabsProps {
   computed: ComputedDiagram;
   activeTab: string;
   hoveredTab: string | null;
@@ -29,11 +28,10 @@ interface FilterTabsProps extends ProjectMenuProps {
 /**
  * Floating Layer 2 over the canvas:
  * - Top-Left: Collapsible Focus pill that expands on hover AND live-previews each sub-circuit
- *   simply by hovering over its vertical menu item (click to lock, move away to return to active selection).
+ *   simply by hovering over its chip (click to lock, move away to return to active selection).
  * - Top-Right: Compact floating Undo / Redo + Add Part action pill.
  */
 export function FilterTabs({
-  onOpenCode, codeOpen, savedCircuitCount, onOpenSavedCircuits,
   computed,
   activeTab,
   hoveredTab,
@@ -48,7 +46,7 @@ export function FilterTabs({
   onRedo,
 }: FilterTabsProps) {
   const [expanded, setExpanded] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const countForTab = (tab: string): number => {
     if (tab === "All") return computed.wires.length;
@@ -56,6 +54,16 @@ export function FilterTabs({
     return computed.wires.filter((w) =>
       w.wire.groups.some((g) => g.toLowerCase() === tab.toLowerCase()),
     ).length;
+  };
+
+  const handleHorizontalWheel = (e: WheelEvent) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    e.stopPropagation();
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    }
   };
 
   const isPowerActive = activeTab === "Power First";
@@ -71,18 +79,15 @@ export function FilterTabs({
             setExpanded(false);
             onHoverTab(null);
           }}
-          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { setExpanded(false); onHoverTab(null); } }}
-          onKeyDown={(event) => { if (event.key === "Escape") { setExpanded(false); onHoverTab(null); event.stopPropagation(); trigger.current?.focus(); } }}
+          onWheel={handleHorizontalWheel}
           role="region"
           aria-label="Sub-circuit focus filter"
         >
-          <div>
+          {!expanded ? (
             <button
-              ref={trigger}
               type="button"
               class={`jb-tab ${activeTab !== "All" ? "jb-tab-active" : ""} ${isPowerActive ? "jb-tab-power" : ""}`}
               style={{ padding: "3px 8px", fontSize: "11.5px" }}
-              aria-expanded={expanded}
               onClick={() => setExpanded(true)}
               title="Hover to peek sub-circuits (Power First, LED, Button...) · Click to lock"
             >
@@ -93,11 +98,10 @@ export function FilterTabs({
               {activeTab !== "All" && (
                 <span class="jb-tab-count">{countForTab(activeTab)}</span>
               )}
-              <IconChevronRight size={12} style={{ opacity: 0.65, transform: "rotate(90deg)" }} />
+              <IconChevronRight size={12} style={{ opacity: 0.65 }} />
             </button>
-          </div>
-          {expanded && <div class="jb-focus-dropdown">
-            <div class="jb-float-filter-scroll">
+          ) : (
+            <div class="jb-float-filter-scroll" ref={scrollRef}>
               {computed.diagram.tabs.map((tab) => {
                 const isActive = activeTab === tab;
                 const isPreview = hoveredTab === tab && !isActive;
@@ -110,7 +114,7 @@ export function FilterTabs({
                     style={{ padding: "3px 8px", fontSize: "11.5px", flexShrink: 0 }}
                     onMouseEnter={() => onHoverTab(tab)}
                     onMouseLeave={() => onHoverTab(null)}
-                    onClick={() => { onSelectTab(tab); onHoverTab(null); setExpanded(false); trigger.current?.focus(); }}
+                    onClick={() => onSelectTab(tab)}
                     title={
                       tab === "All"
                         ? "Show entire circuit"
@@ -124,7 +128,7 @@ export function FilterTabs({
                 );
               })}
             </div>
-          </div>}
+          )}
         </div>
 
         {/* Non-shifting Reset chip sits cleanly outside the hover-expanding pill */}
@@ -188,8 +192,6 @@ export function FilterTabs({
         </div>
 
         <div class="jb-divider-v" style={{ height: "16px" }} />
-
-        <ProjectMenu onOpenCode={onOpenCode} codeOpen={codeOpen} savedCircuitCount={savedCircuitCount} onOpenSavedCircuits={onOpenSavedCircuits} />
 
         <button
           type="button"

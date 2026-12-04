@@ -11,6 +11,7 @@ import {
   IconFileCode,
   IconImage,
   IconLocate,
+  IconLayers,
   IconLogoMark,
   IconMoon,
   IconPencil,
@@ -25,6 +26,8 @@ import {
 } from "./Icons.js";
 
 interface TopBarProps {
+  savedCircuitCount?: number;
+  onOpenSavedCircuits?: () => void;
   computed: ComputedDiagram;
   theme: ThemeMode;
   palette: UiPalette;
@@ -56,6 +59,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  savedCircuitCount, onOpenSavedCircuits,
   computed,
   theme,
   palette,
@@ -324,7 +328,7 @@ export function TopBar({
               setFileMenuOpen((v) => !v);
             }}
             aria-expanded={fileMenuOpen}
-            title="Import / Export diagram"
+            title="Saved circuits, import and export"
           >
             <IconDownload size={13} />
             <span>File</span>
@@ -332,6 +336,12 @@ export function TopBar({
           </button>
           {fileMenuOpen && (
             <div class="jb-menu-popover" role="menu">
+              {onOpenSavedCircuits && <>
+                <button type="button" class="jb-menu-item" role="menuitem" onClick={() => { setFileMenuOpen(false); onOpenSavedCircuits(); }}>
+                  <IconLayers size={14} /><span>Saved Circuits{savedCircuitCount !== undefined ? ` · ${savedCircuitCount}` : ""}</span>
+                </button>
+                <div class="jb-menu-sep" />
+              </>}
               <button
                 type="button"
                 class="jb-menu-item"

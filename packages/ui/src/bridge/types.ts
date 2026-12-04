@@ -38,7 +38,11 @@ export interface SavedCircuitRequest {
   expectedRevision?: number; title?: string;
 }
 
+export interface ViewerRelease { build: string; version: string; html?: string }
 export interface JumperBenchBridge {
+  viewerRelease?: () => Promise<ViewerRelease>;
+  refreshViewer?: () => Promise<void>;
+  reconnect?: () => Promise<void>;
   workspaceFiles?: (request: { diagramId: string; action: "tree" | "read" | "save"; path?: string; content?: string; expectedVersion?: string }) => Promise<WorkspaceReply>;
   readonly mode: "mcp-app" | "live-server" | "standalone";
   readonly canSendMessage: boolean;

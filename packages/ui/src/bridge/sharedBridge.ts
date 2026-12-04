@@ -27,15 +27,21 @@ function dataOf(reply: Reply): Record<string, unknown> {
 
 export function createSharedBridge(mode: "live-server" | "mcp-app", local: LocalStorageHelpers): JumperBenchBridge {
   const app = mode === "mcp-app" ? new App({ name: "JumperBench", version: "0.1.0" }, {}) : null;
+  let hostConnected = false;
+  let retryConnection: (() => Promise<void>) | undefined;
   let canSendMessage = false;
   let canUpdateContext = false;
   const call = async (name: string, args: Record<string, unknown>) => {
     if (!app) throw new Error("MCP host unavailable");
-    return app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+    const request = app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+    if (!name.startsWith("get_") && name !== "list_saved_circuits") return request;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try { return await Promise.race([request, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Server request timed out. Try reconnecting.")), 10000); })]); }
+    finally { clearTimeout(timer); }
   };
   const http = async (url: string, body?: unknown) => {
-    const response = await fetch(url, body === undefined ? { cache: "no-store" } : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    const response = await fetch(url, body === undefined ? { cache: "no-store", signal: AbortSignal.timeout(10000) } : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -73,6 +79,24 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    async viewerRelease() {
+      return app ? dataOf(await call("get_viewer_release", {})) as unknown as import("./types.js").ViewerRelease : http("/api/viewer");
+    },
+    async reconnect() { if (app && !hostConnected && retryConnection) await retryConnection(); else await sync.refresh(); },
+    async refreshViewer() {
+      const ensureSafe = () => {
+        if (sync.hasUnconfirmedEdits()) throw new Error("Wait for circuit edits to sync or resolve the retained draft before refreshing.");
+        if (!window.dispatchEvent(new Event("jumperbench-before-refresh", { cancelable: true }))) throw new Error("Save or discard your source drafts before refreshing. Your edits have been kept.");
+      };
+      ensureSafe();
+      if (!app) { await http("/api/viewer"); ensureSafe(); window.location.reload(); return; }
+      const release = dataOf(await call("get_viewer_release", { includeHtml: true }));
+      if (typeof release.html !== "string" || !release.html.includes('name="jumperbench-build"')) throw new Error("The server did not return an updated viewer.");
+      ensureSafe();
+      sync.stop();
+      // Replace this app document, bypassing the host's cached resource without opening a canvas.
+      document.open(); document.write(release.html); document.close();
+    },
     async workspaceFiles(request) {
       return app ? dataOf(await call("workspace_files", { ...request })) as unknown as import("./types.js").WorkspaceReply : http("/api/workspace", request);
     },
@@ -96,18 +120,22 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
         if (context.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
         if (context.styles?.variables) applyHostStyleVariables(context.styles.variables);
       };
-      try {
-        await app.connect();
-        const context = app.getHostContext();
-        if (context?.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
-        const capabilities = app.getHostCapabilities();
-        canSendMessage = !!capabilities?.message; canUpdateContext = !!capabilities?.updateModelContext;
-        callbacks.onCapabilitiesChange?.({ canSendMessage, canUpdateContext });
-        ready = true; sync.start(callbacks);
-        if (pendingOpen) sync.accept(pendingOpen, true);
-      } catch {
-        callbacks.onSyncStatus?.({ state: "disconnected", message: "Could not connect to the MCP host. Local work is retained." });
-      }
+      retryConnection = async () => {
+        try {
+          await app.connect();
+          hostConnected = true;
+          const context = app.getHostContext();
+          if (context?.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
+          const capabilities = app.getHostCapabilities();
+          canSendMessage = !!capabilities?.message; canUpdateContext = !!capabilities?.updateModelContext;
+          callbacks.onCapabilitiesChange?.({ canSendMessage, canUpdateContext });
+          ready = true; sync.start(callbacks);
+          if (pendingOpen) sync.accept(pendingOpen, true);
+        } catch {
+          callbacks.onSyncStatus?.({ state: "disconnected", message: "Could not connect to the MCP host. Local work is retained. Try Reconnect." });
+        }
+      };
+      await retryConnection();
     },
     async saveState(id, state) { local.writeState(id, state); sync.save(id, state); },
     loadLocalState: local.readState,

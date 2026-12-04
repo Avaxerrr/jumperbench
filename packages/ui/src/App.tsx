@@ -17,6 +17,7 @@ import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
+import { ViewerStatus } from "./components/ViewerStatus.js";
 import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
 import { IconCheck } from "./components/Icons.js";
 
@@ -304,16 +305,17 @@ export function App() {
 
   return (
     <div class="jb-shell">
-      {bridge.mode !== "standalone" && (
-        <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "5px 14px", fontSize: "11px", background: "var(--jb-panel)", color: syncStatus.state === "conflict" ? "#FBBF24" : "var(--jb-text-muted)" }}>
-          <span>{syncStatus.state === "deleted" ? "Deleted from saved storage — local canvas retained" : syncStatus.state === "saving" ? "Saving…" : syncStatus.state === "disconnected" ? "Disconnected — local draft retained" : syncStatus.state === "conflict" ? "Conflict — local draft retained" : activeRevision ? `Saved · revision ${activeRevision}` : "Local draft"}</span>
-          {syncStatus.message && <span>{syncStatus.message}</span>}
-          {syncStatus.state === "conflict" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Keep draft in another tab & load shared circuit</button>}
-          {syncStatus.state === "deleted" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Save as a new circuit</button>}
-          {sharedHistory && undoLabel && <span title={undoLabel}>Last change: {undoLabel.length > 90 ? `${undoLabel.slice(0, 90)}…` : undoLabel}</span>}
-        </div>
-      )}
+      <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "5px 14px", fontSize: "11px", background: "var(--jb-panel)", color: syncStatus.state === "conflict" ? "#FBBF24" : "var(--jb-text-muted)" }}>
+        <span>{syncStatus.state === "deleted" ? "Deleted from saved storage — local canvas retained" : syncStatus.state === "saving" ? "Saving…" : syncStatus.state === "disconnected" ? "Disconnected — local draft retained" : syncStatus.state === "conflict" ? "Conflict — local draft retained" : activeRevision ? `Saved · revision ${activeRevision}` : "Local draft"}</span>
+        {syncStatus.message && <span>{syncStatus.message}</span>}
+        {syncStatus.state === "conflict" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Keep draft in another tab & load shared circuit</button>}
+        {syncStatus.state === "deleted" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Save as a new circuit</button>}
+        {sharedHistory && undoLabel && <span title={undoLabel}>Last change: {undoLabel.length > 90 ? `${undoLabel.slice(0, 90)}…` : undoLabel}</span>}
+        <ViewerStatus bridge={bridge} syncStatus={syncStatus} />
+      </div>
       <TopBar
+        savedCircuitCount={savedCircuitCount}
+        onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
         computed={computed}
         theme={theme}
         palette={palette}
@@ -444,10 +446,6 @@ export function App() {
 
           {lens === "workbench" && !traceMode && (
             <FilterTabs
-              onOpenCode={() => { setCodeMounted(true); if (!codeOpen) setChecklistOpen(false); setCodeOpen((value) => !value); }}
-              codeOpen={codeOpen}
-              savedCircuitCount={savedCircuitCount}
-              onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
               computed={computed}
               activeTab={activeTab}
               hoveredTab={hoveredTab}
@@ -548,6 +546,8 @@ export function App() {
       </main>
 
       <SheetTabBar
+        onOpenCode={() => { setCodeMounted(true); if (!codeOpen) setChecklistOpen(false); setCodeOpen((value) => !value); }}
+        codeOpen={codeOpen}
         tabs={sheetTabs}
         activeTabId={activeSheetId}
         onSelectTab={selectSheetTab}

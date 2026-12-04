@@ -117,7 +117,7 @@ node packages/server/dist/cli.js mcp --http --port 3333
 
 ### Optional code inspection and editing
 
-Use **Project → Code & files** beside **Add Part** in the canvas toolbar to open a lightweight source editor next to the canvas. It supports line numbers, search, editor undo, explicit Save / Ctrl+S, and syntax highlighting for Arduino/C/C++, Python, JavaScript/TypeScript and JSON. Markdown opens in a formatted Preview with a Source toggle for editing; other supported text files use plain text. The Project menu also contains Saved Circuits and expands on hover. The focus filter expands on hover as well; click and keyboard access remain available. Opening the panel hides the inspector to give the circuit room; the inspector can be reopened independently.
+Use the **Code & files icon** beside the new-tab **+** button in the bottom tab bar to open a lightweight source editor next to the canvas. It supports line numbers, search, editor undo, explicit Save / Ctrl+S, and syntax highlighting for Arduino/C/C++, Python, JavaScript/TypeScript and JSON. Markdown opens in a formatted Preview with a Source toggle for editing; other supported text files use plain text. **File → Saved Circuits** opens the saved-circuit manager. The focus filter expands sideways on hover; hovering previews a group and clicking locks the selection. Opening the panel hides the inspector to give the circuit room; the inspector can be reopened independently.
 
 When opening a circuit, an agent can pass the current conversation's absolute local folder as `workspacePath` to `render_wiring_diagram`. JumperBench keeps that association with the saved circuit. It does not infer the conversation folder from the MCP server's working directory. A hosted chat Project is usable only if the host actually exposes its files locally.
 
@@ -161,3 +161,11 @@ After upgrading an already-running installation, reconnect the MCP server to ref
 ## Author & License
 
 Created by **[Avaxerrr](https://github.com/Avaxerrr)** — Version `0.1.0` — Licensed under the [MIT License](./LICENSE).
+
+### UI versions, refresh and reconnect
+
+The status strip shows the loaded UI version and a short build fingerprint. Open it to compare with the server, check for updates, reconnect, or refresh the existing view. UI checks run on opening, returning to the tab and once per minute while visible, without model calls. A rebuilt app resource has a new identity for MCP hosts that cache resources.
+
+Refresh is explicit: it waits for confirmed circuit saves and blocks while source drafts remain unsaved. The live browser reloads its current URL; the MCP app fetches the packaged HTML through an app-only tool and replaces its existing document, without calling render or creating a new circuit. Host support for this document refresh still needs verification in each MCP host. Older running MCP server processes must be restarted once to expose the new app-only update tool.
+
+Circuit sync retries every 2.5 seconds and when returning to the page or coming online. A hung read times out after 10 seconds. Reconnect requests an immediate retry; conflicts retain drafts and require their normal explicit resolution. An offline HTML export identifies its own build but cannot fetch server updates.

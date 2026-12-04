@@ -2,6 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { SavedLibraryItem, WiringSpecInput } from "@jumperbench/core";
 import { computeDiagram, normalizeWiringSpec, renderDiagramSvg } from "@jumperbench/core";
+import { getViewerRelease } from "./htmlBuilder.js";
 import { buildLiveServerHtml } from "./htmlBuilder.js";
 import { RevisionConflict, DeletedCircuit, type DiagramStateStore } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
@@ -100,6 +101,10 @@ export class LiveViewerServer {
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const reqUrl = new URL(req.url ?? "/", `http://${this.host}`);
+    if (req.method === "GET" && reqUrl.pathname === "/api/viewer") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(await getViewerRelease())); return;
+    }
     if (req.method === "POST" && reqUrl.pathname === "/api/workspace") {
       if (req.headers.origin && req.headers.origin !== this.url) throw new Error("Workspace requests must come from the local viewer");
       const chunks: Buffer[] = []; let bytes = 0;
