@@ -393,11 +393,11 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   {
     templateId: "battery-lipo",
     category: "power",
-    label: "3.7V 18650 / LiPo",
-    shortDesc: "Cylindrical cell (- left, + right)",
+    label: "3.7V LiPo Pouch",
+    shortDesc: "Flat rechargeable pouch with red / black leads",
     defaultValue: "3.7V",
     spec: {
-      name: "18650 Cell",
+      name: "LiPo Pouch",
       kind: "battery",
       voltage: "3.7V",
       value: "3.7V",
@@ -405,6 +405,17 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
         left: [{ id: "NEG", label: "-", role: "gnd" }],
         right: [{ id: "POS", label: "+", role: "power_vin", voltage: "3.7V" }],
       },
+    },
+  },
+  {
+    templateId: "battery-18650",
+    category: "power",
+    label: "3.7V 18650 Cell",
+    shortDesc: "Cylindrical Li-ion cell (- left, + right)",
+    defaultValue: "3.7V",
+    spec: {
+      name: "18650 Cell", kind: "battery", voltage: "3.7V", value: "3.7V",
+      pins: { left: [{ id: "NEG", label: "-", role: "gnd" }], right: [{ id: "POS", label: "+", role: "power_vin", voltage: "3.7V" }] },
     },
   },
   {
@@ -456,11 +467,11 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
   {
     templateId: "rail-bus",
     category: "power",
-    label: "Breadboard Rail",
-    shortDesc: "Shared + / GND power bus",
+    label: "Power Rail",
+    shortDesc: "Shared positive and ground buses for distributing DC power",
     defaultValue: "3.3V",
     spec: {
-      name: "Breadboard Rail",
+      name: "Power Rail",
       subtitle: "Shared Power Bus",
       kind: "rail",
       voltage: "3.3V",

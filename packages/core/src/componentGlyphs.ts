@@ -1,6 +1,8 @@
 import type { ThemeMode } from "./presets.js";
 import type { PositionedBoard } from "./layout.js";
 import { getCustomComponent, parseResistorColorBands } from "./components.js";
+import { renderPhysicalComponent } from "./physicalComponents.js";
+import { resolveBoardSilhouette } from "./silhouettes/registry.js";
 
 function escapeXml(text: string): string {
   return text
@@ -157,6 +159,8 @@ export function renderFramelessComponentMarkup(
   if (custom?.renderGlyph) {
     return custom.renderGlyph(pb, theme);
   }
+  const physical = renderPhysicalComponent(pb, theme);
+  if (physical) return physical;
   const { board, rect, pins } = pb;
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2 - 4;
@@ -468,47 +472,6 @@ export function renderFramelessComponentMarkup(
       break;
     }
 
-    case "regulator": {
-      // Studio SOT-223 / TO-220 voltage regulator with brushed heatsink tab & beveled satin epoxy body
-      glyph = [
-        `<g filter="url(#jb-part-shadow)">`,
-        `<rect x="${cx - 20}" y="${cy - 19}" width="40" height="10" rx="2" fill="url(#jb-metal-v)" stroke="#64748B" stroke-width="1.1" />`,
-        `<circle cx="${cx}" cy="${cy - 14}" r="2.6" fill="#0B1120" stroke="#475569" stroke-width="0.7" />`,
-        `<rect x="${cx - 22}" y="${cy - 9}" width="44" height="22" rx="3" fill="url(#jb-ic-pkg)" stroke="#EA580C" stroke-width="1.6" />`,
-        `<line x1="${cx - 19}" y1="${cy - 6.5}" x2="${cx + 19}" y2="${cy - 6.5}" stroke="#FFFFFF" stroke-width="1" opacity="0.18" />`,
-        `<text x="${cx}" y="${cy + 5.5}" text-anchor="middle" fill="#FDBA74" font-size="9.5" font-weight="800" font-family="ui-monospace, monospace">LDO</text>`,
-        `</g>`,
-      ].join("");
-      break;
-    }
-
-    case "transistor": {
-      // Studio D-shaped satin-black TO-92 transistor package with bevel edge
-      glyph = [
-        `<g filter="url(#jb-part-shadow)">`,
-        `<path d="M ${cx - 12} ${cy - 16.5} L ${cx - 12} ${cy + 16.5} A 18.5 16.5 0 0 0 ${cx + 16} ${cy} A 18.5 16.5 0 0 0 ${cx - 12} ${cy - 16.5} Z" fill="url(#jb-ic-pkg)" stroke="#818CF8" stroke-width="1.6" />`,
-        `<line x1="${cx - 8.5}" y1="${cy - 12}" x2="${cx - 8.5}" y2="${cy + 12}" stroke="#64748B" stroke-width="1.4" opacity="0.65" />`,
-        `<path d="M ${cx - 5} ${cy - 11} A 12 10 0 0 1 ${cx + 9} ${cy - 4}" fill="none" stroke="#FFFFFF" stroke-width="1.4" opacity="0.18" stroke-linecap="round" />`,
-        `<text x="${cx + 1.5}" y="${cy + 3}" text-anchor="middle" fill="#E0E7FF" font-size="8" font-weight="800" font-family="ui-monospace, monospace">NPN</text>`,
-        `</g>`,
-      ].join("");
-      break;
-    }
-
-    case "mosfet": {
-      // Studio TO-220 power MOSFET with brushed aluminum heatsink tab + beveled screw bore
-      glyph = [
-        `<g filter="url(#jb-part-shadow)">`,
-        `<rect x="${cx - 17}" y="${cy - 21}" width="34" height="12" rx="2.2" fill="url(#jb-metal-v)" stroke="#64748B" stroke-width="1.2" />`,
-        `<circle cx="${cx}" cy="${cy - 15}" r="3.4" fill="#090D16" stroke="#475569" stroke-width="0.9" />`,
-        `<rect x="${cx - 19}" y="${cy - 9}" width="38" height="22" rx="2.8" fill="url(#jb-ic-pkg)" stroke="#818CF8" stroke-width="1.6" />`,
-        `<line x1="${cx - 16}" y1="${cy - 6.5}" x2="${cx + 16}" y2="${cy - 6.5}" stroke="#FFFFFF" stroke-width="1" opacity="0.18" />`,
-        `<text x="${cx}" y="${cy + 5.5}" text-anchor="middle" fill="#C7D2FE" font-size="8.5" font-weight="800" font-family="ui-monospace, monospace">MOS</text>`,
-        `</g>`,
-      ].join("");
-      break;
-    }
-
     case "button": {
       // Studio 6x6mm brushed-metal tactile push-button switch with 4 dark rivets & 3D domed plunger
       const s = 32;
@@ -516,6 +479,8 @@ export function renderFramelessComponentMarkup(
       const by = cy - s / 2;
       glyph = [
         `<g filter="url(#jb-part-shadow)">`,
+        // Four physical legs, paired into the existing two electrical contacts.
+        `<path d="M ${cx - 16} ${cy - 10} H ${cx - 24} V ${cy + 10} H ${cx - 16} M ${cx + 16} ${cy - 10} H ${cx + 24} V ${cy + 10} H ${cx + 16}" fill="none" stroke="url(#jb-metal-v)" stroke-width="3.5" stroke-linejoin="round" />`,
         `<rect x="${bx}" y="${by}" width="${s}" height="${s}" rx="4.5" fill="url(#jb-metal-v)" stroke="#475569" stroke-width="1.4" />`,
         `<rect x="${bx + 2.5}" y="${by + 2.5}" width="${s - 5}" height="${s - 5}" rx="3" fill="none" stroke="#FFFFFF" stroke-width="0.8" opacity="0.55" />`,
         `<circle cx="${bx + 5.5}" cy="${by + 5.5}" r="2.1" fill="#1E293B" stroke="#64748B" stroke-width="0.6" />`,
@@ -539,21 +504,6 @@ export function renderFramelessComponentMarkup(
         `<circle cx="${cx}" cy="${cy}" r="5.2" fill="#090D16" stroke="url(#jb-metal-v)" stroke-width="1.5" />`,
         `<circle cx="${cx}" cy="${cy}" r="2.2" fill="url(#jb-gold-pad)" opacity="0.8" />`,
         `<text x="${cx + (positivePin && positivePin.x > cx ? 9.5 : -9.5)}" y="${cy + (positivePin && positivePin.y > cy ? 12 : -6.5)}" text-anchor="middle" fill="#FDE047" font-size="9.5" font-weight="900">+</text>`,
-        `</g>`,
-      ].join("");
-      break;
-    }
-
-    case "potentiometer": {
-      // Studio blue Bourns-style square trimmer/rotary potentiometer with brushed dial & pointer notch
-      glyph = [
-        `<g filter="url(#jb-part-shadow)">`,
-        `<rect x="${cx - 18}" y="${cy - 18}" width="36" height="36" rx="5.5" fill="url(#jb-cap-blue)" stroke="#38BDF8" stroke-width="1.5" />`,
-        `<rect x="${cx - 15.5}" y="${cy - 15.5}" width="31" height="31" rx="3.5" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.24" />`,
-        `<circle cx="${cx}" cy="${cy}" r="11.5" fill="url(#jb-metal-v)" stroke="#475569" stroke-width="1.2" />`,
-        `<circle cx="${cx}" cy="${cy}" r="8.5" fill="none" stroke="#64748B" stroke-width="0.8" stroke-dasharray="2 2" />`,
-        `<line x1="${cx - 5.5}" y1="${cy + 5.5}" x2="${cx + 6.5}" y2="${cy - 6.5}" stroke="#0F172A" stroke-width="2.8" stroke-linecap="round" />`,
-        `<circle cx="${cx + 6.5}" cy="${cy - 6.5}" r="1.4" fill="#EF4444" />`,
         `</g>`,
       ].join("");
       break;
@@ -591,6 +541,7 @@ export function renderComponentGlyphMarkup(
   cy: number,
   theme: ThemeMode,
 ): string | null {
+  if (["servo-sg90", "motor-l298n", "relay-module"].includes(resolveBoardSilhouette(board))) return null;
   const fillSoft = theme === "light" ? "#F1F5F9" : "#1E293B";
   if (board.kind === "psu") {
     if (board.props?.benchPsu === true) return null;

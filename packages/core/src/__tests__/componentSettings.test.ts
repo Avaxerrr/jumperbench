@@ -3,6 +3,7 @@ import {
   canFlipBoardPins, canSwapComponentPolarity, computeDiagram, getAllComponentTemplates,
   getDefaultComponentSettings, normalizeWiringSpec, renderDiagramSvg,
   swapComponentPolarityInSpec, updateBoardInSpec,
+  flipBoardPinsInSpec,
 } from "../index.js";
 import type { WiringSpecInput } from "../index.js";
 
@@ -16,6 +17,17 @@ function svgFor(spec: WiringSpecInput): string {
 }
 
 describe("component polarity orientation", () => {
+  it("locks physical catalog pinouts while allowing custom logical board mirroring", () => {
+    for (const templateId of ["servo-sg90", "mcu-uno", "sensor-gy521", "display-ssd1306", "bench-psu", "rail-bus"]) {
+      const spec = example(templateId);
+      const board = normalizeWiringSpec(spec).boards[0]!;
+      expect(canFlipBoardPins(board)).toBe(false);
+      expect(flipBoardPinsInSpec(spec, "part")).toBe(spec);
+    }
+    const custom: WiringSpecInput = { title: "Custom", boards: [{ id: "part", kind: "module", pins: { left: ["IN"], right: ["OUT"] } }], wires: [] };
+    expect(canFlipBoardPins(normalizeWiringSpec(custom).boards[0]!)).toBe(true);
+    expect(flipBoardPinsInSpec(custom, "part").boards[0]!.pins).toMatchObject({ left: ["OUT"], right: ["IN"] });
+  });
   it.each(["led-red", "battery-9v", "battery-lipo", "capacitor-100uf", "diode-1n4007", "buzzer"])(
     "swaps %s slots without changing terminal identities or wires", (templateId) => {
       const spec = example(templateId);

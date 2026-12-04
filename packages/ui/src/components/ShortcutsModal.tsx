@@ -78,7 +78,7 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
       { keys: ["Left-Drag"], desc: "Pan empty canvas (default Hand tool); drag a part to move it" },
       { keys: ["Shift", "Click Part"], desc: "Add or remove part from multi-selection" },
       { keys: ["Shift", "A"], desc: "Open Part & Board Catalog (or Right-Click empty canvas)" },
-      { keys: ["X"], desc: "Swap polarity or mirror supported board pins" },
+      { keys: ["X"], desc: "Swap polarized terminal orientation or mirror a custom pin layout" },
       { keys: ["Delete"], desc: "Remove selected parts or selected wire" },
       { keys: ["Ctrl", "A"], desc: "Select all parts on canvas" },
     ],

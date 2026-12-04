@@ -242,13 +242,17 @@ export function renderDiagramSvg(
         lines.push(`        <title>${escapeXml(labelText)}</title>`, "      </g>");
         continue;
       }
-      if (isFrameless) {
+      if (isFrameless || pb.terminalLayout === "servo-connector") {
         const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
         const bottomIdx = pp.pin.side === "bottom" ? bottomPins.findIndex((p) => p.pin.id === pp.pin.id) : -1;
         let lx = pp.pin.side === "left" ? pp.x + 8 : pp.pin.side === "right" ? pp.x - 8 : pp.x;
         let ly = pp.pin.side === "top" ? pp.y - 10 : pp.y - 8;
         let anchor = pp.pin.side === "left" ? "start" : pp.pin.side === "right" ? "end" : "middle";
-        if (pp.pin.side === "bottom" && bottomPins.length >= 2) {
+        if (pb.terminalLayout) {
+          lx = pp.x;
+          ly = pp.y + 18;
+          anchor = "middle";
+        } else if (pp.pin.side === "bottom" && bottomPins.length >= 2) {
           if (bottomIdx === 0) {
             lx = pp.x - 9;
             ly = pp.y + 3;

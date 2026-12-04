@@ -13,7 +13,7 @@ import { getDefaultPinsForKind } from "./components.js";
 import { formatValueFromProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { normalizeWiringSpec, parsePinRef } from "./schema.js";
-import { canSwapComponentPolarity } from "./componentSettings.js";
+import { canFlipBoardPins, canSwapComponentPolarity } from "./componentSettings.js";
 
 function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
   return JSON.parse(JSON.stringify(spec)) as WiringSpecInput;
@@ -102,6 +102,10 @@ export function flipBoardPinsInSpec(
   spec: WiringSpecInput,
   boardId: string,
 ): WiringSpecInput {
+  const target = spec.boards.find((board) => board.id === boardId);
+  if (!target) return spec;
+  const normalized = normalizeWiringSpec({ title: spec.title, boards: [target], wires: [] }).boards[0];
+  if (!normalized || !canFlipBoardPins(normalized)) return spec;
   const next = cloneSpec(spec);
   const board = next.boards.find((b) => b.id === boardId);
   if (!board) return spec;

@@ -1,6 +1,7 @@
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from "./schema.js";
 import { getBoardConnectors, getBoardSilhouette, resolveBoardSilhouette, type BoardConnector } from "./boardSilhouettes.js";
 import { isFramelessComponentKind } from "./components.js";
+import { getThreeLeadTerminalOrder, getTwoLeadTerminalOrder } from "./physicalComponents.js";
 
 export interface Point {
   x: number;
@@ -34,6 +35,7 @@ export interface PositionedBoard {
   rect: Rect;
   headerHeight: number;
   pins: PositionedPin[];
+  terminalLayout?: "three-lead" | "two-lead" | "servo-connector";
 }
 
 export interface LayoutMetrics {
@@ -102,6 +104,12 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
       board.name.length,
       (board.value ?? board.voltage?.raw ?? "").length,
     );
+    if (getThreeLeadTerminalOrder(board)) {
+      const labelWidth = Math.max(...board.pins.map((pin) => pin.label.length * 6));
+      const pitch = Math.max(20, labelWidth + 12);
+      return { width: Math.max(180, pitch * 2 + 48), height: 156, headerHeight: 0 };
+    }
+    if (getTwoLeadTerminalOrder(board)) return { width: 164, height: 156, headerHeight: 0 };
     // Upright 9V battery block when terminals are on top
     if (board.kind === "battery" && topCount > 0) {
       return { width: 92, height: 96, headerHeight: 0 };
@@ -118,7 +126,9 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
       Math.min(176, Math.ceil(labelLen * 7.2) + 42),
       Math.max(topCount, bottomCount) * 34 + 36,
     );
-    const height = Math.max(70, 40 + (maxSide - 1) * 26 + 24);
+    const packageHeight = ["regulator", "transistor", "mosfet"].includes(board.kind) || (board.kind === "capacitor" && board.polarized) ? 122
+      : board.kind === "battery" && /lipo|pouch/i.test(board.name) && !/18650/i.test(board.name) ? 120 : 70;
+    const height = Math.max(packageHeight, 40 + (maxSide - 1) * 26 + 24);
     return { width, height, headerHeight: 0 };
   }
 
@@ -377,7 +387,41 @@ function buildPositionedBoard(
     });
   }
 
-  const positioned = { board, rect, headerHeight: size.headerHeight, pins };
+  const positioned: PositionedBoard = { board, rect, headerHeight: size.headerHeight, pins };
+  const terminalOrder = getThreeLeadTerminalOrder(board);
+  if (terminalOrder) {
+    positioned.terminalLayout = "three-lead";
+    const labelWidth = Math.max(...board.pins.map((pin) => pin.label.length * 6));
+    const pitch = Math.max(20, labelWidth + 12);
+    const terminalY = y + size.height / 2 + 34;
+    positioned.pins = terminalOrder.map((id, index) => {
+      const pin = pins.find((p) => p.pin.id === id)!;
+      const px = x + size.width / 2 + (index - 1) * pitch;
+      return { ...pin, pin: { ...pin.pin, side: "bottom" }, x: px, y: terminalY,
+        dx: 0, dy: 1, stubX: px, stubY: terminalY + metrics.stubLength };
+    });
+  }
+  const pairOrder = getTwoLeadTerminalOrder(board);
+  if (pairOrder) {
+    positioned.terminalLayout = "two-lead";
+    const pitch = board.kind === "capacitor" ? 28 : 44;
+    const terminalY = y + size.height / 2 + 34;
+    positioned.pins = pairOrder.map((id, index) => {
+      const pin = pins.find((p) => p.pin.id === id)!;
+      const px = x + size.width / 2 + (index - 0.5) * pitch;
+      return { ...pin, pin: { ...pin.pin, side: "bottom" }, x: px, y: terminalY,
+        dx: 0, dy: 1, stubX: px, stubY: terminalY + metrics.stubLength };
+    });
+  }
+  if (board.kind === "servo" && pins.length === 3 && ["GND", "VCC", "SIG"].every((id) => pins.some((p) => p.pin.id === id))) {
+    positioned.terminalLayout = "servo-connector";
+    positioned.pins = ["GND", "VCC", "SIG"].map((id, index) => {
+      const pin = pins.find((p) => p.pin.id === id)!;
+      const px = x + size.width / 2 + (index - 1) * 56, py = y + size.height - 34;
+      return { ...pin, pin: { ...pin.pin, side: "bottom", label: id === "SIG" ? "PWM" : id }, x: px, y: py,
+        dx: 0, dy: 1, stubX: px, stubY: py + metrics.stubLength };
+    });
+  }
   for (const connector of getBoardConnectors(positioned)) {
     const pin = pins.find((p) => p.pin.id === connector.pinId && (p.pin.role === "usb_power" || p.pin.role === "barrel_power" || connector.type === "binding-post"));
     if (!pin) continue;

@@ -14,7 +14,7 @@ Instead of AI agents hand-coding fragile SVG coordinates for breadboard/module h
 - **Full Hybrid Human + AI Editing (0 AI Tokens for Manual Tweaks):**
   - **Instant Searchable Right-Click Quick-Add:** Right-click empty canvas to search and drop any MCU, sensor, discrete part, or saved `My Library` item directly at your cursor (`↑`/`↓` + `Enter`, or `Shift+A` for the full catalog)
   - Drag any board or component with live orthogonal re-routing (`Lock` / `Reset Layout`); click pin hole → click pin hole to wire manually; `Ctrl+Right-Drag` wire knife; `Alt+Click` instant snip; `Shift+Click` mark wired ✓
-  - Inline editable bench title, board/electrical property editor (`✎` / `⇄ Flip Left/Right`), and right-click pin editor
+  - Inline editable bench title, board/electrical property editor (`✎`), and right-click pin editor. Physical catalog parts have fixed pinouts; only custom logical boards offer layout mirroring. Polarized two-terminal parts offer an orientation swap that moves the terminals and body markings while preserving terminal IDs and attached wires.
   - **Multi-Tab Sheet Bar** (KiCad / Google Sheets style 30px bottom bar): independent circuits, checklists, colors, board positions, zoom/pan, and `Ctrl+Z` undo history per tab (persisted automatically in `localStorage`)
 - **4 Focus Lenses + Auto BOM:**
   - **`Workbench`** — full editing, wiring, and layout

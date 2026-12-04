@@ -13,9 +13,11 @@ export function canSwapComponentPolarity(board: Pick<NormalizedBoard, "kind" | "
   return (ids.has("A") && ids.has("K")) || (ids.has("POS") && ids.has("NEG"));
 }
 
-/** Generic pin mirroring is for board layouts; the bench PSU has fixed connector slots. */
-export function canFlipBoardPins(board: Pick<NormalizedBoard, "kind" | "props" | "pins">): boolean {
-  return !isFramelessComponentKind(board.kind) && board.props?.benchPsu !== true &&
+/** Physical parts have fixed pinouts. Mirroring is available only for custom logical boards. */
+export function canFlipBoardPins(board: Pick<NormalizedBoard, "kind" | "props" | "pins"> & Partial<Pick<NormalizedBoard, "template" | "catalogId">>): boolean {
+  const catalogPart = board.catalogId && getAllComponentTemplates().some((part) => part.templateId === board.catalogId);
+  return !board.template && !catalogPart && !["servo", "psu", "rail"].includes(board.kind) &&
+    !isFramelessComponentKind(board.kind) && board.props?.benchPsu !== true &&
     board.pins.some((pin) => pin.side === "left" || pin.side === "right");
 }
 

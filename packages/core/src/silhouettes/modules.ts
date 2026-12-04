@@ -7,11 +7,12 @@ import {
   smdStatusLed,
 } from "./helpers.js";
 import { registerBoardSilhouette } from "./registry.js";
+import { terminalBlock } from "./physicalModules.js";
 
 export function registerModuleSilhouettes(): void {
   registerBoardSilhouette({
     id: "breadboard-rail",
-    label: "Breadboard Power Rail Strip",
+    label: "Power Distribution Rail",
     priority: 15,
     match: (board, text) => board.kind === "rail" || /breadboard\s*rail|power\s*rail/.test(text),
     style: () => ({
@@ -24,19 +25,22 @@ export function registerModuleSilhouettes(): void {
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const cx = x + w / 2;
-      const railTop = y + pb.headerHeight + 10;
+      const railTop = y + pb.headerHeight + 22;
       const railBot = y + h - 12;
       const dotYs: number[] = [];
-      for (let dy = railTop + 8; dy < railBot - 6; dy += 14) dotYs.push(dy);
+      for (let dy = railTop + 8; dy < railBot - 6; dy += 22) dotYs.push(dy);
       return [
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.9" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="#E2E8F0" />`,
-        `<line x1="${cx - 12}" y1="${railTop}" x2="${cx - 12}" y2="${railBot}" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round" />`,
-        `<line x1="${cx + 12}" y1="${railTop}" x2="${cx + 12}" y2="${railBot}" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" />`,
+        `<rect x="${cx - 30}" y="${railTop - 4}" width="60" height="${railBot - railTop + 8}" rx="4" fill="#E2E8F0" stroke="#CBD5E1" />`,
+        `<line x1="${cx - 13}" y1="${railTop}" x2="${cx - 13}" y2="${railBot}" stroke="#DC2626" stroke-width="9" stroke-linecap="round" />`,
+        `<line x1="${cx + 13}" y1="${railTop}" x2="${cx + 13}" y2="${railBot}" stroke="#2563EB" stroke-width="9" stroke-linecap="round" />`,
+        `<text x="${cx - 13}" y="${railTop - 10}" text-anchor="middle" fill="#B91C1C" font-size="14" font-weight="800">+</text>`,
+        `<text x="${cx + 13}" y="${railTop - 10}" text-anchor="middle" fill="#1D4ED8" font-size="14" font-weight="800">−</text>`,
         ...dotYs.map(
           (dy) =>
-            `<rect x="${cx - 6.5}" y="${dy - 2}" width="4.2" height="4.2" rx="0.8" fill="#334155" stroke="#94A3B8" stroke-width="0.6" />` +
-            `<rect x="${cx + 2.3}" y="${dy - 2}" width="4.2" height="4.2" rx="0.8" fill="#334155" stroke="#94A3B8" stroke-width="0.6" />`,
+            `<circle cx="${cx - 13}" cy="${dy}" r="3" fill="#450A0A" stroke="#FCA5A5" />` +
+            `<circle cx="${cx + 13}" cy="${dy}" r="3" fill="#172554" stroke="#93C5FD" />`,
         ),
       ].join("");
     },
@@ -166,7 +170,7 @@ export function registerModuleSilhouettes(): void {
     id: "motor-l298n",
     label: "L298N Dual H-Bridge Motor Driver (Red PCB + Heatsink)",
     priority: 24,
-    proportions: { width: 236, minHeight: 280, pinPitch: 24 },
+    proportions: { width: 380, minHeight: 304, pinPitch: 24 },
     match: (_board, text) => /l298n|h-?bridge|motor\s*driver/.test(text),
     style: () => ({
       darkSurface: true,
@@ -180,15 +184,15 @@ export function registerModuleSilhouettes(): void {
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyCy = bodyTop + (h - pb.headerHeight) / 2;
-      const hsW = 46;
-      const hsH = 54;
+      const hsW = 86;
+      const hsH = Math.min(112, h - pb.headerHeight - 100);
       const hsX = cx - hsW / 2;
       const hsY = bodyCy - hsH / 2 - 10;
 
       // Iconic black aluminum heatsink fins
-      const fins = Array.from({ length: 6 }, (_, i) => {
-        const fx = hsX + 4 + i * 7.4;
-        return `<rect x="${fx.toFixed(1)}" y="${hsY}" width="3.8" height="${hsH}" rx="1" fill="#334155" />`;
+      const fins = Array.from({ length: 9 }, (_, i) => {
+        const fx = hsX + 4 + i * 9.4;
+        return `<rect x="${fx.toFixed(1)}" y="${hsY}" width="4.5" height="${hsH}" rx="1" fill="#334155" />`;
       }).join("");
 
       return [
@@ -202,9 +206,11 @@ export function registerModuleSilhouettes(): void {
         fins,
         `<text x="${cx}" y="${hsY + hsH + 12}" text-anchor="middle" fill="#FCA5A5" font-size="7.5" font-weight="700" font-family="ui-monospace, monospace">L298N</text>`,
         // Iconic blue screw terminal accent blocks
-        `<rect x="${cx - 18}" y="${y + h - 30}" width="36" height="14" rx="2.5" fill="#2563EB" stroke="#93C5FD" stroke-width="0.9" />`,
-        `<circle cx="${cx - 8}" cy="${y + h - 23}" r="2.8" fill="#CBD5E1" stroke="#1E3A8A" stroke-width="0.7" />`,
-        `<circle cx="${cx + 8}" cy="${y + h - 23}" r="2.8" fill="#CBD5E1" stroke="#1E3A8A" stroke-width="0.7" />`,
+        terminalBlock(cx - 27, y + h - 39, 3),
+        terminalBlock(hsX - 43, hsY + 12, 2),
+        terminalBlock(hsX + hsW + 7, hsY + 12, 2),
+        `<circle cx="${cx - 62}" cy="${hsY + hsH - 7}" r="11" fill="#111827" stroke="#64748B" stroke-width="2" />`,
+        `<path d="M ${cx - 68} ${hsY + hsH - 7} H ${cx - 56} M ${cx - 62} ${hsY + hsH - 13} V ${hsY + hsH - 1}" stroke="#CBD5E1" />`,
         smdStatusLed(cx - 16, bodyTop + 18, "#EF4444"),
       ].join("");
     },
@@ -214,7 +220,7 @@ export function registerModuleSilhouettes(): void {
     id: "relay-module",
     label: "Songle 5V Relay Module (Blue Cube + Screw Terminals)",
     priority: 24,
-    proportions: { width: 224, minHeight: 156, pinPitch: 26 },
+    proportions: { width: 324, minHeight: 206, pinPitch: 26 },
     match: (_board, text) => /\brelay\b|srd-?05vdc/.test(text),
     style: () => ({
       darkSurface: true,
@@ -228,10 +234,10 @@ export function registerModuleSilhouettes(): void {
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
-      const cubeW = Math.min(62, w * 0.34);
-      const cubeH = Math.min(56, Math.max(38, bodyH * 0.56));
+      const cubeW = Math.min(108, w * 0.34);
+      const cubeH = Math.max(50, bodyH - 52);
       const cubeX = cx - cubeW / 2;
-      const cubeY = bodyTop + (bodyH - cubeH) / 2;
+      const cubeY = bodyTop + 12;
 
       return [
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#0B4F4A" stroke="#14B8A6" stroke-width="1.9" />`,
@@ -239,8 +245,12 @@ export function registerModuleSilhouettes(): void {
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#0F766E" />`,
         // Iconic bright blue Songle relay cube
         `<rect x="${cubeX}" y="${cubeY}" width="${cubeW}" height="${cubeH}" rx="4" fill="#1D4ED8" stroke="#60A5FA" stroke-width="1.4" />`,
-        `<text x="${cx}" y="${cubeY + cubeH * 0.44}" text-anchor="middle" fill="#EFF6FF" font-size="6.8" font-weight="700" font-family="ui-monospace, monospace">SONGLE</text>`,
-        `<text x="${cx}" y="${cubeY + cubeH * 0.68}" text-anchor="middle" fill="#BFDBFE" font-size="5.8" font-family="ui-monospace, monospace">SRD-05VDC</text>`,
+        `<path d="M ${cubeX + 4} ${cubeY + 4} H ${cubeX + cubeW - 4}" stroke="#BFDBFE" opacity="0.5" />`,
+        `<text x="${cx}" y="${cubeY + cubeH * 0.44}" text-anchor="middle" fill="#EFF6FF" font-size="11" font-weight="700" font-family="ui-monospace, monospace">SONGLE</text>`,
+        `<text x="${cx}" y="${cubeY + cubeH * 0.68}" text-anchor="middle" fill="#BFDBFE" font-size="8" font-family="ui-monospace, monospace">SRD-05VDC</text>`,
+        terminalBlock(cx - 27, y + h - 32, 3),
+        mountingHole(x + 11, y + h - 12, 4),
+        mountingHole(x + w - 11, y + h - 12, 4),
         // Power + trigger status LEDs
         smdStatusLed(cubeX - 10, cubeY + 12, "#EF4444"),
         smdStatusLed(cubeX - 10, cubeY + 24, "#22C55E"),

@@ -20,7 +20,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       name: "GY-521 (MPU-6050)",
       subtitle: "6-Axis Accel + Gyro · I2C",
       kind: "sensor",
-      visual: "breakout",
+      visual: "sensor-gy521",
       voltage: "3.3V-5V",
       pins: {
         left: [
@@ -82,7 +82,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       name: '0.96" OLED (SSD1306)',
       subtitle: "128×64 · I2C 0x3C",
       kind: "display",
-      visual: "display",
+      visual: "display-ssd1306",
       voltage: "3.3V-5V",
       pins: {
         left: [
@@ -130,7 +130,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       name: '1.3" IPS TFT (ST7789)',
       subtitle: "240×240 · SPI · 3.3V Only",
       kind: "display",
-      visual: "display",
+      visual: "display-st7789",
       voltage: "3.3V",
       pins: {
         left: [
@@ -190,7 +190,7 @@ export const MODULE_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       name: "BME280 Sensor",
       subtitle: "Temp · Humidity · Pressure",
       kind: "sensor",
-      visual: "breakout",
+      visual: "sensor-bme280",
       voltage: "3.3V",
       pins: {
         left: [
