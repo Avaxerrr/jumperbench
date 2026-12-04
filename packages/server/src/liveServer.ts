@@ -4,6 +4,7 @@ import type { SavedLibraryItem, WiringSpecInput } from "@jumperbench/core";
 import { computeDiagram, normalizeWiringSpec, renderDiagramSvg } from "@jumperbench/core";
 import { buildLiveServerHtml } from "./htmlBuilder.js";
 import { RevisionConflict, DeletedCircuit, type DiagramStateStore } from "./store.js";
+import { WorkspaceFiles } from "./workspaceFiles.js";
 
 export interface LiveViewerOptions {
   port?: number;
@@ -99,6 +100,20 @@ export class LiveViewerServer {
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const reqUrl = new URL(req.url ?? "/", `http://${this.host}`);
+    if (req.method === "POST" && reqUrl.pathname === "/api/workspace") {
+      if (req.headers.origin && req.headers.origin !== this.url) throw new Error("Workspace requests must come from the local viewer");
+      const chunks: Buffer[] = []; let bytes = 0;
+      for await (const chunk of req) {
+        bytes += Buffer.byteLength(chunk);
+        if (bytes > 2 * 1024 * 1024) throw new Error("Workspace request too large");
+        chunks.push(Buffer.from(chunk));
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (typeof body.diagramId !== "string" || !["tree", "read", "save"].includes(body.action)) throw new Error("Invalid workspace request");
+      const result = await new WorkspaceFiles(this.store).request(body);
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(result)); return;
+    }
 
     if (req.method === "GET" && reqUrl.pathname === "/") {
       const html = await buildLiveServerHtml();

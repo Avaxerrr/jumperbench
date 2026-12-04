@@ -18,12 +18,25 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@jumperbench/core": "*",
+    "@lezer/highlight": "^1.2.5",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "markdown-it": "^15.0.3",
     "preact": "^11.2.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/markdown-it": "^14.2.0",
+    "happy-dom": "^21.0.4",
     "vite": "^8.4.1",
     "vite-plugin-singlefile": "^2.3.4"
   }

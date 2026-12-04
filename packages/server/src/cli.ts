@@ -16,6 +16,7 @@ import { buildStandaloneHtml } from "./htmlBuilder.js";
 import { LiveViewerServer } from "./liveServer.js";
 import { createJumperBenchMcpServer } from "./mcpServer.js";
 import { DiagramStateStore } from "./store.js";
+import { WorkspaceFiles } from "./workspaceFiles.js";
 
 function parseFlagValue(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -41,6 +42,7 @@ Usage:
     --live                                Also start a live-reloading local browser viewer
     --live-port <number>                  Port for live viewer (default: random)
     --data-dir <dir>                      Persistent directory for checklist/color state
+    --workspace <dir>                     Explicit local source folder to link to opened circuits
     --html-dir <dir>                      Auto-export standalone HTML files on every render
 
   jumperbench render <spec.json> [options]     Render spec to standalone HTML, SVG, or Markdown
@@ -49,6 +51,7 @@ Usage:
     --theme <light|dark>                  Theme for SVG export (default: light)
 
   jumperbench serve <spec.json> [options]      Start a live local browser viewer
+    --workspace <dir>                     Link the source folder for Code & files
     --port <number>                       Server port (default: 4173)
     --watch                               Reload diagram live whenever spec.json changes
 
@@ -63,6 +66,7 @@ async function readSpecFile(filePath: string): Promise<WiringSpecInput> {
 
 async function runMcpCommand(args: string[]): Promise<void> {
   const dataDir = parseFlagValue(args, "--data-dir");
+  const workspacePath = parseFlagValue(args, "--workspace");
   const defaultHtmlDir = parseFlagValue(args, "--html-dir");
   const useHttp = hasFlag(args, "--http");
   const useLive = hasFlag(args, "--live");
@@ -92,6 +96,7 @@ async function runMcpCommand(args: string[]): Promise<void> {
       if (req.url === "/mcp") {
         // Stateless per-request transport for universal compatibility with remote MCP hosts
         const { server } = createJumperBenchMcpServer({
+          workspacePath,
           dataDir,
           defaultHtmlDir,
           liveViewer,
@@ -120,6 +125,7 @@ async function runMcpCommand(args: string[]): Promise<void> {
 
   // Default stdio transport (Claude Desktop, Claude Code, Cursor, Codex, Antigravity, Goose)
   const { server } = createJumperBenchMcpServer({
+    workspacePath,
     dataDir,
     defaultHtmlDir,
     liveViewer,
@@ -186,6 +192,8 @@ async function runServeCommand(args: string[]): Promise<void> {
       const spec = await readSpecFile(specPath);
       normalizeWiringSpec(spec);
       await store.openDiagram(spec, (await store.getSnapshot(normalizeWiringSpec(spec).id))?.revision);
+      const workspacePath = parseFlagValue(args, "--workspace");
+      if (workspacePath) await new WorkspaceFiles(store).link(normalizeWiringSpec(spec).id, path.resolve(workspacePath));
       viewer.setSpec(spec);
       console.log(`[jumperbench] Loaded "${spec.title}" from ${specPath}`);
     } catch (err) {

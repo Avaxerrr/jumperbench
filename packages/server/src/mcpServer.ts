@@ -33,6 +33,7 @@ import {
 import { buildStandaloneHtml, loadViewerHtmlTemplate } from "./htmlBuilder.js";
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
+import { WorkspaceFiles } from "./workspaceFiles.js";
 
 function failedEdit(error: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
@@ -44,6 +45,7 @@ function failedEdit(error: unknown) {
 export const JUMPERBENCH_UI_RESOURCE_URI = "ui://jumperbench/viewer.html";
 
 export interface JumperBenchServerOptions {
+  workspacePath?: string;
   dataDir?: string;
   /** Optional directory where standalone `.html` artifacts are written automatically */
   defaultHtmlDir?: string;
@@ -74,6 +76,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   store: DiagramStateStore;
 } {
   const store = new DiagramStateStore(options.dataDir);
+  const workspace = new WorkspaceFiles(store);
   const server = new McpServer({
     name: "jumperbench",
     version: "0.1.0",
@@ -121,6 +124,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       description:
         "Renders an interactive wiring diagram from a compact JSON spec (boards/parts + wires) and runs electronics safety checks (VCC->GND shorts, 5V->3.3V, missing GND, UART/I2C swaps, LED missing resistor, reversed polarity). Tip: pin arrays accept string shorthands like [\"3V3\",\"GND\"] and `pins` may be omitted for standard parts (resistor, led, capacitor, diode, battery, psu, button, transistor, mosfet, regulator). Set `dryRun: true` to validate without rendering.",
       inputSchema: z.object({
+        workspacePath: z.string().optional().describe("Absolute conversation workspace folder supplied by the agent. Links files to this circuit; never guess another folder."),
         diagramId: z.string().optional().describe("Existing diagram to reopen. Use edit_wiring_diagram for changes."),
         expectedRevision: z.number().int().nonnegative().optional().describe("Required to replace an existing diagram with a different spec."),
         spec: WiringSpecSchema.optional().describe(
@@ -149,7 +153,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         },
       },
     },
-    async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme }) => {
+    async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme, workspacePath }) => {
       if (spec && diagramId && normalizeWiringSpec(spec).id !== diagramId) return failedEdit(new Error("diagramId does not match the provided spec"));
       let activeSpec = spec ?? (diagramId ? (await store.getSnapshot(diagramId))?.spec : await store.getLastSpec());
       if (!activeSpec) {
@@ -241,6 +245,10 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         extraNotes.push(`Standalone SVG saved to: \`${path.resolve(outputSvgPath)}\``);
       }
 
+      if (workspacePath ?? options.workspacePath) {
+        try { await workspace.link(normalized.id, (workspacePath ?? options.workspacePath)!); }
+        catch (error) { return failedEdit(error); }
+      }
       if (options.liveViewer && options.liveViewer.getUrl()) {
         extraNotes.push(`Live browser viewer: ${options.liveViewer.getUrl()}`);
       }
@@ -298,6 +306,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     return { content: [], structuredContent: { snapshots, latestDiagramId,
       savedCount: (await store.listDiagrams()).length,
       deletedDiagramIds: await store.deletedDiagramIds(diagrams.map((item) => item.diagramId)) } };
+  });
+
+  registerAppTool(server, "workspace_files", {
+    title: "Project files", description: "App-only browse, read and explicitly save text files in the linked conversation workspace.",
+    inputSchema: z.object({ diagramId: z.string(), action: z.enum(["tree", "read", "save"]), path: z.string().optional(), content: z.string().optional(), expectedVersion: z.string().optional() }),
+    _meta: { ui: { visibility: ["app"] } },
+  }, async (request) => {
+    try { return { content: [], structuredContent: await workspace.request(request) }; }
+    catch (error) { return failedEdit(error); }
   });
 
   registerAppTool(server, "list_saved_circuits", {

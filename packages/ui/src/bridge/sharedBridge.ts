@@ -73,6 +73,9 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    async workspaceFiles(request) {
+      return app ? dataOf(await call("workspace_files", { ...request })) as unknown as import("./types.js").WorkspaceReply : http("/api/workspace", request);
+    },
     get canSendMessage() { return canSendMessage; },
     get canUpdateContext() { return canUpdateContext; },
     async start(callbacks) {

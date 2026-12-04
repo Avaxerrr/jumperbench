@@ -28,6 +28,8 @@ Instead of AI agents hand-coding fragile SVG coordinates for breadboard/module h
 
 ## Architecture (Clean Modular Workspaces)
 
+Product planning: [Beginner-focused product direction and implementation roadmap](docs/product-direction-and-roadmap.md) describes the intended AI collaboration, optional code view, real-device feedback, firmware upload and guided hardware testing. Planned features are distinguished from current capabilities.
+
 ```text
 jumperbench/
 ├── packages/
@@ -112,6 +114,26 @@ node packages/server/dist/cli.js mcp --http --port 3333
 ---
 
 ## Exposed MCP Tools (Token-Efficient Surface)
+
+### Optional code inspection and editing
+
+Use **Project → Code & files** beside **Add Part** in the canvas toolbar to open a lightweight source editor next to the canvas. It supports line numbers, search, editor undo, explicit Save / Ctrl+S, and syntax highlighting for Arduino/C/C++, Python, JavaScript/TypeScript and JSON. Markdown opens in a formatted Preview with a Source toggle for editing; other supported text files use plain text. The Project menu also contains Saved Circuits and expands on hover. The focus filter expands on hover as well; click and keyboard access remain available. Opening the panel hides the inspector to give the circuit room; the inspector can be reopened independently.
+
+When opening a circuit, an agent can pass the current conversation's absolute local folder as `workspacePath` to `render_wiring_diagram`. JumperBench keeps that association with the saved circuit. It does not infer the conversation folder from the MCP server's working directory. A hosted chat Project is usable only if the host actually exposes its files locally.
+
+For a locally served circuit, explicitly link a source folder:
+
+```bash
+jumperbench serve circuit.json --workspace /absolute/path/to/project
+```
+
+For a dedicated MCP server, `--workspace /absolute/path/to/project` supplies an explicit default; a render call's `workspacePath` takes precedence. Avoid setting a global default when different chats use different folders.
+
+The editor reads the original files, not a separate code copy. It supports existing UTF-8 text files up to 256 KB, skips hidden/generated folders and symlinks, and excludes common credential filenames and binary types. File creation/deletion, terminal execution, compilation and flashing are outside this feature. Untouched open files refresh from disk every four seconds while the page is visible. Local edits are retained as browser drafts; if the file changes externally, saving the old version is rejected. Copy any edits you need before explicitly discarding a draft and reloading. Circuit undo and source-file undo are separate.
+
+File browsing and saving use the app-only `workspace_files` tool or the companion server's `/api/workspace` endpoint. File content is not added to model context automatically. Reconnect an already-running MCP server after upgrading so it exposes the new tool and `workspacePath` argument.
+
+### Circuit tools
 
 | Tool | Visibility | Purpose |
 | :--- | :--- | :--- |

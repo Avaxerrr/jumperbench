@@ -39,6 +39,7 @@ export interface SavedCircuitRequest {
 }
 
 export interface JumperBenchBridge {
+  workspaceFiles?: (request: { diagramId: string; action: "tree" | "read" | "save"; path?: string; content?: string; expectedVersion?: string }) => Promise<WorkspaceReply>;
   readonly mode: "mcp-app" | "live-server" | "standalone";
   readonly canSendMessage: boolean;
   readonly canUpdateContext: boolean;
@@ -64,4 +65,9 @@ export interface JumperBenchBridge {
   stop?: () => void;
   listSavedCircuits?: () => Promise<SavedCircuitList>;
   manageSavedCircuit?: (request: SavedCircuitRequest) => Promise<{ snapshot?: IncomingDiagramPayload; deletedDiagramId?: string }>;
+}
+
+export interface WorkspaceReply {
+  linked: boolean; root?: string; path?: string; content?: string; version?: string; truncated?: boolean;
+  entries?: Array<{ name: string; path: string; directory: boolean }>;
 }

@@ -18,6 +18,7 @@ export interface DiagramSnapshot {
   savedState?: SavedDiagramState;
 }
 interface StoreFile {
+  workspaces?: Record<string, string>;
   version: 1; states: Record<string, SavedDiagramState>; diagrams: Record<string, RecordState>;
   lastSpec?: WiringSpecInput; userLibrary?: SavedLibraryItem[];
   deleted?: Record<string, number>;
@@ -29,6 +30,7 @@ export interface SavedCircuitInfo {
   boardCount: number; wireCount: number; bytes: number; historyBytes: number; historyCount: number;
 }
 interface StoreIndex {
+  workspaces?: Record<string, string>;
   version: 2; circuits: Record<string, SavedCircuitInfo & { file: string }>;
   lastDiagramId?: string; userLibrary: SavedLibraryItem[]; deleted: Record<string, number>;
 }
@@ -64,7 +66,7 @@ export class DiagramStateStore {
     try {
       const parsed = JSON.parse(await fs.readFile(this.filePath, "utf-8")) as StoreFile | StoreIndex;
       if (parsed.version === 2) {
-        data = { version: 1, states: {}, diagrams: {}, userLibrary: parsed.userLibrary, deleted: parsed.deleted, index: parsed };
+        data = { version: 1, states: {}, diagrams: {}, workspaces: parsed.workspaces, userLibrary: parsed.userLibrary, deleted: parsed.deleted, index: parsed };
         for (const [id, entry] of Object.entries(parsed.circuits)) {
           const saved = await this.readCircuit(entry.file).catch((error) => {
             throw new Error(`Could not read saved circuit ${id}. The index was kept intact.`, { cause: error });
@@ -106,7 +108,7 @@ export class DiagramStateStore {
   private async persist(data: StoreFile, before: StoreFile) {
     const folder = path.join(path.dirname(this.filePath), "circuits");
     await fs.mkdir(folder, { recursive: true });
-    const index: StoreIndex = { version: 2, circuits: {}, deleted: data.deleted ?? {}, userLibrary: data.userLibrary ?? [],
+    const index: StoreIndex = { version: 2, circuits: {}, workspaces: data.workspaces, deleted: data.deleted ?? {}, userLibrary: data.userLibrary ?? [],
       lastDiagramId: data.lastSpec ? normalizeWiringSpec(data.lastSpec).id : undefined };
     for (const [id, record] of Object.entries(data.diagrams)) {
       this.trimHistory(record);
@@ -302,6 +304,13 @@ export class DiagramStateStore {
   }
   async setLastSpec(spec: WiringSpecInput): Promise<void> { await this.openDiagram(spec); }
   async getUserLibrary(): Promise<SavedLibraryItem[]> { return clone((await this.read()).userLibrary ?? []); }
+  async getWorkspace(id: string): Promise<string | undefined> { return (await this.read()).workspaces?.[id]; }
+  async linkWorkspace(id: string, root: string) {
+    await this.transact((data) => {
+      if (!data.diagrams[id]) throw new Error("Open the circuit before linking its workspace");
+      data.workspaces = { ...data.workspaces, [id]: root };
+    });
+  }
   async saveUserLibrary(items: SavedLibraryItem[]): Promise<SavedLibraryItem[]> {
     return this.transact((data) => { data.userLibrary = clone(items); return items; });
   }
@@ -313,6 +322,7 @@ export class DiagramStateStore {
       if (action === "delete") {
         data.deleted = { ...data.deleted, [id]: record.revision + 1 };
         delete data.diagrams[id]; delete data.states[id];
+        if (data.workspaces) delete data.workspaces[id];
         if (data.lastSpec && normalizeWiringSpec(data.lastSpec).id === id) {
           data.lastSpec = Object.values(data.diagrams).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.spec;
         }

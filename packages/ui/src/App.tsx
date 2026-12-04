@@ -17,6 +17,7 @@ import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
+import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App() {
@@ -29,6 +30,8 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [firmwareOpen, setFirmwareOpen] = useState(false);
   const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeMounted, setCodeMounted] = useState(false);
 
   const {
     bridge,
@@ -365,6 +368,9 @@ export function App() {
       />
 
       <main class="jb-main">
+        {codeMounted && <div class="jb-code-pane" style={{ display: codeOpen ? "flex" : "none" }}>
+          <ProjectFilesPanel bridge={bridge} diagramId={spec.id ?? computed.diagram.id} onClose={() => setCodeOpen(false)} />
+        </div>}
         <div style={{ flex: 1, position: "relative", minWidth: 0, display: "flex" }}>
           <DiagramCanvas
             sheetId={activeSheetId}
@@ -438,6 +444,10 @@ export function App() {
 
           {lens === "workbench" && !traceMode && (
             <FilterTabs
+              onOpenCode={() => { setCodeMounted(true); if (!codeOpen) setChecklistOpen(false); setCodeOpen((value) => !value); }}
+              codeOpen={codeOpen}
+              savedCircuitCount={savedCircuitCount}
+              onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
               computed={computed}
               activeTab={activeTab}
               hoveredTab={hoveredTab}
@@ -538,8 +548,6 @@ export function App() {
       </main>
 
       <SheetTabBar
-        savedCircuitCount={savedCircuitCount}
-        onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
         tabs={sheetTabs}
         activeTabId={activeSheetId}
         onSelectTab={selectSheetTab}
