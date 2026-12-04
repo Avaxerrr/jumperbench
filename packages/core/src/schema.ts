@@ -64,6 +64,8 @@ export const PinRoleSchema = z.enum([
   "power_3v3",
   "power_vin",
   "power_vcc",
+  "usb_power",
+  "barrel_power",
   "gnd",
   "i2c_sda",
   "i2c_scl",
@@ -332,6 +334,8 @@ export function parseVoltageRange(raw: string | undefined): VoltageRange | null 
 
 export function inferPinRole(label: string, aliases: string[] = []): PinRole {
   const joined = [label, ...aliases].join(" ").toUpperCase();
+  if (/\b(USB|USB_PWR|USB_PORT|USB_5V|USB-C|MICRO_USB)\b/.test(joined)) return "usb_power";
+  if (/\b(DC_IN|DC_OUT|BARREL|DC_JACK|JACK_IN)\b/.test(joined)) return "barrel_power";
   if (/\b(GND|AGND|DGND|VSS|GROUND)\b/.test(joined)) return "gnd";
   if (/\b(3V3|3\.3V|VDD_3V3|VCC_3V3)\b/.test(joined)) return "power_3v3";
   if (/\b(5V|5\.0V|VBUS|VCC_5V)\b/.test(joined)) return "power_5v";
@@ -359,6 +363,8 @@ export function isPowerRole(role: PinRole): boolean {
     role === "power_3v3" ||
     role === "power_vin" ||
     role === "power_vcc" ||
+    role === "usb_power" ||
+    role === "barrel_power" ||
     role === "gnd"
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ComputedDiagram, ThemeMode } from "@jumperbench/core";
+import type { ComputedDiagram, SimulationResult, ThemeMode } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
 import type { UiPalette } from "../state/useDiagramState.js";
 import {
@@ -10,11 +10,13 @@ import {
   IconDownload,
   IconFileCode,
   IconImage,
+  IconLocate,
   IconLogoMark,
   IconMoon,
   IconPencil,
   IconPlay,
   IconShield,
+  IconSliders,
   IconSparkles,
   IconSun,
   IconUpload,
@@ -27,17 +29,24 @@ interface TopBarProps {
   theme: ThemeMode;
   palette: UiPalette;
   lens: BenchLens;
+  simPowered: boolean;
+  simulation: SimulationResult | null;
+  probeMode: boolean;
+  traceMode: boolean;
   wiredCount: number;
   checklistOpen: boolean;
-  sidebarTab: "checklist" | "bom";
+  sidebarTab: "primary" | "bom";
   allowUnsafeWiring: boolean;
   canUpdateContext: boolean;
   onChangeLens: (lens: BenchLens) => void;
+  onToggleSimPower: () => void;
+  onToggleProbeMode: () => void;
+  onToggleTraceMode: () => void;
   onEditTitle: (nextTitle: string) => void;
   onChangePalette: (palette: UiPalette) => void;
   onToggleTheme: () => void;
   onToggleAllowUnsafeWiring: () => void;
-  onSelectInspectorTab: (tab: "checklist" | "bom") => void;
+  onSelectSidebarTab: (tab: "primary" | "bom") => void;
   onToggleSafety: () => void;
   onExportSvg: () => void;
   onExportJson: () => void;
@@ -51,17 +60,24 @@ export function TopBar({
   theme,
   palette,
   lens,
+  simPowered,
+  simulation,
+  probeMode,
+  traceMode,
   wiredCount,
   checklistOpen,
   sidebarTab,
   allowUnsafeWiring,
   canUpdateContext,
   onChangeLens,
+  onToggleSimPower,
+  onToggleProbeMode,
+  onToggleTraceMode,
   onEditTitle,
   onChangePalette,
   onToggleTheme,
   onToggleAllowUnsafeWiring,
-  onSelectInspectorTab,
+  onSelectSidebarTab,
   onToggleSafety,
   onExportSvg,
   onExportJson,
@@ -130,6 +146,12 @@ export function TopBar({
     { id: "mono", label: "Monochrome Studio", dot: theme === "dark" ? "#FAFAFA" : "#09090B" },
     { id: "warm", label: "Warm Workbench", dot: "#10B981" },
   ];
+
+  const liveMaText = simulation && simPowered
+    ? simulation.shortCircuit
+      ? "SHORT!"
+      : `${simulation.totalCurrentMa.toFixed(1)} mA`
+    : null;
 
   return (
     <header class="jb-topbar">
@@ -203,16 +225,16 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Compact 4-Lens Switcher */}
-      <div class="jb-topbar-center">
-        <div class="jb-lens-group" role="tablist" aria-label="Bench lens mode">
+      {/* Center: Clean 2-Mode Switcher (Workbench | Build) + Live Bench Power & Tools */}
+      <div class="jb-topbar-center" style={{ gap: "8px" }}>
+        <div class="jb-lens-group" role="tablist" aria-label="Workspace mode">
           <button
             type="button"
             role="tab"
             aria-selected={lens === "workbench"}
             class={`jb-lens-btn ${lens === "workbench" ? "jb-lens-btn-active" : ""}`}
             onClick={() => onChangeLens("workbench")}
-            title="Full workbench: drag parts, wire pins, edit labels"
+            title="Design, wire, edit values, and power-test your circuit live"
           >
             <IconWrench size={12} />
             <span>Workbench</span>
@@ -223,37 +245,67 @@ export function TopBar({
             aria-selected={lens === "build"}
             class={`jb-lens-btn ${lens === "build" ? "jb-lens-btn-active" : ""}`}
             onClick={() => onChangeLens("build")}
-            title="Step-by-step guided wiring mode (Space to advance)"
+            title="Step-by-step physical desk wiring guide (Space to advance)"
           >
             <IconPlay size={12} />
             <span>Build</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={lens === "trace"}
-            class={`jb-lens-btn ${lens === "trace" ? "jb-lens-btn-active" : ""}`}
-            onClick={() => onChangeLens("trace")}
-            title="Electrical net & continuity path tracer"
-          >
-            <IconZap size={12} />
-            <span>Trace</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={lens === "simulate"}
-            class={`jb-lens-btn ${lens === "simulate" ? "jb-lens-btn-active jb-lens-btn-sim" : ""}`}
-            onClick={() => onChangeLens("simulate")}
-            title="Interactive DC bench simulation (power ON, live current & controls)"
-          >
-            <IconSparkles size={12} />
-            <span>Simulate</span>
-          </button>
         </div>
+
+        {lens === "workbench" && (
+          <>
+            <div class="jb-divider-v" />
+
+            {/* Live Bench Power Switch */}
+            <button
+              type="button"
+              class={`jb-sim-power-btn ${simPowered ? "jb-sim-power-on" : ""}`}
+              onClick={onToggleSimPower}
+              title={
+                simPowered
+                  ? "Turn bench power OFF (stop live DC simulation)"
+                  : "Turn bench power ON (live DC voltage, current & LED simulation while editing)"
+              }
+            >
+              <span class="jb-sim-power-dot" />
+              <span>{simPowered ? "Power ON" : "Power OFF"}</span>
+              {liveMaText && (
+                <span
+                  class={`jb-topbar-ma-chip ${simulation?.shortCircuit ? "jb-topbar-ma-danger" : ""}`}
+                >
+                  {liveMaText}
+                </span>
+              )}
+            </button>
+
+            {/* Bench Diagnostic Tool Toggles */}
+            <div class="jb-lens-group" style={{ padding: "2px" }} role="group" aria-label="Bench diagnostic tools">
+              <button
+                type="button"
+                class={`jb-lens-btn ${probeMode ? "jb-lens-btn-active jb-lens-btn-sim" : ""}`}
+                style={{ padding: "3px 8px", fontSize: "11.5px" }}
+                onClick={onToggleProbeMode}
+                title="2-Probe Multimeter: click Red (+) then Black (−) pin to measure DC Voltage (Power ON) or Continuity Beep (Power OFF)"
+              >
+                <IconLocate size={12} />
+                <span>Meter</span>
+              </button>
+              <button
+                type="button"
+                class={`jb-lens-btn ${traceMode ? "jb-lens-btn-active jb-lens-btn-trace" : ""}`}
+                style={{ padding: "3px 8px", fontSize: "11.5px" }}
+                onClick={onToggleTraceMode}
+                title="Trace Net: click any pin or wire to highlight the full connected electrical path"
+              >
+                <IconZap size={12} />
+                <span>Trace</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Right: File Menu + Compact Appearance Menu + Wires/Parts Switch */}
+      {/* Right: File Menu + Compact Appearance Menu + Sidebar Switch */}
       <div class="jb-topbar-right">
         <input
           ref={fileInputRef}
@@ -350,7 +402,7 @@ export function TopBar({
           )}
         </div>
 
-        {/* Compact Appearance & Theme Preview Popover (saves navbar width!) */}
+        {/* Compact Appearance & Theme Preview Popover */}
         <div class="jb-menu-wrap" ref={themeMenuRef}>
           <button
             type="button"
@@ -426,31 +478,45 @@ export function TopBar({
 
         <div class="jb-divider-v" />
 
-        {/* Segmented Inspector Switch: Wires | Parts */}
-        <div class="jb-lens-group" style={{ padding: "2px" }} role="group" aria-label="Inspector panel">
+        {/* Adaptive 2-Tab Sidebar Switch */}
+        <div class="jb-lens-group" style={{ padding: "2px" }} role="group" aria-label="Sidebar panel">
           <button
             type="button"
-            class={`jb-lens-btn ${checklistOpen && sidebarTab === "checklist" ? "jb-lens-btn-active" : ""}`}
+            class={`jb-lens-btn ${checklistOpen && sidebarTab === "primary" ? "jb-lens-btn-active" : ""}`}
             style={{ padding: "3px 8px", fontSize: "11.5px" }}
-            onClick={() => onSelectInspectorTab("checklist")}
-            title="Toggle wiring checklist panel"
+            onClick={() => onSelectSidebarTab("primary")}
+            title={
+              lens === "build"
+                ? "Toggle physical wiring checklist"
+                : "Toggle live Inspector & Power Budget"
+            }
           >
-            <IconCheck
-              size={12}
-              style={{
-                color: wiredCount === totalWires && totalWires > 0 ? "var(--jb-success)" : undefined,
-              }}
-            />
-            <span>
-              Wires {wiredCount}/{totalWires}
-            </span>
+            {lens === "build" ? (
+              <>
+                <IconCheck
+                  size={12}
+                  style={{
+                    color:
+                      wiredCount === totalWires && totalWires > 0 ? "var(--jb-success)" : undefined,
+                  }}
+                />
+                <span>
+                  Checklist {wiredCount}/{totalWires}
+                </span>
+              </>
+            ) : (
+              <>
+                <IconSliders size={12} />
+                <span>Inspector</span>
+              </>
+            )}
           </button>
           <button
             type="button"
             class={`jb-lens-btn ${checklistOpen && sidebarTab === "bom" ? "jb-lens-btn-active" : ""}`}
             style={{ padding: "3px 8px", fontSize: "11.5px" }}
-            onClick={() => onSelectInspectorTab("bom")}
-            title="Toggle parts & BOM panel"
+            onClick={() => onSelectSidebarTab("bom")}
+            title="Toggle Parts & Jumper Wires list"
           >
             <IconCpu size={12} />
             <span>Parts {computed.boards.length}</span>

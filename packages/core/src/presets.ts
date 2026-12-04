@@ -26,6 +26,24 @@ export interface ColorPreset {
  */
 export const SEMANTIC_PRESETS: readonly ColorPreset[] = [
   {
+    id: "usb",
+    label: "USB Cable (5V)",
+    shortLabel: "USB",
+    category: "semantic",
+    description: "1-cord USB power cable (carries 5V + GND inside jacket)",
+    light: { stroke: "#334155", casing: "#0F172A", onColor: "#FFFFFF" },
+    dark: { stroke: "#64748B", casing: "#CBD5E1", onColor: "#FFFFFF" },
+  },
+  {
+    id: "barrel",
+    label: "DC Barrel Cable",
+    shortLabel: "DC",
+    category: "semantic",
+    description: "1-cord coaxial DC barrel power cable (7–12V + GND inside jacket)",
+    light: { stroke: "#27272A", casing: "#B45309", onColor: "#FFFFFF" },
+    dark: { stroke: "#3F3F46", casing: "#F59E0B", onColor: "#FFFFFF" },
+  },
+  {
     id: "5v",
     label: "5V / VIN (Red)",
     shortLabel: "5V",

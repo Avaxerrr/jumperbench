@@ -1,0 +1,151 @@
+{
+  "version": "1.0",
+  "id": "simple-arduino-uno-led",
+  "title": "Simple Arduino Uno + LED & Button",
+  "description": "Beginner microcontroller circuit: a 1-cord USB 5V Power cable plugs into Arduino Uno R3's USB port, driving an always-on Red Power LED, a D13-controlled Green LED, and a push button on D2.",
+  "boards": [
+    {
+      "id": "usb5v",
+      "name": "USB 5V Power",
+      "subtitle": "USB Cable · 5V 500mA",
+      "kind": "psu",
+      "voltage": "5V",
+      "value": "5V 0.5A",
+      "props": {
+        "outputVoltageV": 5,
+        "maxCurrentA": 0.5
+      },
+      "pins": {
+        "right": [
+          { "id": "USB", "label": "USB 5V", "role": "usb_power", "voltage": "5V" }
+        ]
+      },
+      "position": "left"
+    },
+    {
+      "id": "uno",
+      "name": "Arduino Uno R3",
+      "template": "arduino/uno-r3",
+      "position": "center"
+    },
+    {
+      "id": "r_pwr",
+      "name": "Power LED Resistor",
+      "kind": "resistor",
+      "value": "330Ω",
+      "props": {
+        "resistanceOhms": 330,
+        "tolerancePct": 5,
+        "powerWatts": 0.25
+      },
+      "position": "right"
+    },
+    {
+      "id": "led_pwr",
+      "name": "5V Power LED",
+      "kind": "led",
+      "value": "Red",
+      "props": {
+        "color": "Red",
+        "forwardVoltageV": 2.0,
+        "maxCurrentMa": 20
+      },
+      "position": "right"
+    },
+    {
+      "id": "r_gpio",
+      "name": "D13 LED Resistor",
+      "kind": "resistor",
+      "value": "220Ω",
+      "props": {
+        "resistanceOhms": 220,
+        "tolerancePct": 5,
+        "powerWatts": 0.25
+      },
+      "position": "right"
+    },
+    {
+      "id": "led_gpio",
+      "name": "D13 Blink LED",
+      "kind": "led",
+      "value": "Green",
+      "props": {
+        "color": "Green",
+        "forwardVoltageV": 2.2,
+        "maxCurrentMa": 20
+      },
+      "position": "right"
+    },
+    {
+      "id": "btn",
+      "name": "Input Button",
+      "kind": "button",
+      "position": "right"
+    }
+  ],
+  "wires": [
+    {
+      "from": "usb5v.USB",
+      "to": "uno.USB",
+      "color": "usb",
+      "groups": ["Power"],
+      "note": "1-cord USB 5V cable plugs straight into the Uno's USB port (5V + GND inside)"
+    },
+    {
+      "from": "uno.5V",
+      "to": "r_pwr.A",
+      "color": "5v",
+      "groups": ["Power LED"],
+      "note": "5V rail feeds the always-on power indicator"
+    },
+    {
+      "from": "r_pwr.B",
+      "to": "led_pwr.A",
+      "color": "orange",
+      "groups": ["Power LED"],
+      "note": "330Ω limits current safely to ~9 mA"
+    },
+    {
+      "from": "led_pwr.K",
+      "to": "uno.GND",
+      "color": "gnd",
+      "groups": ["Power LED"],
+      "note": "Return to Arduino GND"
+    },
+    {
+      "from": "uno.D13",
+      "to": "r_gpio.A",
+      "color": "green",
+      "groups": ["D13 LED"],
+      "note": "Digital output D13 drives the Green LED"
+    },
+    {
+      "from": "r_gpio.B",
+      "to": "led_gpio.A",
+      "color": "green",
+      "groups": ["D13 LED"],
+      "note": "220Ω resistor protects the Green LED"
+    },
+    {
+      "from": "led_gpio.K",
+      "to": "uno.GND_R",
+      "color": "gnd",
+      "groups": ["D13 LED"],
+      "note": "Return to Arduino right-side GND"
+    },
+    {
+      "from": "uno.D2",
+      "to": "btn.A",
+      "color": "blue",
+      "groups": ["Button"],
+      "note": "Digital input D2 (use INPUT_PULLUP in code)"
+    },
+    {
+      "from": "btn.B",
+      "to": "uno.GND_R",
+      "color": "gnd",
+      "groups": ["Button"],
+      "note": "Pressing button pulls D2 to GND"
+    }
+  ]
+}

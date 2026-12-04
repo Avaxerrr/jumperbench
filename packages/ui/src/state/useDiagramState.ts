@@ -98,7 +98,8 @@ export function useDiagramState() {
   const [addPartOpen, setAddPartOpen] = useState<boolean>(false);
 
   const [checklistOpen, setChecklistOpen] = useState<boolean>(true);
-  const [sidebarTab, setSidebarTab] = useState<"checklist" | "bom">("checklist");
+  const [sidebarTab, setSidebarTab] = useState<"primary" | "bom">("primary");
+  const [selectedBoardIds, setSelectedBoardIds] = useState<Set<string>>(() => new Set());
   const [safetyExpanded, setSafetyExpanded] = useState<boolean>(true);
   const [layoutLocked, setLayoutLocked] = useState<boolean>(false);
   const [allowUnsafeWiring, setAllowUnsafeWiring] = useState<boolean>(false);
@@ -197,6 +198,7 @@ export function useDiagramState() {
     setHoveredTab(null);
     setHoveredWireId(null);
     setSelectedWireId(null);
+    setSelectedBoardIds(new Set());
     setColorPickerWireId(null);
     setEditingBoardId(null);
     setEditingPinRef(null);
@@ -741,9 +743,10 @@ export function useDiagramState() {
         polarized?: boolean;
         color?: string;
       },
+      options?: { silent?: boolean },
     ) => {
       commitSpec((s) => updateBoardInSpec(s, boardId, patch), {
-        toastMsg: "Updated part",
+        toastMsg: options?.silent ? undefined : "Updated part",
       });
     },
     [commitSpec],
@@ -1048,8 +1051,15 @@ export function useDiagramState() {
     [canvasActiveTab, computeTabWireIds],
   );
 
-  const clearSelection = useCallback(() => setSelectedWireId(null), []);
+  const clearSelection = useCallback(() => {
+    setSelectedWireId(null);
+    setSelectedBoardIds(new Set());
+  }, []);
   const resetTabToAll = useCallback(() => setActiveTab("All"), [setActiveTab]);
+  const handleEnterBuild = useCallback(() => {
+    setSidebarTab("primary");
+    setChecklistOpen(true);
+  }, []);
 
   const lenses = useBenchLenses({
     computed,
@@ -1057,15 +1067,16 @@ export function useDiagramState() {
     toggleWireChecked,
     onClearSelection: clearSelection,
     onResetTabToAll: resetTabToAll,
+    onEnterBuild: handleEnterBuild,
     showToast,
   });
 
-  // Reset Build/Trace lenses cleanly when switching sheet tabs
+  // Reset Build/Trace modes cleanly when switching sheet tabs
   const prevSheetIdRef = useRef<string>(workspace.activeTabId);
   useEffect(() => {
     if (prevSheetIdRef.current !== workspace.activeTabId) {
       prevSheetIdRef.current = workspace.activeTabId;
-      lenses.setTracedPinRef(null);
+      lenses.exitTraceMode();
       if (lenses.lens !== "workbench") {
         lenses.setLens("workbench");
       }
@@ -1101,6 +1112,8 @@ export function useDiagramState() {
     setHoveredWireId,
     selectedWireId,
     setSelectedWireId,
+    selectedBoardIds,
+    setSelectedBoardIds,
     colorPickerWireId,
     setColorPickerWireId,
     editingBoardId,

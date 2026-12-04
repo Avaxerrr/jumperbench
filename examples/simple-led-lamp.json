@@ -1,0 +1,126 @@
+{
+  "version": "1.0",
+  "id": "simple-5v-led-lamp",
+  "title": "Simple 5V LED Lamp & Switch",
+  "description": "Beginner-friendly DC light circuit: a 5V power supply feeds an always-on Red Power LED and a button-controlled Green Lamp LED.",
+  "boards": [
+    {
+      "id": "psu",
+      "name": "5V Power Supply",
+      "subtitle": "Bench DC Source",
+      "kind": "psu",
+      "voltage": "5V",
+      "value": "5V",
+      "props": {
+        "outputVoltageV": 5,
+        "maxCurrentA": 1
+      },
+      "position": "left"
+    },
+    {
+      "id": "r_pwr",
+      "name": "Power LED Resistor",
+      "kind": "resistor",
+      "value": "330Ω",
+      "props": {
+        "resistanceOhms": 330,
+        "tolerancePct": 5,
+        "powerWatts": 0.25
+      },
+      "position": "center"
+    },
+    {
+      "id": "led_pwr",
+      "name": "Red Power Light",
+      "kind": "led",
+      "value": "Red",
+      "props": {
+        "color": "Red",
+        "forwardVoltageV": 2.0,
+        "maxCurrentMa": 20
+      },
+      "position": "right"
+    },
+    {
+      "id": "sw_lamp",
+      "name": "Lamp Button",
+      "kind": "button",
+      "position": "center"
+    },
+    {
+      "id": "r_lamp",
+      "name": "Lamp Resistor",
+      "kind": "resistor",
+      "value": "220Ω",
+      "props": {
+        "resistanceOhms": 220,
+        "tolerancePct": 5,
+        "powerWatts": 0.25
+      },
+      "position": "center"
+    },
+    {
+      "id": "led_lamp",
+      "name": "Green Lamp Light",
+      "kind": "led",
+      "value": "Green",
+      "props": {
+        "color": "Green",
+        "forwardVoltageV": 2.2,
+        "maxCurrentMa": 20
+      },
+      "position": "right"
+    }
+  ],
+  "wires": [
+    {
+      "from": "psu.VOUT",
+      "to": "r_pwr.A",
+      "color": "5v",
+      "groups": ["Power Light"],
+      "note": "5V feeds the always-on power indicator"
+    },
+    {
+      "from": "r_pwr.B",
+      "to": "led_pwr.A",
+      "color": "orange",
+      "groups": ["Power Light"],
+      "note": "330Ω limits current safely to ~9 mA"
+    },
+    {
+      "from": "led_pwr.K",
+      "to": "psu.GND",
+      "color": "gnd",
+      "groups": ["Power Light"],
+      "note": "Return path back to 5V supply GND"
+    },
+    {
+      "from": "psu.VOUT",
+      "to": "sw_lamp.A",
+      "color": "5v",
+      "groups": ["Lamp Switch"],
+      "note": "5V enters one side of the push button"
+    },
+    {
+      "from": "sw_lamp.B",
+      "to": "r_lamp.A",
+      "color": "yellow",
+      "groups": ["Lamp Switch"],
+      "note": "Switched 5V when button is closed"
+    },
+    {
+      "from": "r_lamp.B",
+      "to": "led_lamp.A",
+      "color": "green",
+      "groups": ["Lamp Switch"],
+      "note": "220Ω limits lamp LED current to ~13 mA"
+    },
+    {
+      "from": "led_lamp.K",
+      "to": "psu.GND",
+      "color": "gnd",
+      "groups": ["Lamp Switch"],
+      "note": "Lamp LED returns to common GND"
+    }
+  ]
+}

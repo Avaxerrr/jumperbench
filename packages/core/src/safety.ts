@@ -760,10 +760,26 @@ export interface RailBudgetSummary {
   overloadedPeak: boolean;
 }
 
+export interface ActivePowerSourceSummary {
+  boardId: string;
+  name: string;
+  kind: "usb" | "psu" | "battery" | "regulator";
+  voltageLabel: string;
+  maxMa: number;
+}
+
+export interface PowerBudgetOptions {
+  /** Optional live USB cable override per MCU boardId (true = plugged in, false = unplugged). */
+  mcuUsbPower?: Record<string, boolean>;
+  /** When true, MCUs are not assumed to have an invisible USB supply; power must come from a wired PSU/Battery/USB block. */
+  requireExplicitPowerSource?: boolean;
+}
+
 export interface PowerBudgetReport {
   totalTypicalMa: number;
   totalPeakMa: number;
   rails: RailBudgetSummary[];
+  activeSources: ActivePowerSourceSummary[];
 }
 
 function getBoardCurrentDraw(board: NormalizedBoard): { typicalMa: number; peakMa: number } {
@@ -791,12 +807,86 @@ function getBoardCurrentDraw(board: NormalizedBoard): { typicalMa: number; peakM
   }
 }
 
-function getRailOutputLimitMa(board: NormalizedBoard, pin: NormalizedPin): { label: string; limitMa: number } | null {
+function estimateBatteryMaxMa(board: NormalizedBoard): { voltageLabel: string; limitMa: number } {
+  const props = resolveComponentProps(board);
+  const v = Number(props.nominalVoltageV) || board.voltage?.min || 9;
+  const chem = String(props.chemistry ?? "").toLowerCase();
+  const voltageLabel = `${v}V Battery`;
+  if (/lipo|li-ion|18650|lithium/i.test(chem) || Math.abs(v - 3.7) < 0.2 || Math.abs(v - 7.4) < 0.3) {
+    return { voltageLabel, limitMa: 1500 };
+  }
+  if (/9v/i.test(board.name) || Math.abs(v - 9) < 0.2) {
+    // Standard 9V alkaline block sags heavily above ~150-200 mA
+    return { voltageLabel, limitMa: 200 };
+  }
+  return { voltageLabel, limitMa: 500 };
+}
+
+function hasWiredUsbPowerCableForBudget(
+  diagram: NormalizedDiagram,
+  board: NormalizedBoard,
+): boolean {
+  if (board.kind !== "mcu") return false;
+  return diagram.wires.some((w) => {
+    const isFrom = w.fromBoardId === board.id;
+    const isTo = w.toBoardId === board.id;
+    if (!isFrom && !isTo) return false;
+    const mcuPin = diagram.pinMap.get(isFrom ? w.fromRef : w.toRef);
+    const otherPin = diagram.pinMap.get(isFrom ? w.toRef : w.fromRef);
+    const otherBoard = diagram.boardMap.get(isFrom ? w.toBoardId : w.fromBoardId);
+    return (
+      ((mcuPin?.role === "usb_power" && otherPin?.role === "usb_power") ||
+        (mcuPin?.role === "barrel_power" && otherPin?.role === "barrel_power")) &&
+      (otherBoard?.kind === "psu" || otherBoard?.kind === "battery")
+    );
+  });
+}
+
+function isMcuUsbActiveForBudget(
+  diagram: NormalizedDiagram,
+  board: NormalizedBoard,
+  options?: PowerBudgetOptions,
+): boolean {
+  if (board.kind !== "mcu") return false;
+  const db = getBoardDatabaseEntry(board.template);
+  if (db?.electrical?.hasUsbPower === false) return false;
+  if (/\b(pro\s*mini|attiny\d*|atmega\d+p|esp-?01)\b/i.test(`${board.template ?? ""} ${board.name}`)) {
+    return false;
+  }
+  if (hasWiredUsbPowerCableForBudget(diagram, board)) return true;
+  const override = options?.mcuUsbPower?.[board.id];
+  if (override !== undefined) return override;
+  if (options?.requireExplicitPowerSource) return false;
+  const hasExternalSupply = diagram.wires.some((w) => {
+    const isFrom = w.fromBoardId === board.id;
+    const isTo = w.toBoardId === board.id;
+    if (!isFrom && !isTo) return false;
+    const mcuPin = diagram.pinMap.get(isFrom ? w.fromRef : w.toRef);
+    const other = diagram.boardMap.get(isFrom ? w.toBoardId : w.fromBoardId);
+    if (!mcuPin || !other) return false;
+    return (
+      (other.kind === "psu" || other.kind === "battery") &&
+      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin")
+    );
+  });
+  return !hasExternalSupply;
+}
+
+function getRailOutputLimitMa(
+  diagram: NormalizedDiagram,
+  board: NormalizedBoard,
+  pin: NormalizedPin,
+  options?: PowerBudgetOptions,
+): { label: string; limitMa: number } | null {
   if (board.kind === "psu") {
     const props = resolveComponentProps(board);
     const maxA = Number(props.maxCurrentA);
     const limitMa = Number.isFinite(maxA) && maxA > 0 ? Math.round(maxA * 1000) : 2000;
     return { label: pin.label || "VOUT", limitMa };
+  }
+  if (board.kind === "battery") {
+    const { voltageLabel, limitMa } = estimateBatteryMaxMa(board);
+    return { label: voltageLabel, limitMa };
   }
   if (board.kind === "regulator") {
     const props = resolveComponentProps(board);
@@ -810,10 +900,11 @@ function getRailOutputLimitMa(board: NormalizedBoard, pin: NormalizedPin): { lab
   if (board.kind === "mcu") {
     const db = getBoardDatabaseEntry(board.template);
     const limits = db?.electrical?.railOutputMaxMa;
+    const usbActive = isMcuUsbActiveForBudget(diagram, board, options);
     if (pin.role === "power_3v3") {
       return { label: "3.3V", limitMa: limits?.["3v3"] ?? 300 };
     }
-    if (pin.role === "power_5v") {
+    if (pin.role === "power_5v" && usbActive) {
       return { label: "5V (USB)", limitMa: limits?.["5v"] ?? 500 };
     }
   }
@@ -821,15 +912,56 @@ function getRailOutputLimitMa(board: NormalizedBoard, pin: NormalizedPin): { lab
 }
 
 /**
- * Computes a datasheet-grounded power budget across the bench and per positive power source rail.
+ * Computes a dynamic datasheet-grounded power budget across the bench and per positive power source rail.
  */
-export function computePowerBudget(diagram: NormalizedDiagram): PowerBudgetReport {
+export function computePowerBudget(
+  diagram: NormalizedDiagram,
+  options?: PowerBudgetOptions,
+): PowerBudgetReport {
   let totalTypicalMa = 0;
   let totalPeakMa = 0;
+  const activeSources: ActivePowerSourceSummary[] = [];
+
   for (const board of diagram.boards) {
     const draw = getBoardCurrentDraw(board);
     totalTypicalMa += draw.typicalMa;
     totalPeakMa += draw.peakMa;
+
+    if (board.kind === "psu") {
+      const props = resolveComponentProps(board);
+      const v = Number(props.outputVoltageV) || board.voltage?.min || 5;
+      const maxA = Number(props.maxCurrentA);
+      const maxMa = Number.isFinite(maxA) && maxA > 0 ? Math.round(maxA * 1000) : 2000;
+      activeSources.push({
+        boardId: board.id,
+        name: board.name,
+        kind: "psu",
+        voltageLabel: `${v}V DC`,
+        maxMa,
+      });
+    } else if (board.kind === "battery") {
+      const { voltageLabel, limitMa } = estimateBatteryMaxMa(board);
+      activeSources.push({
+        boardId: board.id,
+        name: board.name,
+        kind: "battery",
+        voltageLabel,
+        maxMa: limitMa,
+      });
+    } else if (
+      board.kind === "mcu" &&
+      isMcuUsbActiveForBudget(diagram, board, options) &&
+      !hasWiredUsbPowerCableForBudget(diagram, board)
+    ) {
+      const db = getBoardDatabaseEntry(board.template);
+      activeSources.push({
+        boardId: board.id,
+        name: board.name,
+        kind: "usb",
+        voltageLabel: "USB 5V",
+        maxMa: db?.electrical?.railOutputMaxMa?.["5v"] ?? 500,
+      });
+    }
   }
 
   // Build adjacency graph restricted to positive power pins (plus power bus rails)
@@ -854,7 +986,7 @@ export function computePowerBudget(diagram: NormalizedDiagram): PowerBudgetRepor
   for (const srcBoard of diagram.boards) {
     for (const srcPin of srcBoard.pins) {
       if (!isPositivePower(srcPin)) continue;
-      const railInfo = getRailOutputLimitMa(srcBoard, srcPin);
+      const railInfo = getRailOutputLimitMa(diagram, srcBoard, srcPin, options);
       if (!railInfo) continue;
 
       const railKey = `${srcBoard.id}::${railInfo.label}`;
@@ -862,7 +994,9 @@ export function computePowerBudget(diagram: NormalizedDiagram): PowerBudgetRepor
 
       // Seed BFS with all pins on srcBoard matching this same rail (e.g., 3V3 and 3V3_2)
       const startPins = srcBoard.pins.filter(
-        (p) => isPositivePower(p) && getRailOutputLimitMa(srcBoard, p)?.label === railInfo.label,
+        (p) =>
+          isPositivePower(p) &&
+          getRailOutputLimitMa(diagram, srcBoard, p, options)?.label === railInfo.label,
       );
       const visitedPins = new Set<string>(startPins.map((p) => p.ref));
       const queue = startPins.map((p) => p.ref);
@@ -935,7 +1069,7 @@ export function computePowerBudget(diagram: NormalizedDiagram): PowerBudgetRepor
     }
   }
 
-  return { totalTypicalMa, totalPeakMa, rails };
+  return { totalTypicalMa, totalPeakMa, rails, activeSources };
 }
 
 /** Rule 13: Real-world Power Budget & Onboard Regulator Overload Guardrail */
@@ -1223,6 +1357,26 @@ export function evaluateProposedWire(
   const toBoard = diagram.boardMap.get(to.boardId);
   if (!fromBoard || !toBoard) {
     return { status: "ok" };
+  }
+
+  // 0a. Hard-block: USB cable port wired to a non-USB pin
+  if ((from.role === "usb_power") !== (to.role === "usb_power")) {
+    return {
+      status: "block",
+      ruleId: "usb-port-mismatch",
+      title: "USB Port Requires a USB Cable",
+      message: `A USB port carries 5V + GND together in one cable — connect it only between a USB 5V Power source and a board's USB port, not a single header pin.`,
+    };
+  }
+
+  // 0b. Hard-block: DC Barrel jack wired to a non-barrel pin
+  if ((from.role === "barrel_power") !== (to.role === "barrel_power")) {
+    return {
+      status: "block",
+      ruleId: "barrel-port-mismatch",
+      title: "DC Barrel Jack Requires a Barrel Adapter",
+      message: `A DC barrel jack carries 7–12V + GND coaxially in one plug — connect it only between a DC Barrel Adapter and a board's DC IN barrel jack.`,
+    };
   }
 
   // 1. Hard-block: Direct Power <-> GND dead short

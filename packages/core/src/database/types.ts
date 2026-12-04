@@ -16,6 +16,8 @@ export interface BoardElectricalSpec {
     "3v3"?: number;
     "5v"?: number;
   };
+  /** Whether the board has a physical USB port that can power it (true for standard dev boards; false for bare chips). */
+  hasUsbPower?: boolean;
   /** Default 7-bit I2C hex address (e.g., "0x3C", "0x68", "0x76"). */
   defaultI2cAddress?: string;
   /** Alternate selectable I2C address via pin/jumper (e.g., "0x3D", "0x69", "0x77"). */

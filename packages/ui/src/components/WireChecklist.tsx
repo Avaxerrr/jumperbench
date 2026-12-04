@@ -1,29 +1,104 @@
 import { useState } from "preact/hooks";
-import type { ComputedDiagram, ThemeMode } from "@jumperbench/core";
-import { computePowerBudget, resolveWireColor } from "@jumperbench/core";
-import { IconCheckList, IconCpu, IconGithub, IconLocate, IconRotateCcw, IconX } from "./Icons.js";
+import type {
+  BoardKind,
+  BoardSizeMode,
+  BoardVisual,
+  ComponentPropsMap,
+  ComputedDiagram,
+  GpioDriveMode,
+  MultimeterReading,
+  NormalizedBoard,
+  PinRole,
+  PinSide,
+  SimulationInputState,
+  SimulationResult,
+  ThemeMode,
+} from "@jumperbench/core";
+import { resolveWireColor } from "@jumperbench/core";
+import type { BenchLens } from "../state/useBenchLenses.js";
+import {
+  IconCheckList,
+  IconCpu,
+  IconGithub,
+  IconLocate,
+  IconRotateCcw,
+  IconSliders,
+  IconX,
+} from "./Icons.js";
+import { PartInspectorPanel } from "./PartInspectorPanel.js";
 
 interface WireChecklistProps {
   computed: ComputedDiagram;
+  lens: BenchLens;
+  selectedBoard: NormalizedBoard | null;
+  selectedCount: number;
+  simPowered: boolean;
+  simInput: SimulationInputState;
+  simulation: SimulationResult | null;
+  probeMode: boolean;
+  probeRedPin: string | null;
+  probeBlackPin: string | null;
+  multimeterReading: MultimeterReading | null;
   visibleWireIds: Set<string>;
   selectedWireId: string | null;
   wiredKeys: Set<string>;
   colorOverrides: Record<string, string>;
   theme: ThemeMode;
   floating?: boolean;
-  activeTab?: "checklist" | "bom";
-  onChangeTab?: (tab: "checklist" | "bom") => void;
+  activeTab?: "primary" | "bom";
+  onChangeTab?: (tab: "primary" | "bom") => void;
   onToggleWired: (stableKey: string) => void;
   onSelectWire: (wireId: string | null) => void;
   onHoverWire: (wireId: string | null) => void;
   onOpenColorPicker: (wireId: string) => void;
   onFocusBoard: (boardId: string) => void;
+  onSelectBoard: (boardId: string) => void;
+  onClearBoardSelection: () => void;
   onClearChecklist: () => void;
+  onToggleSimSwitch: (boardId: string) => void;
+  onSetSimPotPosition: (boardId: string, pos: number) => void;
+  onSetSimGpioDrive: (pinRef: string, drive: GpioDriveMode | null) => void;
+  onToggleProbeMode: () => void;
+  onClearProbes: () => void;
+  onResetSimControls: () => void;
+  onEditBoardInline: (
+    boardId: string,
+    patch: {
+      name?: string;
+      subtitle?: string;
+      kind?: BoardKind;
+      visual?: BoardVisual;
+      sizeMode?: BoardSizeMode;
+      width?: number;
+      height?: number;
+      voltage?: string;
+      value?: string;
+      props?: ComponentPropsMap;
+      polarized?: boolean;
+    },
+  ) => void;
+  onSaveBoardToLibrary: (board: NormalizedBoard) => void;
+  onAddPin: (boardId: string, side: PinSide, pin: { label: string; role: PinRole }) => void;
+  onEditPin: (boardId: string, pinId: string) => void;
+  onReorderPin: (boardId: string, pinId: string, targetSide: PinSide, targetIndex?: number) => void;
+  onOpenBoardInfo: (boardId: string) => void;
+  onFlipBoard: (boardId: string) => void;
+  onDeleteBoard: (boardId: string) => void;
   onClose?: () => void;
 }
 
 export function WireChecklist({
   computed,
+  lens,
+  selectedBoard,
+  selectedCount,
+  simPowered,
+  simInput,
+  simulation,
+  probeMode,
+  probeRedPin,
+  probeBlackPin,
+  multimeterReading,
   visibleWireIds,
   selectedWireId,
   wiredKeys,
@@ -37,12 +112,28 @@ export function WireChecklist({
   onHoverWire,
   onOpenColorPicker,
   onFocusBoard,
+  onSelectBoard,
+  onClearBoardSelection,
   onClearChecklist,
+  onToggleSimSwitch,
+  onSetSimPotPosition,
+  onSetSimGpioDrive,
+  onToggleProbeMode,
+  onClearProbes,
+  onResetSimControls,
+  onEditBoardInline,
+  onSaveBoardToLibrary,
+  onAddPin,
+  onEditPin,
+  onReorderPin,
+  onOpenBoardInfo,
+  onFlipBoard,
+  onDeleteBoard,
   onClose,
 }: WireChecklistProps) {
-  const [internalTab, setInternalTab] = useState<"checklist" | "bom">("checklist");
+  const [internalTab, setInternalTab] = useState<"primary" | "bom">("primary");
   const sidebarTab = activeTab ?? internalTab;
-  const setSidebarTab = (next: "checklist" | "bom") => {
+  const setSidebarTab = (next: "primary" | "bom") => {
     setInternalTab(next);
     onChangeTab?.(next);
   };
@@ -58,19 +149,32 @@ export function WireChecklist({
     { label: string; stroke: string; casing: string; count: number }
   >();
   computed.wires.forEach((rw, idx) => {
+    const fp = computed.diagram.pinMap.get(rw.wire.fromRef);
+    const tp = computed.diagram.pinMap.get(rw.wire.toRef);
+    const isUsbCable = fp?.role === "usb_power" && tp?.role === "usb_power";
+    const isBarrelCable = fp?.role === "barrel_power" && tp?.role === "barrel_power";
     const resolved = resolveWireColor(
-      colorOverrides[rw.wire.stableKey] ?? rw.wire.color,
+      colorOverrides[rw.wire.stableKey] ??
+        (isUsbCable && !rw.wire.color
+          ? "usb"
+          : isBarrelCable && !rw.wire.color
+            ? "barrel"
+            : rw.wire.color),
       [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
       theme,
       idx,
     );
-    const key = resolved.label;
+    const key = isUsbCable
+      ? "USB Cable (5V)"
+      : isBarrelCable
+        ? "DC Barrel Cable"
+        : resolved.label;
     const existing = jumperCounts.get(key);
     if (existing) {
       existing.count += 1;
     } else {
       jumperCounts.set(key, {
-        label: resolved.label,
+        label: key,
         stroke: resolved.stroke,
         casing: resolved.casing,
         count: 1,
@@ -79,24 +183,42 @@ export function WireChecklist({
   });
   const sortedJumpers = Array.from(jumperCounts.values()).sort((a, b) => b.count - a.count);
 
+  const isBuildMode = lens === "build";
+
   return (
     <aside
       class={`jb-sidebar ${floating ? "jb-sidebar-floating" : ""}`}
-      aria-label="Wiring checklist and parts inspector"
+      aria-label={isBuildMode ? "Build checklist and parts" : "Bench inspector and parts"}
       onClick={(e) => e.stopPropagation()}
     >
       <div class="jb-sidebar-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "9px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            marginBottom: isBuildMode && sidebarTab === "primary" ? "9px" : "0",
+          }}
+        >
           <div class="jb-sidebar-tabs" style={{ flex: 1, marginBottom: 0 }}>
             <button
               type="button"
-              class={`jb-sidebar-tab ${sidebarTab === "checklist" ? "jb-sidebar-tab-active" : ""}`}
-              onClick={() => setSidebarTab("checklist")}
+              class={`jb-sidebar-tab ${sidebarTab === "primary" ? "jb-sidebar-tab-active" : ""}`}
+              onClick={() => setSidebarTab("primary")}
             >
-              <IconCheckList size={13} />
-              <span>
-                Checklist ({wiredVisible}/{visibleWires.length})
-              </span>
+              {isBuildMode ? (
+                <>
+                  <IconCheckList size={13} />
+                  <span>
+                    Checklist ({wiredVisible}/{visibleWires.length})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <IconSliders size={13} />
+                  <span>Inspector</span>
+                </>
+              )}
             </button>
             <button
               type="button"
@@ -112,15 +234,15 @@ export function WireChecklist({
               type="button"
               class="jb-btn jb-btn-ghost jb-btn-icon-sm"
               onClick={onClose}
-              title="Close checklist"
-              aria-label="Close checklist"
+              title="Close sidebar"
+              aria-label="Close sidebar"
             >
               <IconX size={14} />
             </button>
           )}
         </div>
 
-        {sidebarTab === "checklist" && (
+        {isBuildMode && sidebarTab === "primary" && (
           <>
             <div class="jb-sidebar-title-row">
               <strong style={{ fontSize: "11.5px", color: "var(--jb-text-muted)" }}>
@@ -145,161 +267,131 @@ export function WireChecklist({
         )}
       </div>
 
-      {sidebarTab === "checklist" ? (
-        <div class="jb-wire-list">
-          {visibleWires.map((rw, idx) => {
-            const isWired = wiredKeys.has(rw.wire.stableKey);
-            const isSelected = selectedWireId === rw.wire.id;
-            const resolved = resolveWireColor(
-              colorOverrides[rw.wire.stableKey] ?? rw.wire.color,
-              [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
-              theme,
-              idx,
-            );
-            const fromPin = computed.diagram.pinMap.get(rw.wire.fromRef);
-            const toPin = computed.diagram.pinMap.get(rw.wire.toRef);
-            const fromDisplay = fromPin
-              ? `${rw.wire.fromBoardId}.${fromPin.label}`
-              : rw.wire.fromRef;
-            const toDisplay = toPin
-              ? `${rw.wire.toBoardId}.${toPin.label}`
-              : rw.wire.toRef;
+      {sidebarTab === "primary" ? (
+        isBuildMode ? (
+          <div class="jb-wire-list">
+            {visibleWires.map((rw, idx) => {
+              const isWired = wiredKeys.has(rw.wire.stableKey);
+              const isSelected = selectedWireId === rw.wire.id;
+              const resolved = resolveWireColor(
+                colorOverrides[rw.wire.stableKey] ?? rw.wire.color,
+                [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
+                theme,
+                idx,
+              );
+              const fromPin = computed.diagram.pinMap.get(rw.wire.fromRef);
+              const toPin = computed.diagram.pinMap.get(rw.wire.toRef);
+              const fromDisplay = fromPin
+                ? `${rw.wire.fromBoardId}.${fromPin.label}`
+                : rw.wire.fromRef;
+              const toDisplay = toPin
+                ? `${rw.wire.toBoardId}.${toPin.label}`
+                : rw.wire.toRef;
 
-            return (
-              <div
-                key={rw.wire.id}
-                class={`jb-wire-card ${isSelected ? "jb-wire-card-selected" : ""} ${isWired ? "jb-wire-card-wired" : ""}`}
-                onMouseEnter={() => onHoverWire(rw.wire.id)}
-                onMouseLeave={() => onHoverWire(null)}
-                onClick={() => onSelectWire(isSelected ? null : rw.wire.id)}
-              >
-                <div class="jb-wire-row">
-                  <input
-                    type="checkbox"
-                    class="jb-checkbox"
-                    checked={isWired}
-                    aria-label={`Mark ${fromDisplay} to ${toDisplay} as wired`}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => onToggleWired(rw.wire.stableKey)}
-                  />
-                  <button
-                    type="button"
-                    class="jb-swatch-btn"
-                    style={{
-                      backgroundColor: resolved.stroke,
-                      borderColor: resolved.casing,
-                    }}
-                    title={`Color: ${resolved.label} — click to edit wire`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenColorPicker(rw.wire.id);
-                    }}
-                  />
-                  <span
-                    class="jb-wire-endpoints"
-                    style={{ textDecoration: isWired ? "line-through" : "none" }}
-                    title={`${fromDisplay} → ${toDisplay}`}
-                  >
-                    {fromDisplay} → {toDisplay}
-                  </span>
-                </div>
-
-                <div class="jb-wire-meta">
-                  <span>{resolved.label}</span>
-                  <span>
-                    {fromPin?.row || toPin?.row
-                      ? `${fromPin?.row ?? "—"} → ${toPin?.row ?? "—"}`
-                      : rw.wire.groups.slice(0, 2).join(" · ")}
-                  </span>
-                </div>
-
-                {rw.wire.note && <div class="jb-wire-note">{rw.wire.note}</div>}
-              </div>
-            );
-          })}
-        </div>
-      ) : (() => {
-        const powerBudget = computePowerBudget(computed.diagram);
-        return (
-        <div class="jb-wire-list">
-          {powerBudget.totalPeakMa > 0 && (
-            <div class="jb-bom-group">
-              <h4 class="jb-popover-section-title">
-                Estimated Power Budget (Datasheet)
-              </h4>
-              <div class="jb-bom-row">
-                <span>Total Bench Draw</span>
-                <strong style={{ fontFamily: "var(--jb-mono)", fontSize: "11.5px" }}>
-                  {powerBudget.totalTypicalMa} mA typ · {powerBudget.totalPeakMa} mA peak
-                </strong>
-              </div>
-              {powerBudget.rails.map((rail) => {
-                const pct = Math.min(100, Math.round((rail.loadPeakMa / Math.max(1, rail.limitMa)) * 100));
-                const barColor = rail.overloadedTypical
-                  ? "#DC2626"
-                  : rail.overloadedPeak
-                    ? "#D97706"
-                    : "#10B981";
-                return (
-                  <div
-                    key={`${rail.sourceBoardId}-${rail.railLabel}`}
-                    class="jb-bom-row"
-                    style={{ flexDirection: "column", alignItems: "stretch", gap: "4px" }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px" }}>
-                      <span style={{ fontWeight: 600 }}>
-                        {rail.sourceName} · {rail.railLabel}
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: "var(--jb-mono)",
-                          fontWeight: 700,
-                          color: rail.overloadedTypical
-                            ? "var(--jb-danger-text)"
-                            : rail.overloadedPeak
-                              ? "var(--jb-warn-text)"
-                              : "var(--jb-text-muted)",
-                        }}
-                      >
-                        {rail.loadPeakMa} / {rail.limitMa} mA
-                      </span>
-                    </div>
-                    <div
+              return (
+                <div
+                  key={rw.wire.id}
+                  class={`jb-wire-card ${isSelected ? "jb-wire-card-selected" : ""} ${isWired ? "jb-wire-card-wired" : ""}`}
+                  onMouseEnter={() => onHoverWire(rw.wire.id)}
+                  onMouseLeave={() => onHoverWire(null)}
+                  onClick={() => onSelectWire(isSelected ? null : rw.wire.id)}
+                >
+                  <div class="jb-wire-row">
+                    <input
+                      type="checkbox"
+                      class="jb-checkbox"
+                      checked={isWired}
+                      aria-label={`Mark ${fromDisplay} to ${toDisplay} as wired`}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => onToggleWired(rw.wire.stableKey)}
+                    />
+                    <button
+                      type="button"
+                      class="jb-swatch-btn"
                       style={{
-                        height: "4px",
-                        borderRadius: "999px",
-                        background: "var(--jb-border)",
-                        overflow: "hidden",
+                        backgroundColor: resolved.stroke,
+                        borderColor: resolved.casing,
                       }}
+                      title={`Color: ${resolved.label} — click to edit wire`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenColorPicker(rw.wire.id);
+                      }}
+                    />
+                    <span
+                      class="jb-wire-endpoints"
+                      style={{ textDecoration: isWired ? "line-through" : "none" }}
+                      title={`${fromDisplay} → ${toDisplay}`}
                     >
-                      <div
-                        style={{
-                          width: `${pct}%`,
-                          height: "100%",
-                          background: barColor,
-                          borderRadius: "999px",
-                        }}
-                      />
-                    </div>
+                      {fromDisplay} → {toDisplay}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
 
+                  <div class="jb-wire-meta">
+                    <span>{resolved.label}</span>
+                    <span>
+                      {fromPin?.row || toPin?.row
+                        ? `${fromPin?.row ?? "—"} → ${toPin?.row ?? "—"}`
+                        : rw.wire.groups.slice(0, 2).join(" · ")}
+                    </span>
+                  </div>
+
+                  {rw.wire.note && <div class="jb-wire-note">{rw.wire.note}</div>}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <PartInspectorPanel
+            computed={computed}
+            selectedBoard={selectedBoard}
+            selectedCount={selectedCount}
+            simPowered={simPowered}
+            simInput={simInput}
+            simulation={simulation}
+            probeMode={probeMode}
+            probeRedPin={probeRedPin}
+            probeBlackPin={probeBlackPin}
+            multimeterReading={multimeterReading}
+            onToggleSimSwitch={onToggleSimSwitch}
+            onSetSimPotPosition={onSetSimPotPosition}
+            onSetSimGpioDrive={onSetSimGpioDrive}
+            onToggleProbeMode={onToggleProbeMode}
+            onClearProbes={onClearProbes}
+            onResetSimControls={onResetSimControls}
+            onEditBoardInline={onEditBoardInline}
+            onSaveBoardToLibrary={onSaveBoardToLibrary}
+            onAddPin={onAddPin}
+            onEditPin={onEditPin}
+            onReorderPin={onReorderPin}
+            onOpenBoardInfo={onOpenBoardInfo}
+            onFlipBoard={onFlipBoard}
+            onDeleteBoard={onDeleteBoard}
+            onFocusBoard={onFocusBoard}
+            onClearBoardSelection={onClearBoardSelection}
+          />
+        )
+      ) : (
+        <div class="jb-insp-scroll">
           <div class="jb-bom-group">
             <h4 class="jb-popover-section-title">
-              Boards &amp; Parts ({computed.boards.length}) — Click to Locate
+              Boards &amp; Parts ({computed.boards.length}) — Click to Inspect
             </h4>
             {computed.boards.map((pb) => {
               const detail = pb.board.value ?? pb.board.voltage?.raw ?? pb.board.kind;
+              const isSelected = selectedBoard?.id === pb.board.id;
               return (
                 <button
                   key={pb.board.id}
                   type="button"
-                  class="jb-bom-row jb-bom-row-clickable"
-                  onClick={() => onFocusBoard(pb.board.id)}
-                  title={`Center viewport on ${pb.board.name}`}
+                  class={`jb-bom-row jb-bom-row-clickable ${isSelected ? "jb-bom-row-selected" : ""}`}
+                  onClick={() => {
+                    onFocusBoard(pb.board.id);
+                    if (!isBuildMode) {
+                      onSelectBoard(pb.board.id);
+                    }
+                  }}
+                  title={`Locate & inspect ${pb.board.name}`}
                 >
                   <div style={{ minWidth: 0 }}>
                     <div
@@ -345,8 +437,7 @@ export function WireChecklist({
             ))}
           </div>
         </div>
-        );
-      })()}
+      )}
 
       {/* Non-intrusive Developer Attribution Footer */}
       <footer class="jb-sidebar-footer">

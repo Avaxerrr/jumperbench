@@ -17,6 +17,9 @@ import type { BenchLens } from "../../state/useBenchLenses.js";
 interface CanvasTooltipProps {
   computed: ComputedDiagram;
   lens: BenchLens;
+  traceMode: boolean;
+  probeMode: boolean;
+  simPowered: boolean;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
   hoveredPin: NormalizedPin | null;
@@ -29,6 +32,9 @@ interface CanvasTooltipProps {
 export function CanvasTooltip({
   computed,
   lens,
+  traceMode,
+  probeMode,
+  simPowered,
   simulation,
   simInput,
   hoveredPin,
@@ -37,7 +43,7 @@ export function CanvasTooltip({
   colorOverrides,
   theme,
 }: CanvasTooltipProps) {
-  if (!hoveredPin && !((lens === "workbench" || lens === "simulate") && focusedWire)) {
+  if (!hoveredPin && !(lens === "workbench" && focusedWire)) {
     return null;
   }
 
@@ -126,7 +132,7 @@ export function CanvasTooltip({
             </div>
           )}
 
-          {lens === "simulate" && simulation && (() => {
+          {lens === "workbench" && simPowered && simulation && (() => {
             const v = simulation.pinVoltages[hoveredPin.ref];
             const isMcuGpio =
               hoveredBoard?.kind === "mcu" &&
@@ -160,17 +166,18 @@ export function CanvasTooltip({
                 : proposedWireEval.status === "warn"
                   ? "Click to connect anyway (warning will be logged)"
                   : "Click to complete wire connection"
-              : lens === "trace"
-                ? "Click pin to trace connected net"
-                : lens === "simulate"
-                  ? hoveredBoard?.kind === "mcu" &&
-                    hoveredPin.role !== "gnd" &&
-                    hoveredPin.role !== "power_3v3" &&
-                    hoveredPin.role !== "power_5v" &&
-                    hoveredPin.role !== "power_vin"
-                    ? "Click GPIO pin to cycle HIGH / LOW / Float"
-                    : "Live DC voltage probe"
-                  : "Click pin to wire · Right-click pin to edit"}
+              : probeMode
+                ? "Multimeter: click pin to place Red (+) / Black (−) probe"
+                : traceMode
+                  ? "Trace Net: click pin to highlight connected electrical path"
+                  : simPowered &&
+                      hoveredBoard?.kind === "mcu" &&
+                      hoveredPin.role !== "gnd" &&
+                      hoveredPin.role !== "power_3v3" &&
+                      hoveredPin.role !== "power_5v" &&
+                      hoveredPin.role !== "power_vin"
+                    ? "Click to wire · Shift+Click to cycle GPIO HIGH / LOW"
+                    : "Click pin to wire · Right-click pin to edit"}
           </div>
         </div>
       ) : focusedWire ? (() => {
@@ -210,7 +217,7 @@ export function CanvasTooltip({
                 {focusedWire.wire.note}
               </div>
             )}
-            {lens === "simulate" && simulation && (() => {
+            {lens === "workbench" && simPowered && simulation && (() => {
               const sw = simulation.wireStates[focusedWire.wire.id];
               if (!sw) return null;
               const dirLabel =
@@ -237,8 +244,8 @@ export function CanvasTooltip({
               );
             })()}
             <div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--jb-text-subtle)" }}>
-              {lens === "simulate"
-                ? "Live DC wire voltage & current probe"
+              {traceMode
+                ? "Trace Net: click wire to highlight connected path"
                 : "Alt+Click: Cut · Shift+Click: Wired ✓ · Right-click: Actions"}
             </div>
           </div>

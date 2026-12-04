@@ -9,14 +9,12 @@ import { DiagramCanvas } from "./components/DiagramCanvas.js";
 import { WireChecklist } from "./components/WireChecklist.js";
 import { ColorPopover } from "./components/ColorPopover.js";
 import { PinEditorModal } from "./components/PinEditorModal.js";
-import { BoardEditorModal } from "./components/BoardEditorModal.js";
 import { BoardInfoModal } from "./components/BoardInfoModal.js";
 import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
 import { FirmwareModal } from "./components/FirmwareModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
-import { SimulateBar } from "./components/SimulateBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { IconCheck } from "./components/Icons.js";
 
@@ -54,12 +52,16 @@ export function App() {
     buildStepIndex,
     setBuildStepIndex,
     markCurrentBuildWireAndNext,
+    traceMode,
+    toggleTraceMode,
+    exitTraceMode,
     setTracedPinRef,
     traceThroughPassives,
     setTraceThroughPassives,
     activeTrace,
     simInput,
     simulation,
+    simPowered,
     probeMode,
     probeRedPin,
     probeBlackPin,
@@ -68,6 +70,7 @@ export function App() {
     toggleSimSwitch,
     setSimPotPosition,
     cycleSimGpio,
+    setSimGpioDrive,
     toggleSimMcuUsb,
     toggleProbeMode,
     placeSimProbePin,
@@ -83,6 +86,8 @@ export function App() {
     setHoveredWireId,
     selectedWireId,
     setSelectedWireId,
+    selectedBoardIds,
+    setSelectedBoardIds,
     colorPickerWireId,
     setColorPickerWireId,
     editingBoardId,
@@ -176,9 +181,6 @@ export function App() {
     : -1;
   const pickerWire = pickerWireIndex >= 0 ? computed.wires[pickerWireIndex]!.wire : null;
 
-  const editingBoard = editingBoardId
-    ? computed.diagram.boardMap.get(editingBoardId) ?? null
-    : null;
   const infoBoard = infoBoardId
     ? computed.diagram.boardMap.get(infoBoardId) ?? null
     : null;
@@ -254,7 +256,7 @@ export function App() {
     if (ok) showToast("Synced bench edits & desk colors to AI context");
   };
 
-  const handleSelectInspectorTab = (tab: "checklist" | "bom") => {
+  const handleSelectSidebarTab = (tab: "primary" | "bom") => {
     if (checklistOpen && sidebarTab === tab) {
       setChecklistOpen(false);
     } else {
@@ -263,6 +265,29 @@ export function App() {
     }
   };
 
+  const handleToggleProbeMode = () => {
+    const turningOn = !probeMode;
+    toggleProbeMode();
+    if (turningOn) {
+      setSelectedBoardIds(new Set());
+      setSidebarTab("primary");
+      setChecklistOpen(true);
+    }
+  };
+
+  const handleSelectSingleBoard = (boardId: string) => {
+    setSelectedBoardIds(new Set([boardId]));
+    if (lens === "workbench") {
+      setSidebarTab("primary");
+      setChecklistOpen(true);
+    }
+  };
+
+  const inspectedBoard =
+    selectedBoardIds.size === 1
+      ? computed.diagram.boardMap.get(Array.from(selectedBoardIds)[0]!) ?? null
+      : null;
+
   return (
     <div class="jb-shell">
       <TopBar
@@ -270,12 +295,19 @@ export function App() {
         theme={theme}
         palette={palette}
         lens={lens}
+        simPowered={simPowered}
+        simulation={simulation}
+        probeMode={probeMode}
+        traceMode={traceMode}
         wiredCount={wiredCount}
         checklistOpen={checklistOpen}
         sidebarTab={sidebarTab}
         allowUnsafeWiring={allowUnsafeWiring}
         canUpdateContext={caps.canUpdateContext}
         onChangeLens={setLens}
+        onToggleSimPower={toggleSimPower}
+        onToggleProbeMode={handleToggleProbeMode}
+        onToggleTraceMode={toggleTraceMode}
         onEditTitle={(nextTitle) => editBenchTitle(nextTitle)}
         onChangePalette={setPalette}
         onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
@@ -290,7 +322,7 @@ export function App() {
             return next;
           });
         }}
-        onSelectInspectorTab={handleSelectInspectorTab}
+        onSelectSidebarTab={handleSelectSidebarTab}
         onToggleSafety={() => setSafetyExpanded((v) => !v)}
         onExportSvg={handleExportSvg}
         onExportJson={handleExportJson}
@@ -301,7 +333,7 @@ export function App() {
 
       <SafetyBanner
         issues={computed.issues}
-        expanded={safetyExpanded && lens !== "build" && lens !== "simulate"}
+        expanded={safetyExpanded && lens !== "build"}
         canSendMessage={caps.canSendMessage}
         onSelectWire={(wireId) => {
           setLens("workbench");
@@ -320,6 +352,8 @@ export function App() {
             onViewportChange={setActiveViewport}
             computed={computed}
             lens={lens}
+            traceMode={traceMode}
+            simPowered={simPowered}
             buildActiveWireId={buildActiveWireId}
             activeTrace={activeTrace}
             traceThroughPassives={traceThroughPassives}
@@ -332,6 +366,8 @@ export function App() {
             visibleWireIds={canvasVisibleWireIds}
             hoveredWireId={hoveredWireId}
             selectedWireId={selectedWireId}
+            selectedBoardIds={selectedBoardIds}
+            setSelectedBoardIds={setSelectedBoardIds}
             wiredKeys={wiredKeys}
             colorOverrides={colorOverrides}
             layoutLocked={layoutLocked}
@@ -344,6 +380,7 @@ export function App() {
             palette={palette}
             onHoverWire={setHoveredWireId}
             onSelectWire={setSelectedWireId}
+            onSelectSingleBoard={handleSelectSingleBoard}
             onOpenWireActions={setColorPickerWireId}
             onQuickToggleWired={toggleWireChecked}
             onMoveBoards={moveBoards}
@@ -363,36 +400,23 @@ export function App() {
               setAddPartOpen(true);
             }}
             onQuickAddPartAt={(boardSpec, worldPos) => addPart(boardSpec, worldPos)}
-            onEditBoard={setEditingBoardId}
+            onEditBoard={handleSelectSingleBoard}
             onOpenBoardInfo={setInfoBoardId}
             onEditPin={(boardId, pinId) => setEditingPinRef({ boardId, pinId })}
             onConnectPins={connectPins}
             onTracePin={setTracedPinRef}
+            onExitTraceMode={exitTraceMode}
             onToggleTraceThroughPassives={() => setTraceThroughPassives((v) => !v)}
+            onToggleSimPower={toggleSimPower}
+            onToggleProbeMode={handleToggleProbeMode}
+            onToggleTraceMode={toggleTraceMode}
             onToggleSimSwitch={toggleSimSwitch}
+            onToggleSimMcuUsb={toggleSimMcuUsb}
             onCycleSimGpio={cycleSimGpio}
             onPlaceSimProbePin={placeSimProbePin}
           />
 
-          {lens === "simulate" && simulation && (
-            <SimulateBar
-              computed={computed}
-              simInput={simInput}
-              simulation={simulation}
-              probeMode={probeMode}
-              probeRedPin={probeRedPin}
-              probeBlackPin={probeBlackPin}
-              multimeterReading={multimeterReading}
-              onTogglePower={toggleSimPower}
-              onToggleMcuUsb={toggleSimMcuUsb}
-              onToggleProbeMode={toggleProbeMode}
-              onClearProbes={clearSimProbes}
-              onSetPotPosition={setSimPotPosition}
-              onResetControls={resetSimControls}
-            />
-          )}
-
-          {lens === "workbench" && (
+          {lens === "workbench" && !traceMode && (
             <FilterTabs
               computed={computed}
               activeTab={activeTab}
@@ -436,6 +460,16 @@ export function App() {
         {checklistOpen && (
           <WireChecklist
             computed={computed}
+            lens={lens}
+            selectedBoard={inspectedBoard}
+            selectedCount={selectedBoardIds.size}
+            simPowered={simPowered}
+            simInput={simInput}
+            simulation={simulation}
+            probeMode={probeMode}
+            probeRedPin={probeRedPin}
+            probeBlackPin={probeBlackPin}
+            multimeterReading={multimeterReading}
             visibleWireIds={visibleWireIds}
             selectedWireId={lens === "build" ? buildActiveWireId : selectedWireId}
             wiredKeys={wiredKeys}
@@ -460,7 +494,25 @@ export function App() {
                 seq: (prev?.seq ?? 0) + 1,
               }))
             }
+            onSelectBoard={handleSelectSingleBoard}
+            onClearBoardSelection={() => setSelectedBoardIds(new Set())}
             onClearChecklist={clearChecklist}
+            onToggleSimSwitch={toggleSimSwitch}
+            onSetSimPotPosition={setSimPotPosition}
+            onSetSimGpioDrive={setSimGpioDrive}
+            onToggleProbeMode={handleToggleProbeMode}
+            onClearProbes={clearSimProbes}
+            onResetSimControls={resetSimControls}
+            onEditBoardInline={(boardId, patch) => editBoard(boardId, patch, { silent: true })}
+            onSaveBoardToLibrary={saveNormalizedBoardToLibrary}
+            onAddPin={(boardId, side, pin) => addPin(boardId, side, pin)}
+            onEditPin={(boardId, pinId) => setEditingPinRef({ boardId, pinId })}
+            onReorderPin={(boardId, pinId, targetSide, targetIndex) =>
+              reorderPin(boardId, pinId, targetSide, targetIndex)
+            }
+            onOpenBoardInfo={setInfoBoardId}
+            onFlipBoard={flipBoard}
+            onDeleteBoard={deleteBoard}
           />
         )}
       </main>
@@ -498,31 +550,14 @@ export function App() {
         );
       })()}
 
-      {editingBoard && (
-        <BoardEditorModal
-          board={editingBoard}
-          canDeleteBoard={true}
-          onSaveBoard={(patch) => editBoard(editingBoard.id, patch)}
-          onSaveToLibrary={() => saveNormalizedBoardToLibrary(editingBoard)}
-          onFlipBoard={() => flipBoard(editingBoard.id)}
-          onAddPin={(side, pin) => addPin(editingBoard.id, side, pin)}
-          onEditPin={(pinId) => {
-            // Keep BoardEditorModal mounted underneath so closing PinEditorModal returns straight to Pinout!
-            setEditingPinRef({ boardId: editingBoard.id, pinId });
-          }}
-          onReorderPin={(pinId, targetSide, targetIndex) =>
-            reorderPin(editingBoard.id, pinId, targetSide, targetIndex)
-          }
-          onDeleteBoard={() => deleteBoard(editingBoard.id)}
-          onClose={() => setEditingBoardId(null)}
-        />
-      )}
-
       {infoBoard && infoBoardProfile && (
         <BoardInfoModal
           board={infoBoard}
           profile={infoBoardProfile}
-          onEditBoard={setEditingBoardId}
+          onEditBoard={(id) => {
+            setInfoBoardId(null);
+            handleSelectSingleBoard(id);
+          }}
           onClose={() => setInfoBoardId(null)}
         />
       )}
@@ -531,7 +566,10 @@ export function App() {
         <PartInfoModal
           board={infoBoard}
           guide={infoPartGuide}
-          onEditBoard={setEditingBoardId}
+          onEditBoard={(id) => {
+            setInfoBoardId(null);
+            handleSelectSingleBoard(id);
+          }}
           onClose={() => setInfoBoardId(null)}
         />
       )}

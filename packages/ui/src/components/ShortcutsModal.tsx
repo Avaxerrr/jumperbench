@@ -34,11 +34,15 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
     ],
   },
   {
-    kicker: "4 Focus Lenses",
+    kicker: "2 Focused Modes",
     items: [
       {
-        title: "Workbench · Build · Trace · Simulate",
-        body: "Use Workbench to design and edit; Build to wire 1 step at a time (Power First, Space to advance); Trace to highlight electrical nets; and Simulate to power up your circuit with live V/mA probes, glowing LEDs, clickable buttons/switches, potentiometer sliders, and MCU GPIO toggles.",
+        title: "Workbench (Design + Live Power)",
+        body: "Drag parts, wire pins, click any part to edit its resistance/voltage/color inline in the Inspector, and flip Power ON right in the top bar for live DC voltage, current flow, LED glow, 2-Probe Multimeter (M), and Trace Net (T) without leaving your workbench.",
+      },
+      {
+        title: "Build (Physical Desk Mode)",
+        body: "Step through your wiring checklist one jumper at a time (Power First, Space to advance) with Dupont wire counts and progress tracking while you assemble the real circuit on your desk.",
       },
     ],
   },
@@ -80,8 +84,11 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
     ],
   },
   {
-    title: "Canvas Navigation & History",
+    title: "Canvas Navigation & Bench Tools",
     items: [
+      { keys: ["P"], desc: "Toggle live bench Power ON / OFF (DC simulation)" },
+      { keys: ["M"], desc: "Toggle 2-Probe Multimeter (DC Voltage / Continuity Beep)" },
+      { keys: ["T"], desc: "Toggle Trace Net tool (highlight multi-hop electrical path)" },
       { keys: ["Right-Drag"], desc: "Pan canvas (plain Right-Click opens Add Part menu)" },
       { keys: ["Space", "Drag"], desc: "Pan canvas (also Middle-Mouse Drag)" },
       { keys: ["Scroll"], desc: "Zoom in / out smoothly" },

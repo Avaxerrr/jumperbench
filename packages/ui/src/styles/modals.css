@@ -1,7 +1,7 @@
 /* Right Inspector Sidebar */
 .jb-sidebar {
-  width: 304px;
-  max-width: 42vw;
+  width: 320px;
+  max-width: 44vw;
   display: flex;
   flex-direction: column;
   background: var(--jb-surface);
@@ -86,6 +86,15 @@
   display: flex;
   flex-direction: column;
   gap: 0;
+}
+
+.jb-insp-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* Calm hairline inspector rows (replaces heavy stacked card boxes) */

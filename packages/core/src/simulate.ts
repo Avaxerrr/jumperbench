@@ -22,6 +22,8 @@ export interface SimulationInputState {
   gpioDrive: Record<string, GpioDriveMode>;
   /** Explicit USB power override per MCU boardId (true = USB plugged in, false = unplugged). */
   mcuUsbPower?: Record<string, boolean>;
+  /** When true, MCUs do not auto-supply invisible USB power and must be wired to a visible PSU/Battery/USB Power block. */
+  requireExplicitPowerSource?: boolean;
 }
 
 export const DEFAULT_SIMULATION_INPUT: SimulationInputState = {
@@ -154,14 +156,90 @@ function getBoardLogicVoltage(board: NormalizedBoard): number {
   return 3.3;
 }
 
-/** Determines whether an MCU's USB power is active (explicit toggle overrides automatic default). */
+/** Returns true if this board is an MCU with a physical USB power port (dev boards = true; bare chips = false). */
+export function boardHasUsbPower(board: NormalizedBoard): boolean {
+  if (board.kind !== "mcu") return false;
+  const db = getBoardDatabaseEntry(board.template);
+  if (db?.electrical?.hasUsbPower !== undefined) {
+    return db.electrical.hasUsbPower;
+  }
+  const ident = `${board.template ?? ""} ${board.name}`.toLowerCase();
+  if (/\b(pro\s*mini|attiny\d*|atmega\d+p|esp-?01)\b/i.test(ident)) {
+    return false;
+  }
+  return true;
+}
+
+/** Finds a 1-cord USB power cable wired from a USB 5V Power block into this MCU's USB port. */
+export function findWiredUsbPowerSource(
+  diagram: NormalizedDiagram,
+  mcuBoard: NormalizedBoard,
+): { wireId: string; sourceBoard: NormalizedBoard; fromSourceToMcu: boolean } | null {
+  if (mcuBoard.kind !== "mcu") return null;
+  for (const w of diagram.wires) {
+    const isFromMcu = w.fromBoardId === mcuBoard.id;
+    const isToMcu = w.toBoardId === mcuBoard.id;
+    if (!isFromMcu && !isToMcu) continue;
+    const mcuPin = diagram.pinMap.get(isFromMcu ? w.fromRef : w.toRef);
+    const otherPin = diagram.pinMap.get(isFromMcu ? w.toRef : w.fromRef);
+    const otherBoard = diagram.boardMap.get(isFromMcu ? w.toBoardId : w.fromBoardId);
+    if (!mcuPin || !otherPin || !otherBoard) continue;
+    if (
+      mcuPin.role === "usb_power" &&
+      otherPin.role === "usb_power" &&
+      (otherBoard.kind === "psu" || otherBoard.kind === "battery")
+    ) {
+      return {
+        wireId: w.id,
+        sourceBoard: otherBoard,
+        fromSourceToMcu: !isFromMcu,
+      };
+    }
+  }
+  return null;
+}
+
+/** Finds a 1-cord coaxial DC barrel power cable wired from a DC Barrel Adapter into this MCU's DC IN jack. */
+export function findWiredBarrelPowerSource(
+  diagram: NormalizedDiagram,
+  mcuBoard: NormalizedBoard,
+): { wireId: string; sourceBoard: NormalizedBoard; fromSourceToMcu: boolean } | null {
+  if (mcuBoard.kind !== "mcu") return null;
+  for (const w of diagram.wires) {
+    const isFromMcu = w.fromBoardId === mcuBoard.id;
+    const isToMcu = w.toBoardId === mcuBoard.id;
+    if (!isFromMcu && !isToMcu) continue;
+    const mcuPin = diagram.pinMap.get(isFromMcu ? w.fromRef : w.toRef);
+    const otherPin = diagram.pinMap.get(isFromMcu ? w.toRef : w.fromRef);
+    const otherBoard = diagram.boardMap.get(isFromMcu ? w.toBoardId : w.fromBoardId);
+    if (!mcuPin || !otherPin || !otherBoard) continue;
+    if (
+      mcuPin.role === "barrel_power" &&
+      otherPin.role === "barrel_power" &&
+      (otherBoard.kind === "psu" || otherBoard.kind === "battery")
+    ) {
+      return {
+        wireId: w.id,
+        sourceBoard: otherBoard,
+        fromSourceToMcu: !isFromMcu,
+      };
+    }
+  }
+  return null;
+}
+
+/** Determines whether an MCU's USB power is active (wired 1-cord USB cable, explicit toggle, or auto default). */
 export function isMcuUsbPowered(
   diagram: NormalizedDiagram,
   board: NormalizedBoard,
   input: SimulationInputState,
 ): boolean {
+  if (!boardHasUsbPower(board)) return false;
+  if (findWiredUsbPowerSource(diagram, board) !== null) return true;
+  if (findWiredBarrelPowerSource(diagram, board) !== null) return true;
   const override = input.mcuUsbPower?.[board.id];
   if (override !== undefined) return override;
+  if (input.requireExplicitPowerSource) return false;
   // Auto-detect: if an external PSU or battery is wired directly to this MCU's 5V/VIN pin,
   // let the external supply power it instead of silently adding a parallel USB rail.
   const hasExternalSupply = diagram.wires.some((w) => {
@@ -492,8 +570,24 @@ export function simulateDiagram(
   const primarySources: FloatingSourceBranch[] = [];
   const activeSourceNodes = new Set<number>();
 
-  // Collect unconditional primary sources (PSUs, Batteries, USB-powered MCUs)
+  // Collect unconditional primary sources (PSUs, Batteries, 1-cord USB/Barrel power blocks)
   for (const board of diagram.boards) {
+    if (
+      board.kind === "psu" &&
+      board.pins.some((p) => p.role === "usb_power" || p.role === "barrel_power") &&
+      !findGndPin(board)
+    ) {
+      const outV = readNumericProp(board, "outputVoltageV", board.voltage?.min ?? 5);
+      const isBarrel = board.pins.some((p) => p.role === "barrel_power");
+      boardStates[board.id] = {
+        boardId: board.id,
+        status: "powered",
+        active: true,
+        voltageV: outV,
+        detail: isBarrel ? `${outV.toFixed(1)}V DC` : `${outV.toFixed(1)}V USB`,
+      };
+      continue;
+    }
     const gndPin = findGndPin(board);
     if (!gndPin) continue;
     const negIdx = nodeIndexByRef.get(gndPin.ref)!;
@@ -628,8 +722,16 @@ export function simulateDiagram(
       if (isFinalPass) addAdj(s.posIdx, s.negIdx);
     }
 
-    // 3. Wires
+    // 3. Wires (skip 1-cord USB & DC Barrel power cables since they bundle +V and GND internally)
     for (const wire of diagram.wires) {
+      const fp = diagram.pinMap.get(wire.fromRef);
+      const tp = diagram.pinMap.get(wire.toRef);
+      if (
+        (fp?.role === "usb_power" && tp?.role === "usb_power") ||
+        (fp?.role === "barrel_power" && tp?.role === "barrel_power")
+      ) {
+        continue;
+      }
       const a = nodeIndexByRef.get(wire.fromRef);
       const b = nodeIndexByRef.get(wire.toRef);
       if (a === undefined || b === undefined) continue;
@@ -1145,6 +1247,7 @@ export function simulateDiagram(
   let shortCircuit = false;
   const allPrimary = [...primarySources, ...mcuUsbSources];
   const countedBoards = new Set<string>();
+  const mcuDrawById = new Map<string, number>();
   for (const s of allPrimary) {
     if (s.voltageV <= 0) continue;
     const vTerm = V[s.posIdx]! - V[s.negIdx]!;
@@ -1152,6 +1255,7 @@ export function simulateDiagram(
     const iMa = Math.max(0, iAmps * 1000);
     // Avoid double-counting series batteries' shared current (only add positive supply draw)
     totalCurrentMa += iMa;
+    mcuDrawById.set(s.boardId, (mcuDrawById.get(s.boardId) ?? 0) + iMa);
     if (iMa > 2000 && !countedBoards.has(s.boardId)) {
       countedBoards.add(s.boardId);
       shortCircuit = true;
@@ -1162,6 +1266,24 @@ export function simulateDiagram(
         message: `Short circuit on ${b?.name ?? s.boardId} (${(iMa / 1000).toFixed(1)}A draw)!`,
       });
     }
+  }
+
+  // Animate 1-cord USB and DC Barrel power cables flowing into MCU ports
+  for (const board of diagram.boards) {
+    if (board.kind !== "mcu") continue;
+    const usbLink = findWiredUsbPowerSource(diagram, board);
+    const barrelLink = findWiredBarrelPowerSource(diagram, board);
+    const activeLink = usbLink ?? barrelLink;
+    if (!activeLink) continue;
+    const drawMa = mcuDrawById.get(board.id) ?? 0;
+    const outV = readNumericProp(activeLink.sourceBoard, "outputVoltageV", barrelLink ? 9 : 5);
+    wireStates[activeLink.wireId] = {
+      wireId: activeLink.wireId,
+      currentMa: Number(drawMa.toFixed(2)),
+      direction: drawMa >= 0.1 ? (activeLink.fromSourceToMcu ? 1 : -1) : 0,
+      voltageV: outV,
+      energized: drawMa >= 0.1,
+    };
   }
 
   // Populate per-board live states

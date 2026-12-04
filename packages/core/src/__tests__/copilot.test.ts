@@ -1,9 +1,18 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_SIMULATION_INPUT,
+  boardHasUsbPower,
   computePowerBudget,
+  evaluateProposedWire,
   generateFirmwarePinMap,
+  listBoardDatabaseEntries,
+  measureMultimeter,
   normalizeWiringSpec,
   runSafetyChecks,
+  simulateDiagram,
+  updateBoardInSpec,
 } from "../index.js";
 
 describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map", () => {
@@ -169,5 +178,189 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
 
     const cpy = generateFirmwarePinMap(diagram, "circuitpython");
     expect(cpy.code).toContain("PIN_STATUS_LED = board.IO6");
+  });
+
+  it("distinguishes USB-capable dev boards from bare MCUs and adapts power budget dynamically", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Dynamic USB vs Battery Budget",
+      boards: [
+        { id: "esp", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        { id: "bare", name: "ATtiny85 Bare Chip", kind: "mcu", pins: { left: ["VCC", "GND", "PB0"] } },
+        { id: "relay1", template: "songle/relay-1ch-5v" },
+      ],
+      wires: [
+        { from: "esp.5V", to: "relay1.VCC" },
+        { from: "esp.GND", to: "relay1.GND" },
+      ],
+    });
+
+    expect(boardHasUsbPower(diagram.boardMap.get("esp")!)).toBe(true);
+    expect(boardHasUsbPower(diagram.boardMap.get("bare")!)).toBe(false);
+    expect(boardHasUsbPower(diagram.boardMap.get("relay1")!)).toBe(false);
+
+    // With USB plugged in, ESP32-S3 is an active USB source with its 5V (USB) rail
+    const usbOn = computePowerBudget(diagram, { mcuUsbPower: { esp: true } });
+    expect(usbOn.activeSources.some((s) => s.boardId === "esp" && s.kind === "usb")).toBe(true);
+    expect(usbOn.rails.some((r) => r.sourceBoardId === "esp" && r.railLabel === "5V (USB)")).toBe(true);
+
+    // Unplugging USB removes ESP32-S3 from activeSources and hides its 5V (USB) rail
+    const usbOff = computePowerBudget(diagram, { mcuUsbPower: { esp: false } });
+    expect(usbOff.activeSources.some((s) => s.boardId === "esp")).toBe(false);
+    expect(usbOff.rails.some((r) => r.sourceBoardId === "esp" && r.railLabel === "5V (USB)")).toBe(false);
+  });
+
+  it("tracks batteries dynamically as active power sources with realistic current limits", () => {
+    const diagram = normalizeWiringSpec({
+      title: "9V Battery Power Budget",
+      boards: [
+        { id: "bat", name: "9V Alkaline Battery", kind: "battery", props: { nominalVoltageV: 9 } },
+        { id: "servo1", name: "SG90 Servo", kind: "servo" },
+      ],
+      wires: [
+        { from: "bat.POS", to: "servo1.VCC" },
+        { from: "bat.NEG", to: "servo1.GND" },
+      ],
+    });
+
+    const budget = computePowerBudget(diagram);
+    expect(budget.activeSources.some((s) => s.boardId === "bat" && s.kind === "battery")).toBe(true);
+    const batRail = budget.rails.find((r) => r.sourceBoardId === "bat");
+    expect(batRail).toBeDefined();
+    expect(batRail!.limitMa).toBe(200);
+    expect(batRail!.overloadedPeak).toBe(true);
+  });
+
+  it("validates all 8 built-in dev-board MCUs declare hasUsbPower: true", () => {
+    const mcus = listBoardDatabaseEntries().filter((b) => b.spec.kind === "mcu");
+    expect(mcus.length).toBeGreaterThanOrEqual(8);
+    for (const entry of mcus) {
+      expect(entry.electrical?.hasUsbPower).toBe(true);
+      const d = normalizeWiringSpec({
+        title: entry.model,
+        boards: [{ id: "u1", template: entry.id }],
+        wires: [],
+      });
+      expect(boardHasUsbPower(d.boardMap.get("u1")!)).toBe(true);
+    }
+  });
+
+  it("validates examples/simple-led-lamp.json end-to-end (safety, switch, live resistor edit, multimeter)", () => {
+    const filePath = path.resolve(process.cwd(), "examples/simple-led-lamp.json");
+    const rawSpec = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const diagram = normalizeWiringSpec(rawSpec);
+
+    // Zero safety warnings or errors
+    expect(runSafetyChecks(diagram)).toHaveLength(0);
+
+    // Power budget sees the 5V Power Supply as active source
+    const budget = computePowerBudget(diagram);
+    expect(budget.activeSources).toHaveLength(1);
+    expect(budget.activeSources[0]!.kind).toBe("psu");
+
+    // Button OPEN: Red LED lit (~8-9 mA), Green LED off (0 mA)
+    const simOpen = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
+    expect(simOpen.boardStates.led_pwr!.status).toBe("lit");
+    expect(simOpen.boardStates.led_lamp!.active).toBe(false);
+    expect(simOpen.totalCurrentMa).toBeGreaterThan(7);
+    expect(simOpen.totalCurrentMa).toBeLessThan(11);
+
+    // Button CLOSED: Both LEDs lit (~20 mA total)
+    const closedInput = { ...DEFAULT_SIMULATION_INPUT, switchClosed: { sw_lamp: true } };
+    const simClosed = simulateDiagram(diagram, closedInput);
+    expect(simClosed.boardStates.led_lamp!.status).toBe("lit");
+    expect(simClosed.totalCurrentMa).toBeGreaterThan(18);
+    expect(simClosed.totalCurrentMa).toBeLessThan(24);
+
+    // Live inline resistor edit: 220Ω -> 1000Ω lowers current cleanly
+    const dimmedSpec = updateBoardInSpec(rawSpec, "r_lamp", {
+      value: "1kΩ",
+      props: { resistanceOhms: 1000, tolerancePct: 5, powerWatts: 0.25 },
+    });
+    const simDimmed = simulateDiagram(normalizeWiringSpec(dimmedSpec), closedInput);
+    expect(simDimmed.totalCurrentMa).toBeLessThan(simClosed.totalCurrentMa - 6);
+
+    // 2-Probe Multimeter: DC V across PSU = ~5.0V; Power OFF continuity across wire = BEEP
+    const psuPosRef = diagram.boardMap.get("psu")!.pins.find((p) => p.role !== "gnd")!.ref;
+    const psuGndRef = diagram.boardMap.get("psu")!.pins.find((p) => p.role === "gnd")!.ref;
+    const rPwrARef = diagram.boardMap.get("r_pwr")!.pins[0]!.ref;
+    const vRead = measureMultimeter(diagram, simClosed, closedInput, psuPosRef, psuGndRef);
+    expect(vRead.mode).toBe("voltage");
+    expect(vRead.voltageV).toBeCloseTo(5.0, 1);
+
+    const offInput = { ...closedInput, powered: false };
+    const simOff = simulateDiagram(diagram, offInput);
+    const contRead = measureMultimeter(diagram, simOff, offInput, psuPosRef, rPwrARef);
+    expect(contRead.mode).toBe("continuity");
+    expect(contRead.continuity).toBe(true);
+  });
+
+  it("validates 1-cord USB port power on examples/simple-uno-led-button.json and blocks USB-to-GPIO wiring", () => {
+    const filePath = path.resolve(process.cwd(), "examples/simple-uno-led-button.json");
+    const rawSpec = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const diagram = normalizeWiringSpec(rawSpec);
+
+    expect(runSafetyChecks(diagram)).toHaveLength(0);
+
+    // Every built-in MCU has a dedicated usb_power port terminal
+    const mcus = listBoardDatabaseEntries().filter((b) => b.spec.kind === "mcu");
+    for (const entry of mcus) {
+      const d = normalizeWiringSpec({ title: entry.model, boards: [{ id: "m", template: entry.id }], wires: [] });
+      expect(d.boardMap.get("m")!.pins.some((p) => p.role === "usb_power")).toBe(true);
+    }
+
+    // Even with requireExplicitPowerSource: true, the 1-cord USB cable powers the Uno and lights both LEDs!
+    const sim = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      requireExplicitPowerSource: true,
+      gpioDrive: { "uno.D13": "high" },
+    });
+    expect(sim.boardStates.uno!.active).toBe(true);
+    expect(sim.boardStates.led_pwr!.status).toBe("lit");
+    expect(sim.boardStates.led_gpio!.status).toBe("lit");
+    expect(sim.totalCurrentMa).toBeGreaterThan(17);
+
+    // Guardrail blocks wiring a USB cable port directly to a GPIO pin
+    const badWire = evaluateProposedWire(diagram, "usb5v.USB", "uno.D13");
+    expect(badWire.status).toBe("block");
+    expect(badWire.ruleId).toBe("usb-port-mismatch");
+  });
+
+  it("supports 1-cord DC Barrel Adapter powering Arduino Uno R3 DC_IN and blocks barrel-to-USB mismatch", () => {
+    const diagram = normalizeWiringSpec({
+      title: "Uno 9V Barrel Jack",
+      boards: [
+        {
+          id: "dc9v",
+          name: "9V DC Barrel Adapter",
+          kind: "psu",
+          voltage: "9V",
+          props: { outputVoltageV: 9, maxCurrentA: 1 },
+          pins: { right: [{ id: "DC_OUT", label: "DC 9V", role: "barrel_power", voltage: "9V" }] },
+        },
+        { id: "uno", template: "arduino/uno-r3" },
+        { id: "r1", kind: "resistor", props: { resistanceOhms: 330 } },
+        { id: "led1", kind: "led", props: { color: "Red", forwardVoltageV: 2.0, maxCurrentMa: 20 } },
+      ],
+      wires: [
+        { from: "dc9v.DC_OUT", to: "uno.DC_IN" },
+        { from: "uno.5V", to: "r1.A" },
+        { from: "r1.B", to: "led1.A" },
+        { from: "led1.K", to: "uno.GND" },
+      ],
+    });
+
+    expect(runSafetyChecks(diagram)).toHaveLength(0);
+
+    const sim = simulateDiagram(diagram, {
+      ...DEFAULT_SIMULATION_INPUT,
+      requireExplicitPowerSource: true,
+    });
+    expect(sim.boardStates.uno!.active).toBe(true);
+    expect(sim.boardStates.led1!.status).toBe("lit");
+    expect(sim.totalCurrentMa).toBeGreaterThan(7);
+
+    // Blocks plugging a barrel adapter into a USB port or GPIO pin
+    const mismatch = evaluateProposedWire(diagram, "dc9v.DC_OUT", "uno.USB");
+    expect(mismatch.status).toBe("block");
   });
 });

@@ -34,6 +34,8 @@ function resolveLedGlowColor(raw: unknown): string {
 interface BoardLayerProps {
   computed: ComputedDiagram;
   lens: BenchLens;
+  traceMode: boolean;
+  simPowered: boolean;
   activeTrace: NetTraceResult | null;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
@@ -63,6 +65,7 @@ interface BoardLayerProps {
   onConnectPins: (fromRef: string, toRef: string) => boolean;
   onTracePin: (pinRef: string | null) => void;
   onToggleSimSwitch: (boardId: string) => void;
+  onToggleSimMcuUsb: (boardId: string) => void;
   onCycleSimGpio: (pinRef: string) => void;
   onPlaceSimProbePin: (pinRef: string) => void;
 }
@@ -70,6 +73,8 @@ interface BoardLayerProps {
 export function BoardLayer({
   computed,
   lens,
+  traceMode,
+  simPowered,
   activeTrace,
   simulation,
   simInput,
@@ -99,6 +104,7 @@ export function BoardLayer({
   onConnectPins,
   onTracePin,
   onToggleSimSwitch,
+  onToggleSimMcuUsb,
   onCycleSimGpio,
   onPlaceSimProbePin,
 }: BoardLayerProps) {
@@ -120,16 +126,20 @@ export function BoardLayer({
         const badgeX = (hasDatasheet ? infoBtnX : editBtnX) - badgeWidth - 6;
 
         const traceDimmed =
-          lens === "trace" && activeTrace !== null && !activeTrace.boardIds.has(board.id);
+          traceMode && activeTrace !== null && !activeTrace.boardIds.has(board.id);
         const filterDimmed =
           lens === "workbench" &&
+          !traceMode &&
           activeFilterBoardIds !== null &&
           !activeFilterBoardIds.has(board.id);
         const boardOpacity = traceDimmed ? 0.3 : filterDimmed ? 0.18 : 1;
         const isSelected = selectedBoardIds.has(board.id);
-        const simBoard = lens === "simulate" ? simulation?.boardStates[board.id] : undefined;
+        const simBoard =
+          lens === "workbench" && simPowered ? simulation?.boardStates[board.id] : undefined;
         const isSimSwitchable =
-          lens === "simulate" && (board.kind === "button" || board.kind === "switch");
+          lens === "workbench" &&
+          simPowered &&
+          (board.kind === "button" || board.kind === "switch");
 
         const dragOff = dragOffsets?.[board.id];
         const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
@@ -146,9 +156,6 @@ export function BoardLayer({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              if (isSimSwitchable) {
-                onToggleSimSwitch(board.id);
-              }
             }}
           >
             {isSelected && (
@@ -527,19 +534,23 @@ export function BoardLayer({
                     : 5.2;
 
               const isSimGpioPin =
-                lens === "simulate" &&
+                lens === "workbench" &&
+                simPowered &&
                 !probeMode &&
+                !traceMode &&
                 board.kind === "mcu" &&
                 pp.pin.role !== "gnd" &&
                 pp.pin.role !== "power_3v3" &&
                 pp.pin.role !== "power_5v" &&
-                pp.pin.role !== "power_vin";
+                pp.pin.role !== "power_vin" &&
+                pp.pin.role !== "usb_power" &&
+                pp.pin.role !== "barrel_power";
               const gpioDrive =
-                lens === "simulate" && board.kind === "mcu"
+                lens === "workbench" && simPowered && board.kind === "mcu"
                   ? simInput.gpioDrive[pp.pin.ref]
                   : undefined;
-              const isProbeRed = lens === "simulate" && probeRedPin === pp.pin.ref;
-              const isProbeBlack = lens === "simulate" && probeBlackPin === pp.pin.ref;
+              const isProbeRed = lens === "workbench" && probeMode && probeRedPin === pp.pin.ref;
+              const isProbeBlack = lens === "workbench" && probeMode && probeBlackPin === pp.pin.ref;
 
               const labelText = pp.pin.row
                 ? `${pp.pin.label} [${pp.pin.row}]`
@@ -553,11 +564,9 @@ export function BoardLayer({
                   style={{
                     cursor: targetBlocked
                       ? "not-allowed"
-                      : lens === "trace" || isSimGpioPin || (lens === "simulate" && probeMode)
+                      : traceMode || probeMode
                         ? "pointer"
-                        : lens === "simulate"
-                          ? "default"
-                          : "crosshair",
+                        : "crosshair",
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseEnter={() => onHoverPin(pp.pin)}
@@ -565,25 +574,24 @@ export function BoardLayer({
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (lens === "simulate") return;
                     onSetWiringFrom(null);
                     onEditPin(board.id, pp.pin.id);
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (lens === "trace") {
+                    if (lens !== "workbench") return;
+                    if (probeMode) {
+                      onPlaceSimProbePin(pp.pin.ref);
+                      return;
+                    }
+                    if (traceMode) {
                       onTracePin(pp.pin.ref);
                       return;
                     }
-                    if (lens === "simulate") {
-                      if (probeMode) {
-                        onPlaceSimProbePin(pp.pin.ref);
-                        return;
-                      }
-                      if (isSimGpioPin) onCycleSimGpio(pp.pin.ref);
+                    if (simPowered && e.shiftKey && isSimGpioPin) {
+                      onCycleSimGpio(pp.pin.ref);
                       return;
                     }
-                    if (lens !== "workbench") return;
                     if (!wiringFromRef) {
                       onSetWiringFrom(pp.pin.ref, { x: pp.x, y: pp.y });
                     } else if (wiringFromRef === pp.pin.ref) {
@@ -664,17 +672,113 @@ export function BoardLayer({
                     </g>
                   )}
 
-                  {/* Main pin pad / contact hole */}
+                  {/* Main pin pad / contact hole (rounded metallic rectangle for USB port, circle for header pins) */}
                   {!gpioDrive && !isProbeRed && !isProbeBlack && (
-                    <circle
-                      class="jb-pin-pad"
-                      cx={pp.x}
-                      cy={pp.y}
-                      r={pinRadius}
-                      fill={pinFill}
-                      stroke={pinStroke}
-                      stroke-width="2.2"
-                    />
+                    pp.pin.role === "usb_power" ? (() => {
+                      const isHoriz = pp.pin.side === "top" || pp.pin.side === "bottom";
+                      const w = isHoriz ? 18 : 11;
+                      const h = isHoriz ? 11 : 18;
+                      const jackFill =
+                        targetBlocked
+                          ? "#EF4444"
+                          : targetWarn
+                            ? "#F59E0B"
+                            : targetReady || isWiringSource
+                              ? "#10B981"
+                              : isHovered || isHighlighted
+                                ? "#38BDF8"
+                                : theme === "light"
+                                  ? "#E2E8F0"
+                                  : "#334155";
+                      const jackStroke =
+                        targetBlocked || targetWarn || targetReady || isWiringSource || isHovered || isHighlighted
+                          ? "#FFFFFF"
+                          : theme === "light"
+                            ? "#475569"
+                            : "#CBD5E1";
+                      return (
+                        <g class="jb-pin-pad">
+                          <rect
+                            x={pp.x - w / 2}
+                            y={pp.y - h / 2}
+                            width={w}
+                            height={h}
+                            rx="3"
+                            fill={jackFill}
+                            stroke={jackStroke}
+                            stroke-width="1.8"
+                          />
+                          {/* Inner USB receptacle tongue */}
+                          <line
+                            x1={isHoriz ? pp.x - 5 : pp.x}
+                            y1={isHoriz ? pp.y : pp.y - 5}
+                            x2={isHoriz ? pp.x + 5 : pp.x}
+                            y2={isHoriz ? pp.y : pp.y + 5}
+                            stroke={theme === "light" ? "#1E293B" : "#F8FAFC"}
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            opacity="0.8"
+                          />
+                        </g>
+                      );
+                    })() : pp.pin.role === "barrel_power" ? (() => {
+                      const barrelFill =
+                        targetBlocked
+                          ? "#EF4444"
+                          : targetWarn
+                            ? "#F59E0B"
+                            : targetReady || isWiringSource
+                              ? "#10B981"
+                              : isHovered || isHighlighted
+                                ? "#38BDF8"
+                                : theme === "light"
+                                  ? "#334155"
+                                  : "#1E293B";
+                      const barrelStroke =
+                        targetBlocked || targetWarn || targetReady || isWiringSource || isHovered || isHighlighted
+                          ? "#FFFFFF"
+                          : theme === "light"
+                            ? "#64748B"
+                            : "#CBD5E1";
+                      return (
+                        <g class="jb-pin-pad">
+                          {/* Larger coaxial metallic outer barrel sleeve */}
+                          <circle
+                            cx={pp.x}
+                            cy={pp.y}
+                            r="8.2"
+                            fill={barrelFill}
+                            stroke={barrelStroke}
+                            stroke-width="2"
+                          />
+                          {/* Inner coaxial sleeve recess */}
+                          <circle
+                            cx={pp.x}
+                            cy={pp.y}
+                            r="4.6"
+                            fill="#09090B"
+                            opacity="0.72"
+                          />
+                          {/* Center positive metallic pin */}
+                          <circle
+                            cx={pp.x}
+                            cy={pp.y}
+                            r="2.1"
+                            fill="#F8FAFC"
+                          />
+                        </g>
+                      );
+                    })() : (
+                      <circle
+                        class="jb-pin-pad"
+                        cx={pp.x}
+                        cy={pp.y}
+                        r={pinRadius}
+                        fill={pinFill}
+                        stroke={pinStroke}
+                        stroke-width="2.2"
+                      />
+                    )
                   )}
 
                   {isFrameless ? (() => {
@@ -782,8 +886,8 @@ export function BoardLayer({
               );
             })}
 
-            {/* Live DC Simulation visual overlays (LED glow, burnt alert, switch pill, live readout) */}
-            {lens === "simulate" && simBoard && (() => {
+            {/* Live DC Simulation visual overlays (LED glow, burnt alert, switch pill, USB 5V plug, live readout) */}
+            {lens === "workbench" && simPowered && simBoard && (() => {
               const cx = rect.x + rect.width / 2;
               const isLed = board.kind === "led";
               const ledGlowY = rect.y + 21;
@@ -807,12 +911,16 @@ export function BoardLayer({
                   board.template === "songle/relay-1ch-5v" ||
                   board.kind === "mcu");
 
-              const pillText = simBoard.detail ?? "";
+              const pillText = isSimSwitchable
+                ? simBoard.active
+                  ? "ON"
+                  : "OFF"
+                : simBoard.detail ?? "";
               const pillW = Math.max(42, pillText.length * 6.4 + 14);
               const hasTopPins = pb.pins.some((p) => p.pin.side === "top");
               const isBottomOnlyLed =
                 isLed && pb.pins.length > 0 && pb.pins.every((p) => p.pin.side === "bottom");
-              const pillY = hasTopPins || isBottomOnlyLed ? rect.y - 26 : rect.y - 14;
+              const pillY = hasTopPins || isBottomOnlyLed ? rect.y - 30 : rect.y - 14;
               const pillBg = isDanger
                 ? "#DC2626"
                 : isWarn
@@ -826,7 +934,7 @@ export function BoardLayer({
                       : "#334155";
 
               return (
-                <g style={{ pointerEvents: isSimSwitchable ? "auto" : "none" }}>
+                <g style={{ pointerEvents: "none" }}>
                   {/* Glowing LED radial aura centered on the LED dome */}
                   {isLit && (
                     <g style={{ pointerEvents: "none" }}>
@@ -869,12 +977,25 @@ export function BoardLayer({
                     />
                   )}
 
-                  {/* Compact live status pill */}
+                  {/* Compact live status pill (clickable on switches/buttons!) */}
                   {showBadge && (
                     <g
-                      style={{ cursor: isSimSwitchable ? "pointer" : "default" }}
+                      style={{
+                        pointerEvents: isSimSwitchable ? "auto" : "none",
+                        cursor: isSimSwitchable ? "pointer" : "default",
+                      }}
                       class={isDanger ? "jb-sim-pulse" : undefined}
+                      onPointerDown={isSimSwitchable ? (e) => e.stopPropagation() : undefined}
+                      onClick={
+                        isSimSwitchable
+                          ? (e) => {
+                              e.stopPropagation();
+                              onToggleSimSwitch(board.id);
+                            }
+                          : undefined
+                      }
                     >
+                      {isSimSwitchable && <title>Click to toggle switch ON (Closed) / OFF (Open)</title>}
                       <rect
                         x={cx - pillW / 2}
                         y={pillY}

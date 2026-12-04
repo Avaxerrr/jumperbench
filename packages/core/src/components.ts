@@ -408,6 +408,64 @@ export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = [
     },
   },
   {
+    templateId: "usb-5v-power",
+    category: "power",
+    label: "USB 5V Power",
+    shortDesc: "1-cord USB cable supply (5V 500mA)",
+    defaultValue: "5V 0.5A",
+    spec: {
+      name: "USB 5V Power",
+      subtitle: "USB Cable · 5V 500mA",
+      kind: "psu",
+      voltage: "5V",
+      value: "5V 0.5A",
+      props: {
+        outputVoltageV: 5,
+        maxCurrentA: 0.5,
+      },
+      pins: {
+        right: [
+          {
+            id: "USB",
+            label: "USB 5V",
+            role: "usb_power",
+            voltage: "5V",
+            aliases: ["USB_PWR", "V5", "VOUT", "5V"],
+          },
+        ],
+      },
+    },
+  },
+  {
+    templateId: "dc-barrel-9v",
+    category: "power",
+    label: "DC Barrel Adapter (9V)",
+    shortDesc: "1-cord DC barrel plug (7–12V 1A)",
+    defaultValue: "9V 1A",
+    spec: {
+      name: "9V DC Barrel Adapter",
+      subtitle: "Wall Adapter · 9V 1A",
+      kind: "psu",
+      voltage: "9V",
+      value: "9V 1A",
+      props: {
+        outputVoltageV: 9,
+        maxCurrentA: 1,
+      },
+      pins: {
+        right: [
+          {
+            id: "DC_OUT",
+            label: "DC 9V",
+            role: "barrel_power",
+            voltage: "9V",
+            aliases: ["BARREL", "DC_IN", "VOUT"],
+          },
+        ],
+      },
+    },
+  },
+  {
     templateId: "psu-5v",
     category: "power",
     label: "5V Power Supply",

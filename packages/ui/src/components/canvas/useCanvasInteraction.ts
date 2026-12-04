@@ -14,7 +14,10 @@ interface UseCanvasInteractionOptions {
   lens: BenchLens;
   effectiveDragLocked: boolean;
   selectedWireId: string | null;
+  selectedBoardIds: Set<string>;
+  setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   focusBoardRequest?: { boardId: string; seq: number } | null;
+  onSelectSingleBoard?: (boardId: string) => void;
   onMoveBoards: (moves: Record<string, Point>, persistNow?: boolean) => void;
   onDeleteBoards: (boardIds: string[]) => void;
   onFlipBoard: (boardId: string) => void;
@@ -22,6 +25,9 @@ interface UseCanvasInteractionOptions {
   onBreakWires: (wireIds: string[]) => void;
   onOpenAddPart: () => void;
   onToggleShortcuts: () => void;
+  onToggleSimPower?: () => void;
+  onToggleProbeMode?: () => void;
+  onToggleTraceMode?: () => void;
 }
 
 function rectsIntersect(a: Rect, b: Rect): boolean {
@@ -41,7 +47,10 @@ export function useCanvasInteraction({
   lens,
   effectiveDragLocked,
   selectedWireId,
+  selectedBoardIds,
+  setSelectedBoardIds,
   focusBoardRequest,
+  onSelectSingleBoard,
   onMoveBoards,
   onDeleteBoards,
   onFlipBoard,
@@ -49,13 +58,15 @@ export function useCanvasInteraction({
   onBreakWires,
   onOpenAddPart,
   onToggleShortcuts,
+  onToggleSimPower,
+  onToggleProbeMode,
+  onToggleTraceMode,
 }: UseCanvasInteractionOptions) {
   const [zoom, setZoom] = useState(() => savedViewport?.zoom ?? 1);
   const [pan, setPan] = useState(() => savedViewport?.pan ?? { x: 0, y: 0 });
   // Figma / KiCad / Blender standard: Left-drag selects by default; Space/Middle/Right-drag pans!
   const [toolMode, setToolMode] = useState<CanvasToolMode>("select");
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [selectedBoardIds, setSelectedBoardIds] = useState<Set<string>>(() => new Set());
   const [marqueeRect, setMarqueeRect] = useState<Rect | null>(null);
   const [knifeTrail, setKnifeTrail] = useState<Point[] | null>(null);
   const [knifeHitWireIds, setKnifeHitWireIds] = useState<Set<string>>(() => new Set());
@@ -377,6 +388,21 @@ export function useCanvasInteraction({
         setToolMode("pan");
         return;
       }
+      if (lower === "p" && lens === "workbench" && onToggleSimPower) {
+        e.preventDefault();
+        onToggleSimPower();
+        return;
+      }
+      if (lower === "m" && lens === "workbench" && onToggleProbeMode) {
+        e.preventDefault();
+        onToggleProbeMode();
+        return;
+      }
+      if (lower === "t" && lens === "workbench" && onToggleTraceMode) {
+        e.preventDefault();
+        onToggleTraceMode();
+        return;
+      }
       if (lower === "f" || e.key === "Home" || (e.shiftKey && e.key === "!")) {
         e.preventDefault();
         fitToCircuit();
@@ -401,9 +427,13 @@ export function useCanvasInteraction({
     onDeleteBoards,
     onFlipBoard,
     onOpenAddPart,
+    onToggleProbeMode,
     onToggleShortcuts,
+    onToggleSimPower,
+    onToggleTraceMode,
     selectedBoardIds,
     selectedWireId,
+    setSelectedBoardIds,
     wiringFromRef,
   ]);
 
@@ -656,6 +686,9 @@ export function useCanvasInteraction({
     if (!activeSelection.has(boardId)) {
       activeSelection = new Set([boardId]);
       setSelectedBoardIds(activeSelection);
+      onSelectSingleBoard?.(boardId);
+    } else if (activeSelection.size === 1) {
+      onSelectSingleBoard?.(boardId);
     }
 
     if (effectiveDragLocked) return;

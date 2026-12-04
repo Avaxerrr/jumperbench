@@ -12,6 +12,8 @@ import type { BenchLens } from "../../state/useBenchLenses.js";
 interface WireLayerProps {
   computed: ComputedDiagram;
   lens: BenchLens;
+  traceMode: boolean;
+  simPowered: boolean;
   activeTrace: NetTraceResult | null;
   simulation: SimulationResult | null;
   dragOffsets: Record<string, Point> | null;
@@ -40,6 +42,8 @@ interface WireLayerProps {
 export function WireLayer({
   computed,
   lens,
+  traceMode,
+  simPowered,
   activeTrace,
   simulation,
   dragOffsets,
@@ -70,9 +74,9 @@ export function WireLayer({
         const inTab = visibleWireIds.has(rw.wire.id);
         const isTraced = activeTrace ? activeTrace.wireIds.has(rw.wire.id) : false;
         const isIsolated =
-          lens === "trace" ? isTraced : focusWireId === rw.wire.id;
+          traceMode ? isTraced : focusWireId === rw.wire.id;
         const isDimmed =
-          lens === "trace"
+          traceMode
             ? activeTrace !== null && !isTraced
             : !inTab || (focusWireId !== null && !isIsolated);
 
@@ -80,8 +84,21 @@ export function WireLayer({
         const isError = errorWireIds.has(rw.wire.id);
         const isKnifeHit = knifeHitWireIds.has(rw.wire.id);
 
+        const fromPinObj = computed.diagram.pinMap.get(rw.wire.fromRef);
+        const toPinObj = computed.diagram.pinMap.get(rw.wire.toRef);
+        const isUsbCable =
+          fromPinObj?.role === "usb_power" && toPinObj?.role === "usb_power";
+        const isBarrelCable =
+          fromPinObj?.role === "barrel_power" && toPinObj?.role === "barrel_power";
+        const isThickCord = isUsbCable || isBarrelCable;
+
         const resolved = resolveWireColor(
-          colorOverrides[rw.wire.stableKey] ?? rw.wire.color,
+          colorOverrides[rw.wire.stableKey] ??
+            (isUsbCable && !rw.wire.color
+              ? "usb"
+              : isBarrelCable && !rw.wire.color
+                ? "barrel"
+                : rw.wire.color),
           [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
           theme,
           idx,
@@ -103,28 +120,24 @@ export function WireLayer({
           }
         }
 
-        const simWire = lens === "simulate" ? simulation?.wireStates[rw.wire.id] : undefined;
-        const simEnergized = Boolean(simulation?.powered && simWire?.energized && simWire.direction !== 0);
+        const simWire = lens === "workbench" && simPowered ? simulation?.wireStates[rw.wire.id] : undefined;
+        const simEnergized = Boolean(simPowered && simulation?.powered && simWire?.energized && simWire.direction !== 0);
         const simFlowDuration = simEnergized && simWire
           ? `${Math.max(0.28, Math.min(2.2, 1.35 / Math.pow(Math.max(0.2, simWire.currentMa) / 5, 0.45))).toFixed(2)}s`
           : undefined;
 
         const opacity =
-          lens === "trace"
+          traceMode
             ? isDimmed
               ? 0.12
               : 1
-            : lens === "simulate"
-              ? !simulation?.powered
-                ? 0.72
-                : 1
-              : !inTab
-                ? 0.08
-                : isDimmed
-                  ? 0.14
-                  : isWired && !isIsolated
-                    ? 0.55
-                    : 1;
+            : !inTab
+              ? 0.08
+              : isDimmed
+                ? 0.14
+                : lens === "build" && isWired && !isIsolated
+                  ? 0.55
+                  : 1;
 
         return (
           <g
@@ -135,15 +148,14 @@ export function WireLayer({
               transition: "opacity 0.14s ease",
             }}
             onMouseEnter={() => {
-              if (lens === "workbench" || lens === "simulate") onHoverWire(rw.wire.id);
+              if (lens === "workbench") onHoverWire(rw.wire.id);
             }}
             onMouseLeave={() => {
-              if (lens === "workbench" || lens === "simulate") onHoverWire(null);
+              if (lens === "workbench") onHoverWire(null);
             }}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (lens === "simulate") return;
               if ((e.ctrlKey || e.metaKey) && lens === "workbench") {
                 onBreakWire(rw.wire.id);
                 return;
@@ -153,8 +165,7 @@ export function WireLayer({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              if (lens === "simulate") return;
-              if (lens === "trace") {
+              if (traceMode) {
                 onTracePin(rw.wire.fromRef);
                 return;
               }
@@ -174,7 +185,7 @@ export function WireLayer({
             }}
             onDblClick={(e) => {
               e.stopPropagation();
-              if (lens !== "trace" && lens !== "simulate") onOpenWireActions(rw.wire.id);
+              if (!traceMode) onOpenWireActions(rw.wire.id);
             }}
           >
             {/* Generous invisible hit area */}
@@ -191,7 +202,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={bg}
-              stroke-width={isIsolated ? 9.5 : 7.5}
+              stroke-width={isIsolated ? 10 : isThickCord ? 9.5 : 7.5}
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -200,7 +211,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#EF4444" : isTraced ? "#F59E0B" : resolved.casing}
-              stroke-width={isKnifeHit || isIsolated ? 6.8 : 5}
+              stroke-width={isKnifeHit || isIsolated ? 7.2 : isThickCord ? 6.8 : 5}
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -209,7 +220,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#FCA5A5" : resolved.stroke}
-              stroke-width={isKnifeHit || isIsolated ? 4.4 : 3.2}
+              stroke-width={isKnifeHit || isIsolated ? 4.6 : isThickCord ? 4.4 : 3.2}
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-dasharray={isKnifeHit ? "6 4" : isError ? "8 4" : undefined}
@@ -237,16 +248,16 @@ export function WireLayer({
         const inTab = visibleWireIds.has(rw.wire.id);
         if (!inTab) return null;
         const isIsolated =
-          lens === "trace"
+          traceMode
             ? activeTrace?.wireIds.has(rw.wire.id) ?? false
             : focusWireId === rw.wire.id;
         const isDimmed =
-          lens === "trace"
+          traceMode
             ? activeTrace !== null && !isIsolated
             : focusWireId !== null && !isIsolated;
         const isError = errorWireIds.has(rw.wire.id);
         const isWarn = warnWireIds.has(rw.wire.id);
-        const isWired = wiredKeys.has(rw.wire.stableKey);
+        const isWired = lens === "build" && wiredKeys.has(rw.wire.stableKey);
 
         if (!isError && !isWarn && !isWired) return null;
 

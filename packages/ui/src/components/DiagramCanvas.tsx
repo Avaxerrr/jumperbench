@@ -45,6 +45,8 @@ interface DiagramCanvasProps {
   onViewportChange: (viewport: BenchViewport) => void;
   computed: ComputedDiagram;
   lens: BenchLens;
+  traceMode: boolean;
+  simPowered: boolean;
   buildActiveWireId: string | null;
   activeTrace: NetTraceResult | null;
   traceThroughPassives: boolean;
@@ -57,6 +59,8 @@ interface DiagramCanvasProps {
   visibleWireIds: Set<string>;
   hoveredWireId: string | null;
   selectedWireId: string | null;
+  selectedBoardIds: Set<string>;
+  setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   wiredKeys: Set<string>;
   colorOverrides: Record<string, string>;
   layoutLocked: boolean;
@@ -69,6 +73,7 @@ interface DiagramCanvasProps {
   palette: UiPalette;
   onHoverWire: (wireId: string | null) => void;
   onSelectWire: (wireId: string | null) => void;
+  onSelectSingleBoard: (boardId: string) => void;
   onOpenWireActions: (wireId: string) => void;
   onQuickToggleWired: (stableKey: string) => void;
   onMoveBoards: (moves: Record<string, Point>, persistNow?: boolean) => void;
@@ -87,8 +92,13 @@ interface DiagramCanvasProps {
   onEditPin: (boardId: string, pinId: string) => void;
   onConnectPins: (fromRef: string, toRef: string) => boolean;
   onTracePin: (pinRef: string | null) => void;
+  onExitTraceMode: () => void;
   onToggleTraceThroughPassives: () => void;
+  onToggleSimPower: () => void;
+  onToggleProbeMode: () => void;
+  onToggleTraceMode: () => void;
   onToggleSimSwitch: (boardId: string) => void;
+  onToggleSimMcuUsb: (boardId: string) => void;
   onCycleSimGpio: (pinRef: string) => void;
   onPlaceSimProbePin: (pinRef: string) => void;
 }
@@ -99,6 +109,8 @@ export function DiagramCanvas({
   onViewportChange,
   computed,
   lens,
+  traceMode,
+  simPowered,
   buildActiveWireId,
   activeTrace,
   traceThroughPassives,
@@ -111,6 +123,8 @@ export function DiagramCanvas({
   visibleWireIds,
   hoveredWireId,
   selectedWireId,
+  selectedBoardIds,
+  setSelectedBoardIds,
   wiredKeys,
   colorOverrides,
   layoutLocked,
@@ -123,6 +137,7 @@ export function DiagramCanvas({
   palette,
   onHoverWire,
   onSelectWire,
+  onSelectSingleBoard,
   onOpenWireActions,
   onQuickToggleWired,
   onMoveBoards,
@@ -141,8 +156,13 @@ export function DiagramCanvas({
   onEditPin,
   onConnectPins,
   onTracePin,
+  onExitTraceMode,
   onToggleTraceThroughPassives,
+  onToggleSimPower,
+  onToggleProbeMode,
+  onToggleTraceMode,
   onToggleSimSwitch,
+  onToggleSimMcuUsb,
   onCycleSimGpio,
   onPlaceSimProbePin,
 }: DiagramCanvasProps) {
@@ -176,7 +196,10 @@ export function DiagramCanvas({
     lens,
     effectiveDragLocked,
     selectedWireId,
+    selectedBoardIds,
+    setSelectedBoardIds,
     focusBoardRequest,
+    onSelectSingleBoard,
     onMoveBoards,
     onDeleteBoards,
     onFlipBoard,
@@ -184,6 +207,9 @@ export function DiagramCanvas({
     onBreakWires,
     onOpenAddPart,
     onToggleShortcuts,
+    onToggleSimPower,
+    onToggleProbeMode,
+    onToggleTraceMode,
   });
 
   const bg =
@@ -215,7 +241,7 @@ export function DiagramCanvas({
   const focusWireId =
     lens === "build"
       ? buildActiveWireId
-      : lens === "trace"
+      : traceMode
         ? null
         : selectedWireId ?? hoveredWireId;
 
@@ -312,7 +338,7 @@ export function DiagramCanvas({
         if (!interaction.wasDragged()) {
           if (interaction.wiringFromRef) interaction.setWiringFromRef(null);
           else if (interaction.selectedBoardIds.size > 0) interaction.clearBoardSelection();
-          else if (lens === "trace" && activeTrace) onTracePin(null);
+          else if (traceMode && activeTrace) onTracePin(null);
           else if (selectedWireId) onSelectWire(null);
         }
       }}
@@ -356,13 +382,13 @@ export function DiagramCanvas({
         );
       })()}
 
-      {lens === "trace" && (
+      {lens === "workbench" && traceMode && (
         <div class="jb-trace-bar" onClick={(e) => e.stopPropagation()}>
           <IconZap size={14} style={{ color: "#f59e0b" }} />
           <span>
             {activeTrace
               ? `Traced ${activeTrace.startPinRef}: ${activeTrace.wireIds.size} wire(s), ${activeTrace.pinRefs.size} pin(s)`
-              : "Trace Mode: Click any pin hole or wire to highlight its electrical net"}
+              : "Trace Net: Click any pin hole or wire to highlight its electrical path"}
           </span>
           <label
             style={{
@@ -390,6 +416,15 @@ export function DiagramCanvas({
               Clear
             </button>
           )}
+          <button
+            type="button"
+            class="jb-btn jb-btn-ghost jb-btn-icon-sm"
+            onClick={onExitTraceMode}
+            title="Exit Trace Net tool"
+            aria-label="Exit Trace Net tool"
+          >
+            <IconX size={13} />
+          </button>
         </div>
       )}
 
@@ -407,6 +442,8 @@ export function DiagramCanvas({
           <WireLayer
             computed={computed}
             lens={lens}
+            traceMode={traceMode}
+            simPowered={simPowered}
             activeTrace={activeTrace}
             simulation={simulation}
             dragOffsets={interaction.dragOffsets}
@@ -435,6 +472,8 @@ export function DiagramCanvas({
           <BoardLayer
             computed={computed}
             lens={lens}
+            traceMode={traceMode}
+            simPowered={simPowered}
             activeTrace={activeTrace}
             simulation={simulation}
             simInput={simInput}
@@ -467,6 +506,7 @@ export function DiagramCanvas({
             onConnectPins={onConnectPins}
             onTracePin={onTracePin}
             onToggleSimSwitch={onToggleSimSwitch}
+            onToggleSimMcuUsb={onToggleSimMcuUsb}
             onCycleSimGpio={onCycleSimGpio}
             onPlaceSimProbePin={onPlaceSimProbePin}
           />
@@ -505,6 +545,9 @@ export function DiagramCanvas({
       <CanvasTooltip
         computed={computed}
         lens={lens}
+        traceMode={traceMode}
+        probeMode={probeMode}
+        simPowered={simPowered}
         simulation={simulation}
         simInput={simInput}
         hoveredPin={hoveredPin}

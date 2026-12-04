@@ -11,7 +11,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "ESP32-S3-WROOM-1-N16R8",
     datasheetUrl: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/",
     silkscreenModel: "ESP32-S3-WROOM-1",
-    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 } },
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "ESP32-S3-DevKitC-1 (N16R8)",
       subtitle: "16MB Flash · 8MB PSRAM · Dual USB-C",
@@ -66,6 +66,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GPIO19", "19", { role: "gpio", aliases: ["IO19", "USB_D-"] }),
           pin("GND_R2", "GND", { role: "gnd" }),
           pin("GND_R3", "GND", { role: "gnd" }),
+        ],
+        bottom: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
         ],
       },
     },
@@ -145,7 +148,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "113991054",
     datasheetUrl: "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/",
     silkscreenModel: "XIAO-ESP32C3",
-    electrical: { typicalMa: 50, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
+    electrical: { typicalMa: 50, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "Seeed XIAO ESP32-C3",
       subtitle: "RISC-V · Wi-Fi/BLE · 14 Pads",
@@ -170,6 +173,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("D9", "D9", { role: "spi_miso", aliases: ["MISO", "GPIO9", "IO9"] }),
           pin("D8", "D8", { role: "spi_sck", aliases: ["SCK", "GPIO8", "IO8"] }),
           pin("D7", "D7", { role: "uart_rx", aliases: ["RX", "GPIO20", "IO20"] }),
+        ],
+        top: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
         ],
       },
     },
@@ -222,7 +228,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "113991114",
     datasheetUrl: "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/",
     silkscreenModel: "XIAO-ESP32S3",
-    electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
+    electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "Seeed XIAO ESP32-S3",
       subtitle: "Dual-Core · 8MB PSRAM · 14 Pads",
@@ -247,6 +253,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("D9", "D9", { role: "spi_miso", aliases: ["MISO", "GPIO8", "IO8"] }),
           pin("D8", "D8", { role: "spi_sck", aliases: ["SCK", "GPIO7", "IO7"] }),
           pin("D7", "D7", { role: "uart_rx", aliases: ["RX", "GPIO44", "IO44"] }),
+        ],
+        top: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
         ],
       },
     },
@@ -297,7 +306,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "A000066",
     datasheetUrl: "https://docs.arduino.cc/hardware/uno-rev3/",
     silkscreenModel: "UNO R3",
-    electrical: { typicalMa: 45, peakMa: 50, railOutputMaxMa: { "3v3": 50, "5v": 450 } },
+    electrical: { typicalMa: 45, peakMa: 50, railOutputMaxMa: { "3v3": 50, "5v": 450 }, hasUsbPower: true },
     spec: {
       name: "Arduino Uno R3",
       subtitle: "ATmega328P · 5V Logic",
@@ -337,6 +346,10 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("D2", "D2", { role: "gpio", aliases: ["INT0", "PD2"] }),
           pin("D1", "D1 (TX)", { role: "uart_tx", aliases: ["TX", "PD1"] }),
           pin("D0", "D0 (RX)", { role: "uart_rx", aliases: ["RX", "PD0"] }),
+        ],
+        top: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-B power port (plug 1 USB cable here)" }),
+          pin("DC_IN", "DC IN", { role: "barrel_power", voltage: "7V-12V", aliases: ["BARREL", "DC_JACK"], note: "7–12V DC Barrel Jack (plug 1 DC barrel adapter here)" }),
         ],
       },
     },
@@ -399,7 +412,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "SC0915",
     datasheetUrl: "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
     silkscreenModel: "RP2040",
-    electrical: { typicalMa: 25, peakMa: 90, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
+    electrical: { typicalMa: 25, peakMa: 90, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "Raspberry Pi Pico",
       subtitle: "RP2040 · 3.3V · 40+3 Pads",
@@ -450,6 +463,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GND_23", "GND", { role: "gnd" }),
           pin("GP17", "GP17", { role: "spi_cs", aliases: ["SPI0_CS", "I2C0_SCL", "UART0_RX"] }),
           pin("GP16", "GP16", { role: "spi_miso", aliases: ["SPI0_RX", "I2C0_SDA", "UART0_TX"] }),
+        ],
+        top: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V Micro-USB power port (plug 1 USB cable here)" }),
         ],
         bottom: [
           pin("SWCLK", "SWCLK", { role: "other" }),
@@ -524,7 +540,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "A000005",
     datasheetUrl: "https://docs.arduino.cc/hardware/nano/",
     silkscreenModel: "NANO V3",
-    electrical: { typicalMa: 25, peakMa: 40, railOutputMaxMa: { "3v3": 50, "5v": 450 } },
+    electrical: { typicalMa: 25, peakMa: 40, railOutputMaxMa: { "3v3": 50, "5v": 450 }, hasUsbPower: true },
     spec: {
       name: "Arduino Nano V3",
       subtitle: "ATmega328P · 5V · 30-Pin",
@@ -565,6 +581,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("RST", "RST", { role: "other" }),
           pin("RX0", "RX0", { role: "uart_rx", aliases: ["D0", "RX"] }),
           pin("TX1", "TX1", { role: "uart_tx", aliases: ["D1", "TX"] }),
+        ],
+        top: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V Mini-USB power port (plug 1 USB cable here)" }),
         ],
       },
     },
@@ -622,7 +641,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     sku: "ESP-WROOM-32",
     datasheetUrl: "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
     silkscreenModel: "ESP-WROOM-32",
-    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 } },
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "ESP32 DevKit V1 (30-Pin)",
       subtitle: "WROOM-32 · 3.3V · Wi-Fi/BT",
@@ -663,6 +682,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GPIO15", "D15", { role: "gpio", aliases: ["IO15", "D15"] }),
           pin("GND", "GND", { role: "gnd" }),
           pin("3V3", "3V3", { role: "power_3v3", voltage: "3.3V" }),
+        ],
+        bottom: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V Micro-USB power port (plug 1 USB cable here)" }),
         ],
       },
     },
@@ -716,7 +738,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     model: "ESP32-C3 SuperMini",
     revision: "Rev 1.0 · 16-Pin",
     silkscreenModel: "ESP32-C3",
-    electrical: { typicalMa: 45, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 } },
+    electrical: { typicalMa: 45, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "ESP32-C3 SuperMini",
       subtitle: "RISC-V · 16-Pin · USB-C",
@@ -743,6 +765,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GPIO2", "2", { role: "analog", aliases: ["IO2", "A2"], note: "Strapping pin (keep HIGH at boot)" }),
           pin("GPIO1", "1", { role: "analog", aliases: ["IO1", "A1"] }),
           pin("GPIO0", "0", { role: "analog", aliases: ["IO0", "A0"] }),
+        ],
+        bottom: [
+          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
         ],
       },
     },
