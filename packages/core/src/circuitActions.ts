@@ -12,7 +12,8 @@ import type {
 import { getDefaultPinsForKind } from "./components.js";
 import { formatValueFromProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
-import { parsePinRef } from "./schema.js";
+import { normalizeWiringSpec, parsePinRef } from "./schema.js";
+import { canSwapComponentPolarity } from "./componentSettings.js";
 
 function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
   return JSON.parse(JSON.stringify(spec)) as WiringSpecInput;
@@ -116,6 +117,24 @@ export function flipBoardPinsInSpec(
   return next;
 }
 
+/** Exchange the two terminal slots, including terminals sharing a top/bottom/side row. */
+export function swapComponentPolarityInSpec(spec: WiringSpecInput, boardId: string): WiringSpecInput {
+  const target = spec.boards.find((board) => board.id === boardId);
+  if (!target) return spec;
+  const normalized = normalizeWiringSpec({ title: spec.title, boards: [target], wires: [] }).boards[0];
+  if (!normalized || !canSwapComponentPolarity(normalized)) return spec;
+  const next = cloneSpec(spec);
+  const board = next.boards.find((item) => item.id === boardId)!;
+  const pins = ensureBoardPins(board);
+  const slots = (["left", "right", "top", "bottom"] as const).flatMap((side) =>
+    (pins[side] ?? []).map((pin, index) => ({ side, index, pin })));
+  const [a, b] = slots;
+  if (!a || !b) return spec;
+  pins[a.side]![a.index] = b.pin;
+  pins[b.side]![b.index] = a.pin;
+  return next;
+}
+
 export function removeBoardFromSpec(
   spec: WiringSpecInput,
   boardId: string,
@@ -176,7 +195,23 @@ export function updateBoardInSpec(
   if (patch.height !== undefined) {
     target.height = Number.isFinite(patch.height) && patch.height >= 80 ? Math.round(patch.height) : undefined;
   }
-  if (patch.voltage !== undefined) target.voltage = patch.voltage.trim() || undefined;
+  if (patch.voltage !== undefined) {
+    target.voltage = patch.voltage.trim() || undefined;
+    // Source terminals must track the edited/reset output instead of retaining catalog voltages.
+    if (target.kind === "battery" || target.kind === "regulator" ||
+      (target.kind === "psu" && target.props?.benchPsu !== true)) {
+      const pins = ensureBoardPins(target);
+      for (const side of ["left", "right", "top", "bottom"] as const) {
+        pins[side] = pins[side]?.map((rawPin) => {
+          const pin = toPinObject(rawPin);
+          const isOutput = target.kind === "battery" ? pin.id.toUpperCase() === "POS"
+            : target.kind === "regulator" ? ["OUT", "VOUT"].includes(pin.id.toUpperCase())
+              : pin.role?.startsWith("power_") && pin.role !== "power_vin";
+          return isOutput ? { ...pin, voltage: target.voltage } : rawPin;
+        });
+      }
+    }
+  }
   if (patch.value !== undefined) target.value = patch.value.trim() || undefined;
   if (patch.props !== undefined) {
     if (Object.keys(patch.props).length > 0) {

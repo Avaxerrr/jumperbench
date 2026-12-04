@@ -165,6 +165,26 @@ export function renderFramelessComponentMarkup(
   const bodyBorder = theme === "light" ? "#334155" : "#94A3B8";
   const titleColor = theme === "light" ? "#0F172A" : "#F1F5F9";
   const fillSoft = theme === "light" ? "#FFFFFF" : "#1E293B";
+  const positivePin = pins.find((pin) => ["POS", "A"].includes(pin.pin.id.toUpperCase()));
+  const negativePin = pins.find((pin) => ["NEG", "K"].includes(pin.pin.id.toUpperCase()));
+  const terminalAngle = (positiveOnRight = false) => {
+    if (!positivePin || !negativePin) return 0;
+    const direction = positiveOnRight ? 1 : -1;
+    return Math.atan2(direction * (positivePin.y - negativePin.y), direction * (positivePin.x - negativePin.x)) * 180 / Math.PI;
+  };
+  const orientGlyph = (markup: string, angle: number) => {
+    if (Math.abs(angle) === 180) {
+      // Mirror across the body instead of turning it upside down: preserve the top
+      // highlight and the printed signs' baseline when the terminals trade sides.
+      const upright = markup.replace(/<text x="([^"]+)" y="([^"]+)"/g,
+        (_match, x: string, y: string) => `<text transform="translate(${2 * Number(x)} 0) scale(-1 1)" x="${x}" y="${y}"`);
+      return `<g data-polarity-angle="${angle}" transform="translate(${2 * cx} 0) scale(-1 1)">${upright}</g>`;
+    }
+    // Keep printed text upright while the body, stripe and terminals change orientation.
+    const upright = markup.replace(/<text x="([^"]+)" y="([^"]+)"/g,
+      `<text transform="rotate(${-angle} $1 $2)" x="$1" y="$2"`);
+    return `<g data-polarity-angle="${angle}" transform="rotate(${angle} ${cx} ${cy})">${upright}</g>`;
+  };
 
   // Shaded tinned-copper leads from each pin contact straight into the component body (zero gaps).
   // Upright LED draws its own authentic vertical / bent legs straight from the epoxy base collar.
@@ -255,6 +275,8 @@ export function renderFramelessComponentMarkup(
       const domeBaseY = hasBottomOnly ? domeTopY + 38 : domeTopY + 32;
       const collarY = domeBaseY - 4;
       const legStartY = domeBaseY + 2;
+      const cathodeOnLeft = !!positivePin && !!negativePin &&
+        (negativePin.x < positivePin.x || (negativePin.x === positivePin.x && negativePin.y < positivePin.y));
 
       // Draw authentic vertical legs (or crisp 90-degree bent legs when pins sit on left/right/top)
       const ledLegs = pins
@@ -319,13 +341,16 @@ export function renderFramelessComponentMarkup(
         `<path d="${domePath}" fill="${glow.deep}" fill-opacity="0.52" />`,
         `<path d="${domePath}" fill="${glow.main}" fill-opacity="0.72" stroke="${glow.rim}" stroke-width="1.35" />`,
         // Internal metallic leadframe visible inside the translucent dome:
+        `<g data-cathode-side="${cathodeOnLeft ? "left" : "right"}" transform="translate(${cx} 0) scale(${cathodeOnLeft ? -1 : 1} 1) translate(${-cx} 0)">`,
         // Left thin anode post + right wider slanted cathode reflector cup + tiny gold bond wire
         `<rect x="${cx - 7.5}" y="${domeTopY + 18}" width="2.5" height="${domeBaseY - (domeTopY + 18)}" rx="0.6" fill="url(#jb-metal-h)" opacity="0.88" />`,
         `<polygon points="${cx - 2.5},${domeTopY + 17} ${cx + 8},${domeTopY + 15} ${cx + 8},${domeBaseY} ${cx + 3},${domeBaseY} ${cx + 3},${domeTopY + 24} ${cx - 2.5},${domeTopY + 21}" fill="url(#jb-metal-h)" opacity="0.84" />`,
         `<path d="M ${cx - 6.2} ${domeTopY + 18} Q ${cx - 4} ${domeTopY + 14.5} ${cx - 1.5} ${domeTopY + 18}" fill="none" stroke="#FDE047" stroke-width="0.85" opacity="0.9" />`,
+        `</g>`,
         // Flanged bottom epoxy lip / collar (iconic 5mm LED base)
         `<rect x="${cx - domeR - 2.8}" y="${collarY}" width="${(domeR + 2.8) * 2}" height="6" rx="2.2" fill="${glow.main}" fill-opacity="0.9" stroke="${glow.rim}" stroke-width="1.15" />`,
         `<line x1="${cx - domeR - 1}" y1="${collarY + 1.5}" x2="${cx + domeR + 1}" y2="${collarY + 1.5}" stroke="#FFFFFF" stroke-width="1.1" opacity="0.45" stroke-linecap="round" />`,
+        `<line x1="${cx + (cathodeOnLeft ? -1 : 1) * (domeR + 1.5)}" y1="${collarY}" x2="${cx + (cathodeOnLeft ? -1 : 1) * (domeR + 1.5)}" y2="${collarY + 6}" stroke="${glow.deep}" stroke-width="2" />`,
         // Bright crown glass highlight & vertical curved specular streak (matches reference photo!)
         `<ellipse cx="${cx}" cy="${domeTopY + 5.8}" rx="6.5" ry="2.8" fill="#FFFFFF" opacity="0.52" />`,
         `<path d="M ${cx - 7.8} ${domeTopY + 11} L ${cx - 7.8} ${domeBaseY - 6}" stroke="#FFFFFF" stroke-width="2.4" opacity="0.34" stroke-linecap="round" />`,
@@ -513,7 +538,7 @@ export function renderFramelessComponentMarkup(
         `<circle cx="${cx}" cy="${cy}" r="14.5" fill="none" stroke="#475569" stroke-width="0.8" opacity="0.65" />`,
         `<circle cx="${cx}" cy="${cy}" r="5.2" fill="#090D16" stroke="url(#jb-metal-v)" stroke-width="1.5" />`,
         `<circle cx="${cx}" cy="${cy}" r="2.2" fill="url(#jb-gold-pad)" opacity="0.8" />`,
-        `<text x="${cx - 9.5}" y="${cy - 6.5}" text-anchor="middle" fill="#FDE047" font-size="9.5" font-weight="900">+</text>`,
+        `<text x="${cx + (positivePin && positivePin.x > cx ? 9.5 : -9.5)}" y="${cy + (positivePin && positivePin.y > cy ? 12 : -6.5)}" text-anchor="middle" fill="#FDE047" font-size="9.5" font-weight="900">+</text>`,
         `</g>`,
       ].join("");
       break;
@@ -536,6 +561,12 @@ export function renderFramelessComponentMarkup(
 
     default:
       glyph = `<rect x="${cx - 20}" y="${cy - 12}" width="40" height="24" rx="5" fill="${fillSoft}" stroke="${bodyBorder}" stroke-width="1.8" filter="url(#jb-part-shadow)" />`;
+  }
+
+  if ((board.kind === "capacitor" && board.polarized) || board.kind === "diode") {
+    glyph = orientGlyph(glyph, terminalAngle());
+  } else if (board.kind === "battery" && !is9VBattery(board) && !pins.some((pin) => pin.pin.side === "top")) {
+    glyph = orientGlyph(glyph, terminalAngle(true));
   }
 
   const subtitleText = board.value ?? board.voltage?.raw;
@@ -562,6 +593,7 @@ export function renderComponentGlyphMarkup(
 ): string | null {
   const fillSoft = theme === "light" ? "#F1F5F9" : "#1E293B";
   if (board.kind === "psu") {
+    if (board.props?.benchPsu === true) return null;
     return [
       `<rect x="${cx - 23}" y="${cy - 13}" width="46" height="26" rx="5.5" fill="${fillSoft}" stroke="#F59E0B" stroke-width="1.6" />`,
       `<polygon points="${cx + 1},${cy - 9} ${cx - 6.5},${cy + 1} ${cx},${cy + 1} ${cx - 2},${cy + 9} ${cx + 6.5},${cy - 1} ${cx},${cy - 1}" fill="url(#jb-gold-pad)" stroke="#B45309" stroke-width="0.6" />`,

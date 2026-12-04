@@ -1,3 +1,4 @@
+import { getDrawingBounds } from "./layout.js";
 import type { ThemeMode } from "./presets.js";
 import { resolveBoardAccent, resolveWireColor } from "./presets.js";
 import type { ComputedDiagram } from "./router.js";
@@ -62,9 +63,15 @@ export function renderDiagramSvg(
     }
   }
 
+  const bounds = getDrawingBounds(computed.boards, computed.wires);
+  const width = Math.ceil(Math.max(640, bounds.width + 128));
+  const height = Math.ceil(Math.max(420, bounds.height + 160));
+  const originX = Math.floor(bounds.x - (width - bounds.width) / 2);
+  const originY = Math.floor(bounds.y - (height - bounds.height) / 2 - 16);
+
   const lines: string[] = [];
   lines.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${computed.width} ${computed.height}" width="${computed.width}" height="${computed.height}" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${originX} ${originY} ${width} ${height}" width="${width}" height="${height}" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">`,
   );
   lines.push("  <defs>");
   lines.push(
@@ -77,23 +84,26 @@ export function renderDiagramSvg(
   lines.push("  </defs>");
 
   if (includeBg) {
-    lines.push(`  <rect width="${computed.width}" height="${computed.height}" fill="${bg}" />`);
+    lines.push(`  <rect x="${originX}" y="${originY}" width="${width}" height="${height}" fill="${bg}" />`);
     lines.push(
-      `  <rect width="${computed.width}" height="${computed.height}" fill="url(#jb-grid)" />`,
+      `  <rect x="${originX}" y="${originY}" width="${width}" height="${height}" fill="url(#jb-grid)" />`,
     );
   }
 
   // Title header inside SVG
   lines.push(
-    `  <text x="20" y="28" fill="${textPrimary}" font-size="16" font-weight="700">${escapeXml(computed.diagram.title)}</text>`,
+    `  <text x="${originX + 20}" y="${originY + 28}" fill="${textPrimary}" font-size="16" font-weight="700">${escapeXml(computed.diagram.title)}</text>`,
   );
 
   // Layer 1: Wires (casing stroke underneath + core stroke on top)
   lines.push('  <g id="jb-wires">');
   computed.wires.forEach((rw, idx) => {
+    const fromRole = computed.diagram.pinMap.get(rw.wire.fromRef)?.role;
+    const toRole = computed.diagram.pinMap.get(rw.wire.toRef)?.role;
+    const cable = fromRole === toRole && (fromRole === "usb_power" || fromRole === "barrel_power");
     const override = colorOverrides[rw.wire.stableKey];
     const resolved = resolveWireColor(
-      override ?? rw.wire.color,
+      override ?? rw.wire.color ?? (cable ? fromRole === "usb_power" ? "usb" : "barrel" : undefined),
       [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
       theme,
       idx,
@@ -105,15 +115,15 @@ export function renderDiagramSvg(
     lines.push(`    <g data-wire-id="${escapeXml(rw.wire.id)}">`);
     // Subtle background halo to make perpendicular crossings cleanly legible
     lines.push(
-      `      <path d="${rw.pathD}" fill="none" stroke="${bg}" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />`,
+      `      <path d="${rw.pathD}" fill="none" stroke="${bg}" stroke-width="${cable ? 10.5 : 7.5}" stroke-linecap="round" stroke-linejoin="round" />`,
     );
     // Outer wire casing
     lines.push(
-      `      <path d="${rw.pathD}" fill="none" stroke="${resolved.casing}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />`,
+      `      <path d="${rw.pathD}" fill="none" stroke="${resolved.casing}" stroke-width="${cable ? 7.5 : 5}" stroke-linecap="round" stroke-linejoin="round" />`,
     );
     // Inner wire core
     lines.push(
-      `      <path d="${rw.pathD}" fill="none" stroke="${resolved.stroke}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"${isError ? ' stroke-dasharray="8 4"' : ""} />`,
+      `      <path d="${rw.pathD}" fill="none" stroke="${resolved.stroke}" stroke-width="${cable ? 4.8 : 3.2}" stroke-linecap="round" stroke-linejoin="round"${isError ? ' stroke-dasharray="8 4"' : ""} />`,
     );
     lines.push("    </g>");
   });
@@ -223,11 +233,15 @@ export function renderDiagramSvg(
               : pinRing;
 
       lines.push(`      <g${pinOpacity}>`);
-      lines.push(
+      if (!pp.connector) lines.push(
         `        <circle cx="${pp.x}" cy="${pp.y}" r="5" fill="${pinHoleBg}" stroke="${roleDot}" stroke-width="2.2" />`,
       );
 
       const labelText = pp.pin.row ? `${pp.pin.label} [${pp.pin.row}]` : pp.pin.label;
+      if (pp.connector) {
+        lines.push(`        <title>${escapeXml(labelText)}</title>`, "      </g>");
+        continue;
+      }
       if (isFrameless) {
         const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
         const bottomIdx = pp.pin.side === "bottom" ? bottomPins.findIndex((p) => p.pin.id === pp.pin.id) : -1;

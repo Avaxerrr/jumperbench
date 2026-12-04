@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
-import { findWiresCrossedByPolyline } from "@jumperbench/core";
+import { findWiresCrossedByPolyline, getDrawingBounds } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
 import type { BenchViewport } from "../../state/benchTabs.js";
 
@@ -64,8 +64,8 @@ export function useCanvasInteraction({
 }: UseCanvasInteractionOptions) {
   const [zoom, setZoom] = useState(() => savedViewport?.zoom ?? 1);
   const [pan, setPan] = useState(() => savedViewport?.pan ?? { x: 0, y: 0 });
-  // Figma / KiCad / Blender standard: Left-drag selects by default; Space/Middle/Right-drag pans!
-  const [toolMode, setToolMode] = useState<CanvasToolMode>("select");
+  // Start with an open workbench: drag empty space to pan; V selects the lasso tool.
+  const [toolMode, setToolMode] = useState<CanvasToolMode>("pan");
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [marqueeRect, setMarqueeRect] = useState<Rect | null>(null);
   const [knifeTrail, setKnifeTrail] = useState<Point[] | null>(null);
@@ -78,6 +78,7 @@ export function useCanvasInteraction({
   const worldGroupRef = useRef<SVGGElement | null>(null);
   const suppressContextMenuRef = useRef(false);
   const initialFitSheetIdRef = useRef<string | null>(savedViewport ? sheetId : null);
+  const emptySheetIdRef = useRef<string | null>(computed.boards.length === 0 ? sheetId : null);
   const activeSheetIdRef = useRef<string>(sheetId);
   const savedViewportRef = useRef<BenchViewport | null>(savedViewport);
   savedViewportRef.current = savedViewport;
@@ -204,27 +205,16 @@ export function useCanvasInteraction({
     if (computed.boards.length === 0) {
       return { minX: 0, minY: 0, maxX: computed.width, maxY: computed.height };
     }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const pb of computed.boards) {
-      minX = Math.min(minX, pb.rect.x);
-      minY = Math.min(minY, pb.rect.y);
-      maxX = Math.max(maxX, pb.rect.x + pb.rect.width);
-      maxY = Math.max(maxY, pb.rect.y + pb.rect.height);
-    }
-    return { minX, minY, maxX, maxY };
-  }, [computed.boards, computed.height, computed.width]);
+    const bounds = getDrawingBounds(computed.boards, computed.wires);
+    return { minX: bounds.x, minY: bounds.y, maxX: bounds.x + bounds.width, maxY: bounds.y + bounds.height };
+  }, [computed.boards, computed.wires, computed.height, computed.width]);
 
   const fitToCircuit = useCallback(() => {
     const { visW, visH } = getViewportMetrics();
-    const pad = 64;
+    const pad = 80;
     const boxW = Math.max(120, circuitBounds.maxX - circuitBounds.minX + pad * 2);
     const boxH = Math.max(120, circuitBounds.maxY - circuitBounds.minY + pad * 2);
-    const nextZoom = Number(
-      Math.min(1.25, Math.max(0.3, Math.min(visW / boxW, visH / boxH))).toFixed(2),
-    );
+    const nextZoom = Math.min(1.15, visW / boxW, visH / boxH);
     const cx = (circuitBounds.minX + circuitBounds.maxX) / 2;
     const cy = (circuitBounds.minY + circuitBounds.maxY) / 2;
     setZoom(nextZoom);
@@ -254,19 +244,22 @@ export function useCanvasInteraction({
     }
   }, [sheetId]);
 
-  // Auto-center & fit once when a sheet without a saved viewport first loads (never re-fits while dragging boards!)
+  // Fit new circuits and the first part added to an empty sheet, then preserve the camera.
   useEffect(() => {
-    if (initialFitSheetIdRef.current === sheetId && savedViewport !== null) return;
-    if (initialFitSheetIdRef.current === sheetId) return;
+    const hasBoards = computed.boards.length > 0;
+    if (!hasBoards) emptySheetIdRef.current = sheetId;
+    const firstPartAdded = hasBoards && emptySheetIdRef.current === sheetId;
+    if (initialFitSheetIdRef.current === sheetId && !firstPartAdded) return;
     const raf = window.requestAnimationFrame(() => {
       const rect = svgRef.current?.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
         initialFitSheetIdRef.current = sheetId;
+        if (hasBoards) emptySheetIdRef.current = null;
         fitToCircuit();
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [fitToCircuit, savedViewport, sheetId]);
+  }, [computed.boards.length, fitToCircuit, savedViewport, sheetId]);
 
   // Persist camera changes back to the active sheet tab
   useEffect(() => {
@@ -371,7 +364,7 @@ export function useCanvasInteraction({
 
       const lower = e.key.toLowerCase();
 
-      // X -> Flip selected part(s) Left/Right (KiCad mirror standard)
+      // X -> Swap supported component polarity, or mirror generic board pin layouts.
       if (lower === "x" && lens === "workbench" && selectedBoardIds.size > 0) {
         e.preventDefault();
         for (const id of selectedBoardIds) {
@@ -473,7 +466,7 @@ export function useCanvasInteraction({
 
   const zoomAtPoint = useCallback((nextZoomRaw: number, anchorX: number, anchorY: number) => {
     setZoom((prevZoom) => {
-      const nextZoom = Math.min(3, Math.max(0.25, Number(nextZoomRaw.toFixed(3))));
+      const nextZoom = Math.min(3, Math.max(0.01, Number(nextZoomRaw.toFixed(4))));
       if (nextZoom === prevZoom) return prevZoom;
       const ratio = nextZoom / prevZoom;
       setPan((prevPan) => ({
@@ -532,7 +525,7 @@ export function useCanvasInteraction({
 
     if (e.button !== 0) return;
 
-    // 3. Left-Mouse on empty canvas -> Box / Lasso Select by default (or Shift/Ctrl+Drag in Pan mode)
+    // 3. Lasso mode or Shift/Ctrl+Drag selects parts; plain left-drag pans by default.
     const wantsMarquee =
       lens === "workbench" &&
       !wiringFromRef &&
@@ -614,8 +607,8 @@ export function useCanvasInteraction({
       const moves: Record<string, Point> = {};
       const offsets: Record<string, Point> = {};
       for (const [id, orig] of Object.entries(boardDragRef.current.origins)) {
-        const snappedX = Math.max(40, Math.round((orig.x + dx) / 10) * 10);
-        const snappedY = Math.max(40, Math.round((orig.y + dy) / 10) * 10);
+        const snappedX = Math.round((orig.x + dx) / 10) * 10;
+        const snappedY = Math.round((orig.y + dy) / 10) * 10;
         moves[id] = { x: snappedX, y: snappedY };
         offsets[id] = { x: snappedX - orig.x, y: snappedY - orig.y };
       }

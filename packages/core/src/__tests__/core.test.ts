@@ -175,7 +175,7 @@ describe("@jumperbench/core schema & presets", () => {
     // 14 header pads + 1 dedicated USB port (and 44 header pins + 1 USB port on DevKitC-1)
     expect(c3Board.pins).toHaveLength(15);
     expect(s3Board.pins).toHaveLength(15);
-    expect(devkitBoard.pins).toHaveLength(45);
+    expect(devkitBoard.pins).toHaveLength(46); // 44 header contacts + UART and native USB sockets
 
     expect(getBoardProfile(c3Board)?.id).toBe("seeed/xiao-esp32c3");
     expect(getBoardProfile(s3Board)?.id).toBe("seeed/xiao-esp32s3");

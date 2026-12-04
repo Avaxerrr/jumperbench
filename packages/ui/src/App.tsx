@@ -16,6 +16,7 @@ import { FirmwareModal } from "./components/FirmwareModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
+import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App() {
@@ -27,9 +28,19 @@ export function App() {
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [firmwareOpen, setFirmwareOpen] = useState(false);
+  const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
 
   const {
     bridge,
+    savedCircuitCount,
+    setSavedCircuitCount,
+    busySavedDiagramIds,
+    removeDeletedCircuitTabs,
+    syncStatus,
+    sharedHistory,
+    activeRevision,
+    undoLabel,
+    keepConflictDraft,
     sheetTabs,
     activeSheetId,
     activeViewport,
@@ -251,7 +262,7 @@ export function App() {
       const done = wiredKeys.has(rw.wire.stableKey) ? "[WIRED]" : "[TODO]";
       return `- ${done} ${rw.wire.fromRef} -> ${rw.wire.toRef} (${col.label})`;
     });
-    const summary = `JumperBench desk state for "${computed.diagram.title}" (${wiredCount}/${computed.wires.length} wired, ${computed.boards.length} parts):\n${colorLines.join("\n")}`;
+    const summary = `JumperBench diagramId=${spec.id ?? computed.diagram.id}, revision=${activeRevision ?? "local"}, selected=${[...selectedBoardIds].join(",") || "none"}, sync=${syncStatus.state}. "${computed.diagram.title}": ${wiredCount}/${computed.wires.length} wired, ${computed.boards.length} parts.\n${colorLines.slice(0, 20).join("\n")}\nUse read_wiring_diagram for current details before editing.`;
     const ok = await bridge.syncContextToAi(summary);
     if (ok) showToast("Synced bench edits & desk colors to AI context");
   };
@@ -290,6 +301,15 @@ export function App() {
 
   return (
     <div class="jb-shell">
+      {bridge.mode !== "standalone" && (
+        <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "5px 14px", fontSize: "11px", background: "var(--jb-panel)", color: syncStatus.state === "conflict" ? "#FBBF24" : "var(--jb-text-muted)" }}>
+          <span>{syncStatus.state === "deleted" ? "Deleted from saved storage — local canvas retained" : syncStatus.state === "saving" ? "Saving…" : syncStatus.state === "disconnected" ? "Disconnected — local draft retained" : syncStatus.state === "conflict" ? "Conflict — local draft retained" : activeRevision ? `Saved · revision ${activeRevision}` : "Local draft"}</span>
+          {syncStatus.message && <span>{syncStatus.message}</span>}
+          {syncStatus.state === "conflict" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Keep draft in another tab & load shared circuit</button>}
+          {syncStatus.state === "deleted" && <button type="button" class="jb-btn jb-btn-ghost" onClick={keepConflictDraft}>Save as a new circuit</button>}
+          {sharedHistory && undoLabel && <span title={undoLabel}>Last change: {undoLabel.length > 90 ? `${undoLabel.slice(0, 90)}…` : undoLabel}</span>}
+        </div>
+      )}
       <TopBar
         computed={computed}
         theme={theme}
@@ -518,6 +538,8 @@ export function App() {
       </main>
 
       <SheetTabBar
+        savedCircuitCount={savedCircuitCount}
+        onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
         tabs={sheetTabs}
         activeTabId={activeSheetId}
         onSelectTab={selectSheetTab}
@@ -613,6 +635,12 @@ export function App() {
           }}
         />
       )}
+
+      {savedCircuitsOpen && <SavedCircuitsPanel bridge={bridge}
+        openDiagramIds={sheetTabs.map((tab) => tab.sourceDiagramId ?? tab.spec.id ?? "")}
+        busyDiagramIds={busySavedDiagramIds}
+        onDeleted={removeDeletedCircuitTabs} onCount={setSavedCircuitCount}
+        onClose={() => setSavedCircuitsOpen(false)} />}
 
       {toast && (
         <div class="jb-toast" role="status">

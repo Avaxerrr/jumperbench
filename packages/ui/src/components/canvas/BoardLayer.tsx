@@ -560,6 +560,8 @@ export function BoardLayer({
                 <g
                   key={pp.pin.ref}
                   class="jb-pin-group"
+                  aria-label={labelText}
+                  data-pin-ref={pp.pin.ref}
                   opacity={isUnused && !isHovered ? 0.55 : 1}
                   style={{
                     cursor: targetBlocked
@@ -605,7 +607,11 @@ export function BoardLayer({
                   }}
                 >
                   {/* Generous invisible hit area */}
-                  <circle cx={pp.x} cy={pp.y} r="11" fill="transparent" />
+                  <title>{labelText}</title>
+                  {pp.connector ? (
+                    <rect x={pp.x - pp.connector.width / 2 - 3} y={pp.y - pp.connector.height / 2 - 3}
+                      width={pp.connector.width + 6} height={pp.connector.height + 6} rx="4" fill="transparent" />
+                  ) : <circle cx={pp.x} cy={pp.y} r="11" fill="transparent" />}
 
                   {/* Tactile hover / wiring glow halo */}
                   {(isHovered || isWiringSource) && (
@@ -674,7 +680,13 @@ export function BoardLayer({
 
                   {/* Main pin pad / contact hole (rounded metallic rectangle for USB port, circle for header pins) */}
                   {!gpioDrive && !isProbeRed && !isProbeBlack && (
-                    pp.pin.role === "usb_power" ? (() => {
+                    pp.connector ? (
+                      <rect class="jb-connector-outline" x={pp.x - pp.connector.width / 2 - 2} y={pp.y - pp.connector.height / 2 - 2}
+                        width={pp.connector.width + 4} height={pp.connector.height + 4} rx="4" fill="none"
+                        stroke={haloColor} stroke-width="2"
+                        opacity={isHovered || isHighlighted || isWiringSource || isWiringTarget ? 1 : 0}
+                        style={{ pointerEvents: "none" }} />
+                    ) : pp.pin.role === "usb_power" ? (() => {
                       const isHoriz = pp.pin.side === "top" || pp.pin.side === "bottom";
                       const w = isHoriz ? 18 : 11;
                       const h = isHoriz ? 11 : 18;
@@ -781,7 +793,7 @@ export function BoardLayer({
                     )
                   )}
 
-                  {isFrameless ? (() => {
+                  {pp.connector ? null : isFrameless ? (() => {
                     const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
                     const bottomIdx =
                       pp.pin.side === "bottom"
@@ -920,7 +932,10 @@ export function BoardLayer({
               const hasTopPins = pb.pins.some((p) => p.pin.side === "top");
               const isBottomOnlyLed =
                 isLed && pb.pins.length > 0 && pb.pins.every((p) => p.pin.side === "bottom");
-              const pillY = hasTopPins || isBottomOnlyLed ? rect.y - 30 : rect.y - 14;
+              const topConnectors = pb.pins.filter((p) => p.connector && p.dy < 0);
+              const pillY = topConnectors.length > 0
+                ? Math.min(...topConnectors.map((p) => p.y - p.connector!.height / 2)) - 22
+                : hasTopPins || isBottomOnlyLed ? rect.y - 30 : rect.y - 14;
               const pillBg = isDanger
                 ? "#DC2626"
                 : isWarn

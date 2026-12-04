@@ -75,10 +75,10 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
   {
     title: "Selection & Part Editing",
     items: [
-      { keys: ["Left-Drag"], desc: "Box / marquee select multiple parts (default Select tool)" },
+      { keys: ["Left-Drag"], desc: "Pan empty canvas (default Hand tool); drag a part to move it" },
       { keys: ["Shift", "Click Part"], desc: "Add or remove part from multi-selection" },
       { keys: ["Shift", "A"], desc: "Open Part & Board Catalog (or Right-Click empty canvas)" },
-      { keys: ["X"], desc: "Flip selected part(s) Left / Right" },
+      { keys: ["X"], desc: "Swap polarity or mirror supported board pins" },
       { keys: ["Delete"], desc: "Remove selected parts or selected wire" },
       { keys: ["Ctrl", "A"], desc: "Select all parts on canvas" },
     ],

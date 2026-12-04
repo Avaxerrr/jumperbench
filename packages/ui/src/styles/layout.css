@@ -801,6 +801,28 @@
   color: var(--jb-text);
 }
 
+.jb-sheetbar-saved {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: none;
+  border-right: 1px solid var(--jb-border);
+  background: transparent;
+  color: var(--jb-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.jb-sheetbar-saved:hover {
+  background: var(--jb-surface-alt);
+  color: var(--jb-text);
+}
+
 .jb-sheetbar-tabs {
   display: flex;
   align-items: stretch;

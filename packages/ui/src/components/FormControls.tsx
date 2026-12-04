@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { IconCheck, IconChevronDown } from "./Icons.js";
+import { stepNumberValue } from "./numberInput.js";
 
 export interface SelectOption {
   value: string;
@@ -184,12 +185,8 @@ export function ThemedNumberInput({
   onChange,
   ariaLabel,
 }: ThemedNumberInputProps) {
-  const clamp = (n: number) => Math.max(min, Math.min(max, Math.round(n)));
-
   const adjust = (delta: number) => {
-    const parsed = Number(value);
-    const base = Number.isFinite(parsed) ? parsed : min;
-    onChange(String(clamp(base + delta)));
+    onChange(stepNumberValue(value, delta, min, max));
   };
 
   return (
@@ -198,8 +195,7 @@ export function ThemedNumberInput({
         type="button"
         class="jb-num-step-btn"
         onClick={() => adjust(-step)}
-        aria-label="Decrease"
-        tabIndex={-1}
+        aria-label={ariaLabel ? `Decrease ${ariaLabel}` : "Decrease"}
       >
         −
       </button>
@@ -218,8 +214,7 @@ export function ThemedNumberInput({
         type="button"
         class="jb-num-step-btn"
         onClick={() => adjust(step)}
-        aria-label="Increase"
-        tabIndex={-1}
+        aria-label={ariaLabel ? `Increase ${ariaLabel}` : "Increase"}
       >
         +
       </button>

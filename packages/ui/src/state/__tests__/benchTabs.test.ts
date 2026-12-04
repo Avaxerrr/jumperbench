@@ -1,11 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createBlankBenchTab,
   duplicateBenchTab,
   nextBlankBenchTitle,
+  savePersistedWorkspace,
+  loadPersistedWorkspace,
 } from "../benchTabs.js";
 
 describe("benchTabs workspace helpers", () => {
+  it("restores negative board positions and the saved camera without recentering them", () => {
+    const entries = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: {
+      setItem: (key: string, value: string) => entries.set(key, value),
+      getItem: (key: string) => entries.get(key) ?? null,
+    } });
+    try {
+      const tab = createBlankBenchTab([]);
+      tab.boardPositions.psu = { x: -740, y: -320 };
+      tab.viewport = { zoom: 0.2, pan: { x: 420, y: -150 } };
+      savePersistedWorkspace(tab.id, [tab]);
+      const restored = loadPersistedWorkspace()!;
+      expect(restored.tabs[0]!.boardPositions).toEqual(tab.boardPositions);
+      expect(restored.tabs[0]!.viewport).toEqual(tab.viewport);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("generates unique sequential blank bench titles", () => {
     expect(nextBlankBenchTitle([])).toBe("Bench 1");
     expect(nextBlankBenchTitle(["Bench 1", "ESP32 Demo"])).toBe("Bench 2");

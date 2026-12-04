@@ -1,0 +1,141 @@
+import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+import type { IncomingDiagramPayload, JumperBenchBridge, PersistedDiagramState, SavedLibraryItem, SavedCircuitList } from "./types.js";
+import { SharedSync, SyncConflict, DeletedOnServer, type SharedTransport } from "./sharedSync.js";
+import { createDraftStorage } from "./draftStorage.js";
+
+interface LocalStorageHelpers {
+  readState(id: string): PersistedDiagramState | null;
+  writeState(id: string, state: PersistedDiagramState): void;
+  readLibrary(): SavedLibraryItem[];
+  writeLibrary(items: SavedLibraryItem[]): void;
+}
+interface Reply {
+  isError?: boolean;
+  content?: Array<{ type: string; text?: string }>;
+  structuredContent?: Record<string, unknown>;
+  _meta?: Record<string, unknown>;
+}
+function dataOf(reply: Reply): Record<string, unknown> {
+  if (reply.isError) {
+    if (typeof reply.structuredContent?.deletedDiagramId === "string") throw new DeletedOnServer(reply.structuredContent.deletedDiagramId);
+    const snapshot = reply._meta?.snapshot as IncomingDiagramPayload | undefined;
+    if (snapshot) throw new SyncConflict(snapshot);
+    throw new Error(reply.content?.map((item) => item.text ?? "").join(" ") || "Server request failed");
+  }
+  return reply.structuredContent ?? {};
+}
+
+export function createSharedBridge(mode: "live-server" | "mcp-app", local: LocalStorageHelpers): JumperBenchBridge {
+  const app = mode === "mcp-app" ? new App({ name: "JumperBench", version: "0.1.0" }, {}) : null;
+  let canSendMessage = false;
+  let canUpdateContext = false;
+  const call = async (name: string, args: Record<string, unknown>) => {
+    if (!app) throw new Error("MCP host unavailable");
+    return app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+  };
+  const http = async (url: string, body?: unknown) => {
+    const response = await fetch(url, body === undefined ? { cache: "no-store" } : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 410 && data.deletedDiagramId) throw new DeletedOnServer(data.deletedDiagramId);
+      if (response.status === 409 && data.snapshot) throw new SyncConflict(data.snapshot);
+      throw new Error(data.error ?? `Server returned ${response.status}`);
+    }
+    return data;
+  };
+  const transport: SharedTransport = {
+    async poll(known) {
+      return app ? dataOf(await call("get_diagram_updates", { diagrams: known, includeLatest: true })) as unknown as Awaited<ReturnType<SharedTransport["poll"]>>
+        : http(`/api/updates?known=${encodeURIComponent(JSON.stringify(known))}`);
+    },
+    async save(id, state, expectedRevision) {
+      const data = app ? dataOf(await call("save_diagram_state", { diagramId: id, expectedRevision, ...state }))
+        : await http(`/api/state/${encodeURIComponent(id)}`, { ...state, expectedRevision });
+      if (!data.snapshot) throw new Error("Server did not confirm this edit");
+      local.writeState(id, { ...state, specOverride: undefined });
+      return data.snapshot as IncomingDiagramPayload;
+    },
+    async history(id, revision, direction, requestId) {
+      const args = { diagramId: id, expectedRevision: revision, direction, requestId };
+      if (!app) return (await http("/api/history", args)).snapshot;
+      dataOf(await call("change_diagram_history", args));
+      const result = await this.poll([{ diagramId: id, revision: -1 }]);
+      const snapshot = result.snapshots.find((item) => item.diagramId === id);
+      if (!snapshot) throw new Error("History update could not be read");
+      return snapshot;
+    },
+  };
+  // Defer browser storage access until use, so denied storage becomes a visible save error.
+  let drafts: ReturnType<typeof createDraftStorage> | undefined;
+  const draftStore = () => drafts ??= createDraftStorage(window.localStorage, crypto.randomUUID());
+  const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
+  return {
+    mode,
+    get canSendMessage() { return canSendMessage; },
+    get canUpdateContext() { return canUpdateContext; },
+    async start(callbacks) {
+      if (!app) {
+        callbacks.onTheme(window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        sync.start(callbacks); return;
+      }
+      let ready = false;
+      let pendingOpen: IncomingDiagramPayload | undefined;
+      app.ontoolresult = (result) => {
+        const payload = result._meta?.snapshot as IncomingDiagramPayload | undefined;
+        if (payload?.spec) {
+          if (ready) sync.accept(payload, true);
+          else pendingOpen = payload;
+        }
+      };
+      app.onhostcontextchanged = (context) => {
+        if (context.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
+        if (context.styles?.variables) applyHostStyleVariables(context.styles.variables);
+      };
+      try {
+        await app.connect();
+        const context = app.getHostContext();
+        if (context?.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
+        const capabilities = app.getHostCapabilities();
+        canSendMessage = !!capabilities?.message; canUpdateContext = !!capabilities?.updateModelContext;
+        callbacks.onCapabilitiesChange?.({ canSendMessage, canUpdateContext });
+        ready = true; sync.start(callbacks);
+        if (pendingOpen) sync.accept(pendingOpen, true);
+      } catch {
+        callbacks.onSyncStatus?.({ state: "disconnected", message: "Could not connect to the MCP host. Local work is retained." });
+      }
+    },
+    async saveState(id, state) { local.writeState(id, state); sync.save(id, state); },
+    loadLocalState: local.readState,
+    async saveUserLibrary(items) {
+      local.writeLibrary(items);
+      if (app) dataOf(await call("save_user_library", { items }));
+      else await http("/api/library", { items });
+    },
+    loadLocalLibrary: local.readLibrary,
+    async askAi(prompt) {
+      if (!app || !canSendMessage) return false;
+      try { await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] }); return true; }
+      catch { return false; }
+    },
+    async syncContextToAi(summary) {
+      if (!app || !canUpdateContext) return false;
+      try { await app.updateModelContext({ content: [{ type: "text", text: summary }] }); return true; }
+      catch { return false; }
+    },
+    watchDiagrams: (diagrams) => sync.watch(diagrams),
+    changeHistory: (id, direction) => sync.history(id, direction),
+    resolveConflict: (id) => sync.resolve(id),
+    async listSavedCircuits() {
+      return app ? dataOf(await call("list_saved_circuits", {})) as unknown as SavedCircuitList : http("/api/saved-circuits");
+    },
+    async manageSavedCircuit(request) {
+      const result = app ? dataOf(await call("manage_saved_circuit", { ...request })) : await http("/api/saved-circuits", request);
+      if (result.snapshot && request.action !== "export") sync.accept(result.snapshot as IncomingDiagramPayload, request.action === "open");
+      if (typeof result.deletedDiagramId === "string") sync.markDeleted(result.deletedDiagramId);
+      return result;
+    },
+    stop: () => sync.stop(),
+  };
+}

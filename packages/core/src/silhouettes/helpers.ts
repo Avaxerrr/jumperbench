@@ -18,18 +18,35 @@ export function mountingHole(cx: number, cy: number, r = 5.2): string {
   ].join("");
 }
 
-/** Brushed stainless USB-C / Micro-USB receptacle with crimped seam & dark inner port. */
+/** USB receptacle housing: tapered Mini/Micro-B or rounded USB-C. */
 export function usbPort(cx: number, y: number, w: number, h: number, label = "USB"): string {
   const x = cx - w / 2;
+  const tapered = /^(mini|micro)-usb$/i.test(label);
+  const inset = /^mini/i.test(label) ? 5 : 3;
   return [
     `<g>`,
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3.2" fill="url(#jb-metal-h)" stroke="#475569" stroke-width="1.2" />`,
+    tapered
+      ? `<path d="M ${x + inset} ${y} H ${x + w - inset} L ${x + w} ${y + h} H ${x} Z" fill="url(#jb-metal-h)" stroke="#475569" stroke-width="1.2" />`
+      : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3.2" fill="url(#jb-metal-h)" stroke="#475569" stroke-width="1.2" />`,
     `<rect x="${x + 3.5}" y="${y + 2.5}" width="${Math.max(4, w - 7)}" height="${Math.max(3.5, h - 5)}" rx="1.6" fill="#0F172A" opacity="0.68" />`,
     `<line x1="${x + 2}" y1="${y + 1.5}" x2="${x + w - 2}" y2="${y + 1.5}" stroke="#FFFFFF" stroke-width="0.8" opacity="0.65" />`,
     `<line x1="${cx - 3}" y1="${y + h * 0.45}" x2="${cx + 3}" y2="${y + h * 0.45}" stroke="#94A3B8" stroke-width="0.9" opacity="0.75" />`,
     label ? `<title>${escapeXml(label)}</title>` : "",
     `</g>`,
   ].join("");
+}
+
+/** Front-facing USB-A output with a metal shell, recessed opening and four contacts. */
+export function usbAConnector(x: number, y: number, w: number, h: number): string {
+  const contacts = Array.from({ length: 4 }, (_, i) =>
+    `<rect x="${x + w * (0.28 + i * 0.14)}" y="${y + h * 0.52}" width="${w * 0.055}" height="${h * 0.2}" rx="0.3" fill="#F6D578" />`,
+  ).join("");
+  return `<g><title>USB-A power output</title>` +
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.7" fill="url(#jb-metal-h)" stroke="#CBD5E1" stroke-width="1" />` +
+    `<rect x="${x + 2.5}" y="${y + 2.5}" width="${w - 5}" height="${h - 5}" rx="0.8" fill="#050A12" stroke="#475569" stroke-width="0.8" />` +
+    `<rect x="${x + 5}" y="${y + h * 0.48}" width="${w - 10}" height="${h * 0.3}" rx="0.7" fill="#253348" stroke="#64748B" stroke-width="0.5" />` +
+    contacts +
+    `<path d="M ${x + 3} ${y + 1} H ${x + w - 3}" stroke="#FFFFFF" stroke-width="0.7" opacity="0.7" /></g>`;
 }
 
 /** Classic metallic Arduino Uno USB-B square connector housing. */
@@ -55,9 +72,39 @@ export function barrelJack(x: number, y: number, w: number, h: number): string {
     `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="1.5" fill="none" stroke="#334155" stroke-width="0.8" />`,
     `<circle cx="${cx}" cy="${cy}" r="4.2" fill="#090D16" stroke="#94A3B8" stroke-width="1" />`,
     `<circle cx="${cx}" cy="${cy}" r="1.7" fill="url(#jb-metal-h)" />`,
-    `<title>DC Barrel Jack (7-12V)</title>`,
+    `<title>DC Barrel Connector</title>`,
     `</g>`,
   ].join("");
+}
+
+/** Knurled insulated banana binding post: recessed socket, no center pin. */
+export function bananaBindingPost(cx: number, cy: number, negative: boolean): string {
+  const base = negative ? "#27272A" : "#B91C1C";
+  const highlight = negative ? "#71717A" : "#F87171";
+  const ridges = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI) / 6;
+    return `<line x1="${cx + Math.cos(a) * 7.2}" y1="${cy + Math.sin(a) * 7.2}" x2="${cx + Math.cos(a) * 9}" y2="${cy + Math.sin(a) * 9}" stroke="${highlight}" stroke-width="1.1" />`;
+  }).join("");
+  return `<g><circle cx="${cx}" cy="${cy}" r="10" fill="#0B1220" stroke="#94A3B8" stroke-width="0.8" />` +
+    `<circle cx="${cx}" cy="${cy}" r="8.8" fill="${base}" stroke="${highlight}" stroke-width="0.8" />${ridges}` +
+    `<ellipse cx="${cx}" cy="${cy - 2.8}" rx="5.8" ry="2.3" fill="${highlight}" opacity="0.28" />` +
+    `<circle cx="${cx}" cy="${cy}" r="4.1" fill="url(#jb-metal-h)" stroke="#0F172A" stroke-width="0.8" />` +
+    `<circle cx="${cx}" cy="${cy}" r="2.6" fill="#020617" /><path d="M ${cx - 1.5} ${cy + 1} Q ${cx} ${cy + 2} ${cx + 1.5} ${cy + 1}" fill="none" stroke="#475569" stroke-width="0.6" />` +
+    `<text x="${cx - 16}" y="${cy + 4}" text-anchor="end" fill="#F8FAFC" font-size="12">${negative ? "−" : "+"}</text>` +
+    `<title>${negative ? "Black negative" : "Red positive"} banana binding post</title></g>`;
+}
+
+/** Panel-mounted coaxial DC socket with a retaining nut and solid center pin. */
+export function panelBarrelJack(cx: number, cy: number): string {
+  const nut = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3;
+    return `${cx + Math.cos(a) * 9.5},${cy + Math.sin(a) * 9.5}`;
+  }).join(" ");
+  return `<g><polygon points="${nut}" fill="url(#jb-metal-h)" stroke="#94A3B8" stroke-width="0.8" />` +
+    `<circle cx="${cx}" cy="${cy}" r="7.3" fill="#111827" stroke="#475569" stroke-width="1" />` +
+    `<circle cx="${cx}" cy="${cy}" r="5.1" fill="#020617" stroke="#94A3B8" stroke-width="0.8" />` +
+    `<circle cx="${cx}" cy="${cy}" r="1.9" fill="url(#jb-gold-pad)" stroke="#FEF3C7" stroke-width="0.5" />` +
+    `<title>Center-positive DC barrel socket</title></g>`;
 }
 
 /** ENIG gold castellated half-moon pads aligned with board edge pins. */

@@ -126,7 +126,7 @@ describe("jumperbench server & MCP Apps integration", () => {
       name: "render_wiring_diagram",
       arguments: { spec: SAMPLE_SPEC },
     });
-    const rerenderStructured = rerenderRes.structuredContent as {
+    const rerenderStructured = (rerenderRes._meta as { snapshot: unknown }).snapshot as {
       savedState: { wiredKeys: string[]; colorOverrides: Record<string, string> };
     };
     expect(rerenderStructured.savedState.wiredKeys).toEqual(["led.GND--uno.GND"]);
@@ -159,10 +159,13 @@ describe("jumperbench server & MCP Apps integration", () => {
     });
     expect(initRes.isError).toBeFalsy();
 
+    const target = initRes.structuredContent as { diagramId: string; revision: number };
+
     // Insert a 220Ω resistor in series between uno.D13 and led.IN without resending full spec
     const patchRes = await client.callTool({
       name: "edit_wiring_diagram",
       arguments: {
+        diagramId: target.diagramId, expectedRevision: target.revision,
         addBoards: [{ id: "r1", kind: "resistor", value: "220Ω" }],
         removeWires: [{ from: "uno.D13", to: "led.IN" }],
         addWires: [
@@ -181,13 +184,16 @@ describe("jumperbench server & MCP Apps integration", () => {
     expect(patched.summary.boardCount).toBe(3);
     expect(patched.summary.wireCount).toBe(3);
     expect(patched.summary.errorCount).toBe(0);
-    expect(patched.spec.boards.find((b) => b.id === "r1")?.value).toBe("330Ω");
+    const readPatched = await client.callTool({ name: "read_wiring_diagram", arguments: { diagramId: target.diagramId } });
+    expect((readPatched.structuredContent as typeof patched).spec.boards.find((b) => b.id === "r1")?.value).toBe("330Ω");
+    expect(patchRes.structuredContent).not.toHaveProperty("spec");
     expect(patched.appliedChanges.length).toBeGreaterThanOrEqual(3);
 
     // dryRun validates without mutating stored diagram
     const dryPatch = await client.callTool({
       name: "edit_wiring_diagram",
       arguments: {
+        diagramId: target.diagramId, expectedRevision: (patchRes.structuredContent as { revision: number }).revision,
         removeBoards: ["r1"],
         dryRun: true,
       },
@@ -205,7 +211,7 @@ describe("jumperbench server & MCP Apps integration", () => {
     // Now remove r1 for real and confirm its attached wires are cleaned up
     const removeRes = await client.callTool({
       name: "edit_wiring_diagram",
-      arguments: { removeBoards: ["r1"] },
+      arguments: { diagramId: target.diagramId, expectedRevision: (patchRes.structuredContent as { revision: number }).revision, removeBoards: ["r1"] },
     });
     expect(removeRes.isError).toBeFalsy();
     const removed = removeRes.structuredContent as {

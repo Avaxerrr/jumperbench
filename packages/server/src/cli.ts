@@ -185,6 +185,7 @@ async function runServeCommand(args: string[]): Promise<void> {
     try {
       const spec = await readSpecFile(specPath);
       normalizeWiringSpec(spec);
+      await store.openDiagram(spec, (await store.getSnapshot(normalizeWiringSpec(spec).id))?.revision);
       viewer.setSpec(spec);
       console.log(`[jumperbench] Loaded "${spec.title}" from ${specPath}`);
     } catch (err) {

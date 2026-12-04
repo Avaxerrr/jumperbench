@@ -1,3 +1,4 @@
+import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire } from "./schema.js";
 import { isPowerRole } from "./schema.js";
 import { formatOhms, resolveComponentProps } from "./componentSpecs.js";
@@ -214,7 +215,7 @@ const missingCommonGroundRule: SafetyRule = {
     for (const wire of diagram.wires) {
       const from = diagram.pinMap.get(wire.fromRef)!;
       const to = diagram.pinMap.get(wire.toRef)!;
-      if (from.role === "gnd" && to.role === "gnd") {
+      if ((from.role === "gnd" && to.role === "gnd") || (from.role === to.role && (from.role === "usb_power" || from.role === "barrel_power"))) {
         addGndEdge(wire.fromBoardId, wire.toBoardId);
       }
     }
@@ -411,6 +412,8 @@ const ledMissingResistorRule: SafetyRule = {
 
 function resolvePinRailVoltage(pin: NormalizedPin, board: NormalizedBoard): number | null {
   if (pin.role === "gnd") return 0;
+  const channel = getPsuChannel(board, pin.id);
+  if (channel) return channel.voltageV;
   // Prioritize explicit typed output voltage on power sources over default pin role
   if (board.kind === "battery") {
     const v = Number(resolveComponentProps(board).nominalVoltageV);
@@ -837,7 +840,8 @@ function hasWiredUsbPowerCableForBudget(
     return (
       ((mcuPin?.role === "usb_power" && otherPin?.role === "usb_power") ||
         (mcuPin?.role === "barrel_power" && otherPin?.role === "barrel_power")) &&
-      (otherBoard?.kind === "psu" || otherBoard?.kind === "battery")
+      (otherBoard?.kind === "psu" || otherBoard?.kind === "battery") &&
+      (!otherBoard || !otherPin || (getPsuChannel(otherBoard, otherPin.id)?.enabled ?? true))
     );
   });
 }
@@ -866,7 +870,7 @@ function isMcuUsbActiveForBudget(
     if (!mcuPin || !other) return false;
     return (
       (other.kind === "psu" || other.kind === "battery") &&
-      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin")
+      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin" || mcuPin.role === "usb_power" || mcuPin.role === "barrel_power")
     );
   });
   return !hasExternalSupply;
@@ -879,6 +883,8 @@ function getRailOutputLimitMa(
   options?: PowerBudgetOptions,
 ): { label: string; limitMa: number } | null {
   if (board.kind === "psu") {
+    const c = getPsuChannel(board, pin.id);
+    if (c) return c.enabled ? { label: c.label, limitMa: c.maxCurrentA * 1000 } : null;
     const props = resolveComponentProps(board);
     const maxA = Number(props.maxCurrentA);
     const limitMa = Number.isFinite(maxA) && maxA > 0 ? Math.round(maxA * 1000) : 2000;
@@ -927,7 +933,12 @@ export function computePowerBudget(
     totalTypicalMa += draw.typicalMa;
     totalPeakMa += draw.peakMa;
 
-    if (board.kind === "psu") {
+    if (isBenchPsu(board)) {
+      for (const definition of PSU_CHANNELS) {
+        const c = getPsuChannel(board, definition.pinId)!;
+        if (c.enabled) activeSources.push({ boardId: board.id, name: `${board.name} · ${c.label}`, kind: "psu", voltageLabel: `${c.voltageV}V`, maxMa: c.maxCurrentA * 1000 });
+      }
+    } else if (board.kind === "psu") {
       const props = resolveComponentProps(board);
       const v = Number(props.outputVoltageV) || board.voltage?.min || 5;
       const maxA = Number(props.maxCurrentA);
@@ -1246,7 +1257,31 @@ const spiCsConflictRule: SafetyRule = {
   },
 };
 
+const psuPortVoltageRule: SafetyRule = {
+  id: "psu-port-voltage",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+    for (const w of diagram.wires) {
+      for (const [sourceRef, targetRef] of [[w.fromRef, w.toRef], [w.toRef, w.fromRef]]) {
+        const source = diagram.pinMap.get(sourceRef!)!;
+        const target = diagram.pinMap.get(targetRef!)!;
+        const board = diagram.boardMap.get(source.boardId)!;
+        const targetBoard = diagram.boardMap.get(target.boardId)!;
+        const c = getPsuChannel(board, source.id);
+        const range = target.voltage ?? (isPositivePower(target) ? targetBoard.voltage : null);
+        if (c && (target.role === "usb_power" || target.role === "barrel_power" || isPositivePower(target)) && range &&
+          (c.voltageV < range.min || c.voltageV > range.max)) {
+          issues.push({ id: `psu-voltage-${w.id}`, ruleId: this.id, severity: "error", title: "Incompatible supply voltage",
+            message: `${c.label} is set to ${c.voltageV}V; ${targetBoard.name} ${target.label} requires ${range!.raw}.`, wireIds: [w.id], boardIds: [board.id, targetBoard.id] });
+        }
+      }
+    }
+    return issues;
+  },
+};
+
 export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
+  psuPortVoltageRule,
   directPowerShortRule,
   overvoltageMismatchRule,
   reversePolarityRule,
@@ -1377,6 +1412,15 @@ export function evaluateProposedWire(
       title: "DC Barrel Jack Requires a Barrel Adapter",
       message: `A DC barrel jack carries 7–12V + GND coaxially in one plug — connect it only between a DC Barrel Adapter and a board's DC IN barrel jack.`,
     };
+  }
+
+  for (const [source, sourceBoard, target, targetBoard] of [[from, fromBoard, to, toBoard], [to, toBoard, from, fromBoard]] as const) {
+    const c = getPsuChannel(sourceBoard, source.id);
+    const range = target.voltage ?? (isPositivePower(target) ? targetBoard.voltage : null);
+    if (c && (target.role === "usb_power" || target.role === "barrel_power" || isPositivePower(target)) && range &&
+        (c.voltageV < range.min || c.voltageV > range.max)) {
+      return { status: "block", ruleId: "psu-port-voltage", title: "Incompatible supply voltage", message: `${c.label} is set to ${c.voltageV}V; ${targetBoard.name} ${target.label} requires ${range!.raw}. Adjust the PSU channel first.` };
+    }
   }
 
   // 1. Hard-block: Direct Power <-> GND dead short

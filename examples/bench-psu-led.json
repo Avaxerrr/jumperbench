@@ -1,0 +1,44 @@
+{
+  "id": "bench-psu-led",
+  "title": "Bench PSU — USB and independent LED output",
+  "description": "One bench PSU powers an Uno through USB and a red LED through its independently adjustable binding posts. Select the PSU to control each output. USB stays at 5V. Barrel output is center positive. All outputs share ground; overload protection trips each channel independently.",
+  "boards": [
+    {
+      "id": "psu",
+      "name": "Bench Power Supply",
+      "subtitle": "USB · Barrel · Binding posts",
+      "kind": "psu",
+      "visual": "bench-psu",
+      "position": "left",
+      "props": {
+        "benchPsu": true,
+        "masterEnabled": true,
+        "usbEnabled": true,
+        "usbCurrentA": 0.5,
+        "barrelEnabled": true,
+        "barrelVoltageV": 9,
+        "barrelCurrentA": 1,
+        "dcEnabled": true,
+        "dcVoltageV": 3.3,
+        "dcCurrentA": 0.1
+      },
+      "pins": {
+        "right": [
+          { "id": "USB", "label": "USB", "role": "usb_power", "voltage": "5V" },
+          { "id": "DC_OUT", "label": "Barrel", "role": "barrel_power", "voltage": "9V" },
+          { "id": "V5", "label": "+", "role": "power_vcc", "voltage": "3.3V" },
+          { "id": "GND", "label": "−", "role": "gnd" }
+        ]
+      }
+    },
+    { "id": "uno", "template": "arduino/uno-r3" },
+    { "id": "r1", "kind": "resistor", "value": "330Ω", "position": "right" },
+    { "id": "led", "kind": "led", "value": "Red", "position": "right" }
+  ],
+  "wires": [
+    { "from": "psu.USB", "to": "uno.USB", "color": "usb" },
+    { "from": "psu.V5", "to": "r1.A", "color": "red" },
+    { "from": "r1.B", "to": "led.A", "color": "red" },
+    { "from": "led.K", "to": "psu.GND", "color": "gnd" }
+  ]
+}

@@ -38,7 +38,7 @@ interface QuickAddPopoverProps {
 }
 
 const DEFAULT_QUICK_COMPONENT_IDS = new Set([
-  "psu-5v",
+  "bench-psu",
   "resistor-220",
   "led-red",
   "button-tactile",
@@ -115,7 +115,7 @@ export function QuickAddPopover({
         sublabel: catLabel,
         kind: tpl.spec.kind ?? "custom",
         searchText: `${tpl.templateId} ${tpl.label} ${cat} ${catLabel} ${tpl.spec.kind ?? ""} ${tpl.spec.value ?? ""}`.toLowerCase(),
-        spec: tpl.spec,
+        spec: { ...tpl.spec, catalogId: tpl.templateId },
       });
     }
 

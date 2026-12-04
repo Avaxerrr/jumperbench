@@ -638,6 +638,7 @@ export function DiagramCanvas({
               onClick={() => interaction.setToolMode("select")}
               title="Select / Lasso tool (V) — Left-Drag selects parts, Right-Drag or Space+Drag pans"
               aria-label="Lasso select tool"
+              aria-pressed={interaction.toolMode === "select"}
             >
               <IconBoxSelect size={14} />
             </button>
@@ -647,6 +648,7 @@ export function DiagramCanvas({
               onClick={() => interaction.setToolMode("pan")}
               title="Hand Pan tool (H) — Left-Drag pans canvas, Shift+Drag selects parts"
               aria-label="Pan tool"
+              aria-pressed={interaction.toolMode === "pan"}
             >
               <IconHand size={14} />
             </button>

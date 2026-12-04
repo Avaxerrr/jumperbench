@@ -27,13 +27,19 @@ import {
   removeBoardsFromSpec,
   removeWiresFromSpec,
   renderDiagramSvg,
-  renderMarkdownSummary,
   updateBenchMeta,
   updateBoardInSpec,
 } from "@jumperbench/core";
 import { buildStandaloneHtml, loadViewerHtmlTemplate } from "./htmlBuilder.js";
 import type { LiveViewerServer } from "./liveServer.js";
-import { DiagramStateStore } from "./store.js";
+import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
+
+function failedEdit(error: unknown) {
+  return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
+    structuredContent: error instanceof RevisionConflict
+      ? { conflict: true, diagramId: error.snapshot.diagramId, revision: error.snapshot.revision }
+      : error instanceof DeletedCircuit ? { deletedDiagramId: error.diagramId } : { error: true } };
+}
 
 export const JUMPERBENCH_UI_RESOURCE_URI = "ui://jumperbench/viewer.html";
 
@@ -59,10 +65,9 @@ function slugify(text: string): string {
  * Creates a vendor-neutral, token-efficient MCP Apps server exposing JumperBench tools
  * and the `ui://` interactive viewer resource.
  *
- * Exposes 3 model-visible tools (`render_wiring_diagram`, `edit_wiring_diagram` for
- * low-token incremental patching, and `get_jumperbench_reference`) plus 2 app-only
- * persistence tools (`save_diagram_state`, `save_user_library`) to keep per-turn LLM
- * context overhead minimal without sacrificing usability.
+ * Opens the UI once; ordinary read/edit/history tools target revisioned diagrams.
+ * App-only persistence and polling keep the existing view synchronized without
+ * sending full workspace payloads to the model on each edit.
  */
 export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {}): {
   server: McpServer;
@@ -116,6 +121,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       description:
         "Renders an interactive wiring diagram from a compact JSON spec (boards/parts + wires) and runs electronics safety checks (VCC->GND shorts, 5V->3.3V, missing GND, UART/I2C swaps, LED missing resistor, reversed polarity). Tip: pin arrays accept string shorthands like [\"3V3\",\"GND\"] and `pins` may be omitted for standard parts (resistor, led, capacitor, diode, battery, psu, button, transistor, mosfet, regulator). Set `dryRun: true` to validate without rendering.",
       inputSchema: z.object({
+        diagramId: z.string().optional().describe("Existing diagram to reopen. Use edit_wiring_diagram for changes."),
+        expectedRevision: z.number().int().nonnegative().optional().describe("Required to replace an existing diagram with a different spec."),
         spec: WiringSpecSchema.optional().describe(
           "Declarative wiring spec. If omitted, re-opens the last rendered diagram.",
         ),
@@ -142,8 +149,9 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         },
       },
     },
-    async ({ spec, dryRun, outputHtmlPath, outputSvgPath, theme }) => {
-      const activeSpec = spec ?? (await store.getLastSpec());
+    async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme }) => {
+      if (spec && diagramId && normalizeWiringSpec(spec).id !== diagramId) return failedEdit(new Error("diagramId does not match the provided spec"));
+      let activeSpec = spec ?? (diagramId ? (await store.getSnapshot(diagramId))?.spec : await store.getLastSpec());
       if (!activeSpec) {
         return {
           isError: true,
@@ -197,7 +205,10 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         };
       }
 
-      await store.setLastSpec(activeSpec);
+      let snapshot;
+      try { snapshot = await store.openDiagram(activeSpec, expectedRevision); }
+      catch (error) { return failedEdit(error); }
+      activeSpec = snapshot.spec;
       const savedState = await store.getState(normalized.id);
       const userLibrary = await store.getUserLibrary();
 
@@ -234,30 +245,98 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         extraNotes.push(`Live browser viewer: ${options.liveViewer.getUrl()}`);
       }
 
-      const markdown = renderMarkdownSummary(computed, savedState?.colorOverrides);
-      const textOutput =
-        extraNotes.length > 0 ? `${extraNotes.join("\n")}\n\n${markdown}` : markdown;
+      const textOutput = [`Opened "${normalized.title}" (${normalized.boards.length} parts, ${normalized.wires.length} wires), revision ${snapshot.revision}.`,
+        `Safety: ${errorCount} error(s), ${warningCount} warning(s).`, ...extraNotes].join("\n");
 
       return {
         content: [{ type: "text", text: textOutput }],
         structuredContent: {
-          spec: activeSpec,
           diagramId: normalized.id,
-          savedState: savedState ?? null,
-          userLibrary,
+          revision: snapshot.revision,
           summary: {
             boardCount: normalized.boards.length,
             wireCount: normalized.wires.length,
             errorCount,
             warningCount,
           },
-          issues: computed.issues,
+          issues: computed.issues.slice(0, 10),
         },
+        _meta: { snapshot: { ...snapshot, userLibrary, activate: true } },
       };
     },
   );
 
-  // 2b. Incremental patch tool: edit_wiring_diagram (low-token iterative edits on the active diagram)
+  server.registerTool("read_wiring_diagram", {
+    title: "Read Shared Circuit State",
+    description: "List shared diagrams when diagramId is omitted. Read a diagram and its revision before editing. boardIds limits the response to selected components and their attached wires; omit it for the full circuit.",
+    inputSchema: z.object({ diagramId: z.string().optional(), boardIds: z.array(z.string()).optional() }),
+  }, async ({ diagramId, boardIds }) => {
+    if (!diagramId) return { content: [{ type: "text", text: "Shared wiring diagrams." }], structuredContent: { diagrams: await store.listDiagrams() } };
+    const snapshot = await store.getSnapshot(diagramId);
+    if (!snapshot) return failedEdit(new Error(`Unknown diagram: ${diagramId}`));
+    const spec = boardIds ? { ...snapshot.spec, boards: snapshot.spec.boards.filter((board) => boardIds.includes(board.id)),
+      wires: snapshot.spec.wires?.filter((wire) => boardIds.includes(parsePinRef(wire.from).boardId) || boardIds.includes(parsePinRef(wire.to).boardId)) } : snapshot.spec;
+    return { content: [{ type: "text", text: `"${snapshot.spec.title}", revision ${snapshot.revision}. Latest change: ${snapshot.change.source}: ${snapshot.change.label}` }],
+      structuredContent: { diagramId, revision: snapshot.revision, spec, partial: !!boardIds, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo } };
+  });
+
+  registerAppTool(server, "get_diagram_updates", {
+    title: "Synchronize Existing Canvas", description: "App-only revision checks and changed snapshots. Does not invoke the model or open a new app.",
+    inputSchema: z.object({ diagrams: z.array(z.object({ diagramId: z.string(), revision: z.number().optional(), viewRevision: z.number().optional() })).default([]),
+      includeLatest: z.boolean().optional() }), _meta: { ui: { visibility: ["app"] } },
+  }, async ({ diagrams, includeLatest }) => {
+    const latest = await store.getLastSpec();
+    const latestDiagramId = latest ? normalizeWiringSpec(latest).id : undefined;
+    const requested = [...diagrams];
+    if (includeLatest && latestDiagramId && !requested.some((item) => item.diagramId === latestDiagramId)) requested.push({ diagramId: latestDiagramId });
+    const snapshots = [];
+    for (const known of requested) {
+      const snapshot = await store.getSnapshot(known.diagramId);
+      if (snapshot && (snapshot.revision !== known.revision || (snapshot.savedState?.viewRevision ?? 0) !== (known.viewRevision ?? 0))) snapshots.push({ ...snapshot,
+        ...(known.revision === undefined ? { userLibrary: await store.getUserLibrary() } : {}) });
+    }
+    return { content: [], structuredContent: { snapshots, latestDiagramId,
+      savedCount: (await store.listDiagrams()).length,
+      deletedDiagramIds: await store.deletedDiagramIds(diagrams.map((item) => item.diagramId)) } };
+  });
+
+  registerAppTool(server, "list_saved_circuits", {
+    title: "Saved Circuits", description: "App-only saved circuit list with disk usage and history sizes.",
+    inputSchema: z.object({}), _meta: { ui: { visibility: ["app"] } },
+  }, async () => ({ content: [], structuredContent: await store.storageSummary() }));
+
+  registerAppTool(server, "manage_saved_circuit", {
+    title: "Manage Saved Circuit", description: "App-only open/export, rename, clear history or explicitly delete a saved circuit.",
+    inputSchema: z.object({ diagramId: z.string(), action: z.enum(["open", "export", "rename", "delete", "clear-history"]),
+      expectedRevision: z.number().int().positive().optional(), title: z.string().min(1).optional() }),
+    _meta: { ui: { visibility: ["app"] } },
+  }, async ({ diagramId, action, expectedRevision, title }) => {
+    try {
+      if (action === "open" || action === "export") {
+        const snapshot = await store.getSnapshot(diagramId);
+        if (!snapshot) throw new Error("Saved circuit not found");
+        return { content: [], structuredContent: { snapshot } };
+      }
+      if (expectedRevision === undefined) throw new Error("Refresh the saved circuit list before changing it");
+      const result = await store.manageCircuit(diagramId, expectedRevision, action, title);
+      options.liveViewer?.notifyDiagram(diagramId);
+      return { content: [], structuredContent: result };
+    } catch (error) { return failedEdit(error); }
+  });
+
+  server.registerTool("change_diagram_history", {
+    title: "Undo or Redo a Shared Circuit Change", description: "Undo or redo one transaction on a specific diagram. Includes manual and AI edits. Read its current revision first. Reuse requestId if retrying after a lost response.",
+    inputSchema: z.object({ diagramId: z.string(), expectedRevision: z.number().int().positive(), direction: z.enum(["undo", "redo"]), requestId: z.string().min(1) }),
+  }, async ({ diagramId, expectedRevision, direction, requestId }) => {
+    try {
+      const snapshot = await store.history(diagramId, expectedRevision, direction, requestId);
+      options.liveViewer?.notifyDiagram(diagramId);
+      return { content: [{ type: "text", text: `${direction === "undo" ? "Undid" : "Redid"} one transaction on ${diagramId}.` }],
+        structuredContent: { diagramId, revision: snapshot.revision, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo } };
+    } catch (error) { return failedEdit(error); }
+  });
+
+  // Incremental edits are ordinary tools: only the initial open tool requests an app.
   const BoardPatchSchema = z.object({
     id: z.string().min(1, "Board id is required"),
     name: z.string().min(1).optional(),
@@ -285,14 +364,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     id: z.string().min(1).optional(),
   });
 
-  registerAppTool(
-    server,
+  server.registerTool(
     "edit_wiring_diagram",
     {
-      title: "Incrementally Edit Active Wiring Diagram",
+      title: "Edit a Specific Wiring Diagram",
       description:
-        "Token-efficient incremental patch tool for iterating on the currently active wiring diagram without resending the full spec. Supports adding/updating/removing boards and adding/removing wires (by wire ID or { from, to } pin pair), then re-runs safety checks and updates the interactive viewer.",
+        "Patch a specific diagram at an expected revision. Read it first with read_wiring_diagram. Rejects stale writes without changing user work; updates the existing viewer without opening an app. One call is one undoable transaction.",
       inputSchema: z.object({
+        diagramId: z.string().min(1),
+        expectedRevision: z.number().int().positive(),
         title: z.string().min(1).optional().describe("Optional new diagram title."),
         description: z.string().optional().describe("Optional new diagram description."),
         addBoards: z
@@ -320,13 +400,10 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           .optional()
           .describe("If true, validates the patched diagram without saving or updating the viewer."),
       }),
-      _meta: {
-        ui: {
-          resourceUri: JUMPERBENCH_UI_RESOURCE_URI,
-        },
-      },
     },
     async ({
+      diagramId,
+      expectedRevision,
       title,
       description,
       addBoards,
@@ -336,28 +413,21 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       removeWires,
       dryRun,
     }) => {
-      const lastSpec = await store.getLastSpec();
-      if (!lastSpec) {
+      const base = await store.getSnapshot(diagramId);
+      if (!base) {
         return {
           isError: true,
           content: [
             {
               type: "text",
-              text: "No active wiring diagram to edit yet. Call `render_wiring_diagram` first to create a diagram.",
+              text: "Unknown diagram. Use read_wiring_diagram to list diagrams, or render_wiring_diagram to create one.",
             },
           ],
         };
       }
 
-      // Build on top of any persisted manual UI edits (specOverride) so user tweaks aren't lost
-      let baseDiagramId: string | null = null;
-      try {
-        baseDiagramId = normalizeWiringSpec(lastSpec).id;
-      } catch {
-        baseDiagramId = lastSpec.id ?? null;
-      }
-      const prevSavedState = baseDiagramId ? await store.getState(baseDiagramId) : undefined;
-      let nextSpec = prevSavedState?.specOverride ?? lastSpec;
+      if (base.revision !== expectedRevision) return failedEdit(new RevisionConflict(base));
+      let nextSpec = base.spec;
       const appliedChanges: string[] = [];
 
       if (title !== undefined || description !== undefined) {
@@ -384,6 +454,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       if (updateBoards && updateBoards.length > 0) {
         for (const patch of updateBoards) {
           const { id, ...rest } = patch;
+          if (!nextSpec.boards.some((board) => board.id === id)) return failedEdit(new Error(`Unknown board: ${id}`));
           nextSpec = updateBoardInSpec(nextSpec, id, rest);
         }
         appliedChanges.push(`updated board(s): ${updateBoards.map((b) => b.id).join(", ")}`);
@@ -477,12 +548,13 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         };
       }
 
-      await store.setLastSpec(nextSpec);
-      const savedState = await store.getState(normalized.id);
-      const userLibrary = await store.getUserLibrary();
+      let snapshot;
+      try { snapshot = await store.editDiagram(diagramId, expectedRevision, () => nextSpec,
+        { source: "ai", label: `AI: ${appliedChanges.join("; ") || "Circuit edit"}` }); }
+      catch (error) { return failedEdit(error); }
 
       if (options.liveViewer) {
-        options.liveViewer.setSpec(nextSpec);
+        options.liveViewer.notifyDiagram(diagramId);
       }
 
       const headerNote =
@@ -500,10 +572,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       return {
         content: [{ type: "text", text: [headerNote, ...safetyLines].join("\n") }],
         structuredContent: {
-          spec: nextSpec,
           diagramId: normalized.id,
-          savedState: savedState ?? null,
-          userLibrary,
+          revision: snapshot.revision,
           appliedChanges,
           summary: {
             boardCount: normalized.boards.length,
@@ -511,7 +581,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             errorCount,
             warningCount,
           },
-          issues: computed.issues,
+          issues: computed.issues.slice(0, 10),
         },
       };
     },
@@ -546,7 +616,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         sections.push(
           "## Token-Efficient AI Agent Workflow",
           "- **Create:** Call `render_wiring_diagram` with a compact `spec` (`title`, `boards`, `wires`). Use `template` for manufacturer boards (1 line, exact pinout!) and omit `pins` on standard discrete parts (`resistor`, `led`, `capacitor`, `diode`, `battery`, `psu`, `button`, `transistor`, `mosfet`, `regulator`).",
-          "- **Iterate:** Call `edit_wiring_diagram` for follow-up tweaks (`addBoards`, `updateBoards`, `removeBoards`, `addWires`, `removeWires`) instead of resending the full spec.",
+          "- **Iterate:** Read the intended `diagramId` with `read_wiring_diagram`, then call `edit_wiring_diagram` with `diagramId`, `expectedRevision` and patches. On conflict, reread and reassess; never overwrite blindly. Edits update the existing app.",
           "- **Remove wires easily:** Pass `{ from: \"boardA.pin\", to: \"boardB.pin\" }` in `removeWires` (direction-insensitive — no need to look up wire IDs).",
           "- **Validate first:** Pass `dryRun: true` on either tool to check schema & safety guardrails without mutating or exporting.",
           "- **Multi-tab safe:** Incoming diagrams update their matching tab by `id` (or open in a new tab) without wiping the user's other scratch tabs.",
@@ -672,6 +742,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         "App-only tool that persists checked-off wires, desk jumper wire color overrides, dragged board positions, and manual circuit edits.",
       inputSchema: PersistedDiagramStateSchema.extend({
         diagramId: z.string().min(1),
+        expectedRevision: z.number().int().nonnegative().optional(),
       }),
       _meta: {
         ui: {
@@ -679,17 +750,22 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         },
       },
     },
-    async ({ diagramId, wiredKeys, colorOverrides, boardPositions, specOverride }) => {
-      const saved = await store.saveState(diagramId, {
-        wiredKeys,
-        colorOverrides,
-        boardPositions,
-        specOverride,
-      });
-      return {
-        content: [{ type: "text", text: "Saved diagram state." }],
-        structuredContent: { saved },
-      };
+    async ({ diagramId, expectedRevision, wiredKeys, colorOverrides, boardPositions, specOverride }) => {
+      try {
+        const snapshot = await store.saveState(diagramId, {
+          wiredKeys,
+          colorOverrides,
+          boardPositions,
+          specOverride,
+        }, expectedRevision);
+        options.liveViewer?.notifyDiagram(diagramId);
+        return {
+          content: [{ type: "text", text: "Saved diagram state." }],
+          structuredContent: { snapshot },
+        };
+      } catch (error) {
+        return { ...failedEdit(error), _meta: error instanceof RevisionConflict ? { snapshot: error.snapshot } : {} };
+      }
     },
   );
 

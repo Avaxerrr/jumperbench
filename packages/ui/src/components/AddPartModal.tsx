@@ -109,6 +109,7 @@ export function AddPartModal({
   const handleAddTemplate = () => {
     const spec: Omit<BoardSpec, "id"> = {
       ...selected.spec,
+      catalogId: selected.templateId,
       name: customName.trim() || selected.spec.name || selected.label,
       value: customValue.trim() || selected.spec.value,
     };

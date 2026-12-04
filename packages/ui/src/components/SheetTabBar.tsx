@@ -10,6 +10,8 @@ import {
 } from "./Icons.js";
 
 interface SheetTabBarProps {
+  savedCircuitCount?: number;
+  onOpenSavedCircuits?: () => void;
   tabs: readonly BenchTabRecord[];
   activeTabId: string;
   onSelectTab: (tabId: string) => void;
@@ -26,6 +28,8 @@ interface TabContextMenu {
 }
 
 export function SheetTabBar({
+  savedCircuitCount,
+  onOpenSavedCircuits,
   tabs,
   activeTabId,
   onSelectTab,
@@ -154,6 +158,12 @@ export function SheetTabBar({
         <IconPlus size={13} />
       </button>
 
+      {onOpenSavedCircuits && <button type="button" class="jb-sheetbar-saved" onClick={onOpenSavedCircuits}
+        title="Browse circuits saved on this computer. Closing a tab keeps its saved circuit.">
+        <IconLayers size={13} />
+        <span>Saved Circuits{savedCircuitCount !== undefined ? ` · ${savedCircuitCount}` : ""}</span>
+      </button>}
+
       <div
         ref={tabsRef}
         class="jb-sheetbar-tabs"
@@ -232,7 +242,7 @@ export function SheetTabBar({
                     <button
                       type="button"
                       class="jb-sheet-tab-close"
-                      title={`Close "${tab.spec.title}"`}
+                      title={`Close tab "${tab.spec.title}" — saved circuit is kept`}
                       aria-label={`Close ${tab.spec.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -318,7 +328,7 @@ export function SheetTabBar({
             }}
           >
             <IconX size={13} />
-            <span>Close Tab</span>
+            <span>Close Tab — keep saved circuit</span>
           </button>
         </div>
       )}

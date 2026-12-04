@@ -141,10 +141,12 @@ If `color` is omitted, JumperBench automatically chooses a high-contrast semanti
 
 ## Incremental MCP Patching (`edit_wiring_diagram`)
 
-Once a diagram has been created with `render_wiring_diagram`, AI agents should use `edit_wiring_diagram` for follow-up iterations instead of resending the entire JSON spec. It automatically builds on top of any saved user UI edits (`specOverride`), re-runs safety checks, and updates the matching sheet tab in the interactive viewer without wiping the user's other scratch tabs.
+Open the app with `render_wiring_diagram`, then read the intended diagram with `read_wiring_diagram` (omit `diagramId` to list diagrams). Each edit must name that diagram and the revision just read. `edit_wiring_diagram` applies changes to the authoritative shared circuit, re-runs safety checks, and refreshes the existing matching canvas without requesting another app panel. It returns compact changes and safety results; full circuit details are available through reads. On a revision conflict, read again and reassess the edit rather than retrying blindly.
 
 ```json
 {
+  "diagramId": "my-wiring-diagram",
+  "expectedRevision": 4,
   "addBoards": [
     { "id": "r1", "kind": "resistor", "value": "220Ω" }
   ],
@@ -163,6 +165,8 @@ Once a diagram has been created with `render_wiring_diagram`, AI agents should u
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
+| `diagramId` | `string` | Required. Explicit shared circuit identity; independent of the last diagram rendered or tab selected elsewhere. |
+| `expectedRevision` | `integer` | Required. Revision returned by the latest read. Outdated revisions are rejected without modifying the circuit. |
 | `title` / `description` | `string` | Optionally rename the diagram or update its description. |
 | `addBoards` | `BoardSpec[]` | Add new boards or discrete parts (`id` optional; `pins` optional for standard parts). |
 | `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`) by `id`. |
@@ -170,3 +174,5 @@ Once a diagram has been created with `render_wiring_diagram`, AI agents should u
 | `addWires` | `WireSpec[]` | Connect new wires (`from`, `to`, optional `color`, `groups`, `label`, `note`). |
 | `removeWires` | `(string \| { from, to })[]` | Remove wires by wire ID or by `{ from, to }` pin pair (matches either direction). |
 | `dryRun` | `boolean` | Validate patched circuit & safety rules without mutating stored state or updating the viewer. |
+
+Use `change_diagram_history` with `diagramId`, `expectedRevision`, `direction` (`undo` or `redo`), and a unique `requestId` to reverse one complete AI/manual transaction. Reuse the request ID only when retrying that same history operation after an uncertain response. Each circuit write increments its revision; checklist, colors, placement, pan and zoom do not. Safety warnings do not prevent saving an unfinished circuit.

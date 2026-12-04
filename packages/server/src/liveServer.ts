@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { SavedLibraryItem, WiringSpecInput } from "@jumperbench/core";
 import { computeDiagram, normalizeWiringSpec, renderDiagramSvg } from "@jumperbench/core";
 import { buildLiveServerHtml } from "./htmlBuilder.js";
-import type { DiagramStateStore } from "./store.js";
+import { RevisionConflict, DeletedCircuit, type DiagramStateStore } from "./store.js";
 
 export interface LiveViewerOptions {
   port?: number;
@@ -39,6 +39,17 @@ export class LiveViewerServer {
     this.broadcast("diagram", { updatedAt: Date.now() });
   }
 
+  notifyDiagram(diagramId: string): void { this.broadcast("diagram", { diagramId }); }
+
+  private async activeSpec(): Promise<WiringSpecInput | undefined> {
+    if (this.currentSpec) {
+      const saved = await this.store.getSnapshot(normalizeWiringSpec(this.currentSpec).id);
+      if (saved) return saved.spec;
+      this.currentSpec = null;
+    }
+    return this.store.getLastSpec();
+  }
+
   private broadcast(event: string, data: unknown): void {
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const res of this.clients) {
@@ -54,7 +65,12 @@ export class LiveViewerServer {
     if (this.server) return this.url;
 
     this.server = http.createServer((req, res) => {
-      void this.handleRequest(req, res);
+      void this.handleRequest(req, res).catch((error) => {
+        if (!res.headersSent) res.writeHead(error instanceof RevisionConflict ? 409 : error instanceof DeletedCircuit ? 410 : 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error),
+          snapshot: error instanceof RevisionConflict ? error.snapshot : undefined,
+          deletedDiagramId: error instanceof DeletedCircuit ? error.diagramId : undefined }));
+      });
     });
 
     await new Promise<void>((resolve, reject) => {
@@ -92,16 +108,65 @@ export class LiveViewerServer {
     }
 
     if (req.method === "GET" && reqUrl.pathname === "/api/diagram") {
-      if (!this.currentSpec) {
+      const current = await this.activeSpec();
+      const id = reqUrl.searchParams.get("diagramId") ?? (current ? normalizeWiringSpec(current).id : undefined);
+      const snapshot = id ? await this.store.getSnapshot(id) : undefined;
+      if (!snapshot) {
         res.writeHead(404, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "No wiring diagram loaded yet." }));
         return;
       }
-      const normalized = normalizeWiringSpec(this.currentSpec);
-      const savedState = await this.store.getState(normalized.id);
       const userLibrary = await this.store.getUserLibrary();
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ spec: this.currentSpec, savedState, userLibrary }));
+      res.end(JSON.stringify({ ...snapshot, userLibrary }));
+      return;
+    }
+
+    if (req.method === "GET" && reqUrl.pathname === "/api/updates") {
+      const known = JSON.parse(reqUrl.searchParams.get("known") ?? "[]") as Array<{ diagramId: string; revision?: number; viewRevision?: number }>;
+      const current = await this.activeSpec();
+      const latestDiagramId = current ? normalizeWiringSpec(current).id : undefined;
+      if (latestDiagramId && !known.some((item) => item.diagramId === latestDiagramId)) known.push({ diagramId: latestDiagramId });
+      const snapshots = [];
+      for (const item of known) {
+        const snapshot = await this.store.getSnapshot(item.diagramId);
+        if (snapshot && (snapshot.revision !== item.revision || (snapshot.savedState?.viewRevision ?? 0) !== (item.viewRevision ?? 0))) snapshots.push({ ...snapshot,
+          ...(item.revision === undefined ? { userLibrary: await this.store.getUserLibrary() } : {}) });
+      }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ snapshots, latestDiagramId, savedCount: (await this.store.listDiagrams()).length,
+        deletedDiagramIds: await this.store.deletedDiagramIds(known.map((item) => item.diagramId)) }));
+      return;
+    }
+
+    if (req.method === "GET" && reqUrl.pathname === "/api/saved-circuits") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(await this.store.storageSummary())); return;
+    }
+    if (req.method === "POST" && reqUrl.pathname === "/api/saved-circuits") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (body.action === "open" || body.action === "export") {
+        const snapshot = await this.store.getSnapshot(body.diagramId);
+        if (!snapshot) throw new Error("Saved circuit not found");
+        res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ snapshot })); return;
+      }
+      if (!["rename", "delete", "clear-history"].includes(body.action) || !Number.isInteger(body.expectedRevision)) throw new Error("Invalid saved circuit request");
+      const result = await this.store.manageCircuit(body.diagramId, body.expectedRevision, body.action, body.title);
+      this.notifyDiagram(body.diagramId);
+      res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(result)); return;
+    }
+
+    if (req.method === "POST" && reqUrl.pathname === "/api/history") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+      if (!["undo", "redo"].includes(body.direction) || typeof body.requestId !== "string") throw new Error("Invalid history request");
+      const snapshot = await this.store.history(body.diagramId, body.expectedRevision, body.direction, body.requestId);
+      this.notifyDiagram(body.diagramId);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ snapshot }));
       return;
     }
 
@@ -133,12 +198,14 @@ export class LiveViewerServer {
     }
 
     if (req.method === "GET" && reqUrl.pathname === "/diagram.svg") {
-      if (!this.currentSpec) {
+      const current = await this.activeSpec();
+      if (!current) {
         res.writeHead(404, { "Content-Type": "text/plain" });
         res.end("No diagram loaded");
         return;
       }
-      const normalized = normalizeWiringSpec(this.currentSpec);
+      const snapshot = await this.store.getSnapshot(normalizeWiringSpec(current).id);
+      const normalized = normalizeWiringSpec(snapshot?.spec ?? current);
       const computed = computeDiagram(normalized);
       const savedState = await this.store.getState(normalized.id);
       const theme = reqUrl.searchParams.get("theme") === "dark" ? "dark" : "light";
@@ -178,8 +245,9 @@ export class LiveViewerServer {
           colorOverrides?: Record<string, string>;
           boardPositions?: Record<string, { x: number; y: number }>;
           specOverride?: WiringSpecInput;
+          expectedRevision?: number;
         };
-        const saved = await this.store.saveState(diagramId, {
+        const snapshot = await this.store.saveState(diagramId, {
           wiredKeys: Array.isArray(body.wiredKeys) ? body.wiredKeys : [],
           colorOverrides:
             body.colorOverrides && typeof body.colorOverrides === "object"
@@ -193,12 +261,15 @@ export class LiveViewerServer {
             body.specOverride && typeof body.specOverride === "object"
               ? body.specOverride
               : undefined,
-        });
+        }, body.expectedRevision);
+        this.notifyDiagram(diagramId);
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(saved));
-      } catch {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Invalid JSON payload" }));
+        res.end(JSON.stringify({ snapshot }));
+      } catch (error) {
+        res.writeHead(error instanceof RevisionConflict ? 409 : error instanceof DeletedCircuit ? 410 : 400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: error instanceof Error ? error.message : "Invalid JSON payload",
+          snapshot: error instanceof RevisionConflict ? error.snapshot : undefined,
+          deletedDiagramId: error instanceof DeletedCircuit ? error.diagramId : undefined }));
       }
       return;
     }

@@ -1,3 +1,4 @@
+import { getPsuChannel } from "./powerSupply.js";
 import { z } from "zod";
 import { inferSemanticPresetId } from "./presets.js";
 import { getDefaultPinsForKind } from "./components.js";
@@ -113,6 +114,8 @@ export type BoardSizeMode = z.infer<typeof BoardSizeModeSchema>;
 
 export const BoardSpecSchema = z.object({
   id: z.string().min(1, "Board id is required"),
+  /** Catalog origin used when restoring model-specific electrical defaults. */
+  catalogId: z.string().optional(),
   /** Optional manufacturer-keyed revision template (e.g. "espressif/esp32-s3-devkitc-1-n16r8", "seeed/xiao-esp32c3") */
   template: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
@@ -216,6 +219,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
 
   return {
     template: board.template,
+    catalogId: board.catalogId,
     name: board.name,
     subtitle: board.subtitle,
     kind: board.kind,
@@ -260,6 +264,7 @@ export interface NormalizedPin {
 
 export interface NormalizedBoard {
   id: string;
+  catalogId?: string;
   template?: string;
   name: string;
   subtitle?: string;
@@ -465,6 +470,11 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
 
         const aliases = pinObj.aliases ?? [];
         const role = pinObj.role ?? inferPinRole(pinObj.label, aliases);
+        const channel = getPsuChannel({ kind: resolvedKind, props: rawBoard.props }, pinObj.id);
+        if (channel) {
+          pinObj.voltage = `${channel.voltageV}V`;
+          if (pinObj.id === "V5") pinObj.role = "power_vcc";
+        }
         const pinVoltage =
           parseVoltageRange(pinObj.voltage) ??
           (role === "power_3v3"
@@ -496,6 +506,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
 
     const normalizedBoard: NormalizedBoard = {
       id: rawBoard.id,
+      catalogId: rawBoard.catalogId,
       template: dbEntry?.id ?? rawBoard.template,
       name: displayName,
       subtitle: resolvedSubtitle,

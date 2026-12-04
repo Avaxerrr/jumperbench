@@ -1,6 +1,41 @@
 import type { PositionedBoard } from "../layout.js";
 import type { ThemeMode } from "../presets.js";
 import type { NormalizedBoard } from "../schema.js";
+import { bananaBindingPost, barrelJack, panelBarrelJack, usbAConnector, usbBConnector, usbPort } from "./helpers.js";
+
+export interface BoardConnector {
+  side?: "left" | "right" | "top" | "bottom";
+  pinId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  type: "usb-a" | "usb-b" | "mini-usb" | "micro-usb" | "usb-c" | "barrel" | "binding-post";
+}
+
+/** Physical connector centers shared by artwork, hit targets and wire routing. */
+export function getBoardConnectors(pb: PositionedBoard): BoardConnector[] {
+  const { x, y, width: w, height: h } = pb.rect;
+  const cx = x + w / 2;
+  const connector = (pinId: string, px: number, py: number, width: number, height: number, type: BoardConnector["type"]): BoardConnector =>
+    ({ pinId, x: px, y: py, width, height, type });
+  switch (resolveBoardSilhouette(pb.board)) {
+    case "bench-psu":
+      return pb.pins.filter((p) => ["USB", "DC_OUT", "V5", "GND"].includes(p.pin.id)).map((p) => ({
+        ...connector(p.pin.id, p.x, p.y, p.pin.id === "USB" ? 32 : p.pin.id === "DC_OUT" ? 26 : 20, p.pin.id === "USB" ? 18 : 20,
+          p.pin.id === "USB" ? "usb-a" : p.pin.id === "DC_OUT" ? "barrel" : "binding-post"), side: "right" as const,
+      }));
+    case "arduino-uno":
+      return [connector("DC_IN", x + 28, y - 7, 28, 20, "barrel"), connector("USB", x + w - 34, y - 10, 34, 26, "usb-b")];
+    case "arduino-nano": return [connector("USB", cx, y - 6, 28, 18, "mini-usb")];
+    case "rpi-pico": return [connector("USB", cx, y - 4, 28, 14, "micro-usb")];
+    case "seeed-xiao": return [connector("USB", cx, y - 6, 38, 18, "usb-c")];
+    case "esp32-c3-supermini": return [connector("USB", cx, y - 5, 34, 16, "usb-c")];
+    case "esp32-devkit": return [connector("USB", cx, y + h + 2, 28, 14, "micro-usb")];
+    case "esp32-s3": return [connector("USB", cx - 24, y + h + 2, 26, 14, "micro-usb"), connector("USB_NATIVE", cx + 24, y + h + 2, 26, 14, "micro-usb")];
+    default: return [];
+  }
+}
 
 export interface SilhouetteStyleInfo {
   silhouette: string;
@@ -103,5 +138,16 @@ export function renderBoardSilhouetteMarkup(
 ): string {
   const id = resolveBoardSilhouette(pb.board);
   const def = REGISTRY.get(id) ?? REGISTRY.get("generic");
-  return def ? def.render(pb, theme) : "";
+  const connectors = getBoardConnectors(pb).map((c) => {
+    const left = c.x - c.width / 2;
+    const top = c.y - c.height / 2;
+    const markup = c.type === "binding-post"
+      ? bananaBindingPost(c.x, c.y, c.pinId === "GND")
+      : c.type === "barrel" ? id === "bench-psu" ? panelBarrelJack(c.x, c.y) : barrelJack(left, top, c.width, c.height)
+      : c.type === "usb-b" ? usbBConnector(left, top, c.width, c.height)
+      : c.type === "usb-a" ? usbAConnector(left, top, c.width, c.height)
+      : usbPort(c.x, top, c.width, c.height, c.type);
+    return `<g class="jb-board-connector" data-connector-pin="${c.pinId}" data-connector-type="${c.type}">${markup}</g>`;
+  }).join("");
+  return def ? def.render(pb, theme) + connectors : "";
 }

@@ -18,6 +18,9 @@ import {
   computeDiagram,
   evaluateProposedWire,
   flipBoardPinsInSpec,
+  canSwapComponentPolarity,
+  canFlipBoardPins,
+  swapComponentPolarityInSpec,
   normalizeWiringSpec,
   removeBoardFromSpec,
   removeBoardsFromSpec,
@@ -32,7 +35,7 @@ import {
   updateWireInSpec,
 } from "@jumperbench/core";
 import { createJumperBenchBridge } from "../bridge/createBridge.js";
-import type { PersistedDiagramState } from "../bridge/types.js";
+import type { JumperBenchBridge, PersistedDiagramState, SyncStatus } from "../bridge/types.js";
 import {
   MAX_TAB_HISTORY,
   createBlankBenchTab,
@@ -76,7 +79,8 @@ interface WorkspaceState {
 }
 
 export function useDiagramState() {
-  const bridgeRef = useRef(createJumperBenchBridge());
+  const bridgeRef = useRef<JumperBenchBridge | null>(null);
+  if (!bridgeRef.current) bridgeRef.current = createJumperBenchBridge();
   const bridge = bridgeRef.current;
 
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => {
@@ -109,6 +113,9 @@ export function useDiagramState() {
     canUpdateContext: bridge.canUpdateContext,
   });
   const [toast, setToast] = useState<string | null>(null);
+  const [syncStatuses, setSyncStatuses] = useState<Record<string, SyncStatus>>({});
+  const [connectionStatus, setConnectionStatus] = useState<SyncStatus>({ state: bridge.mode === "standalone" ? "saved" : "saving" });
+  const [savedCircuitCount, setSavedCircuitCount] = useState<number | undefined>();
 
   const activeSheet: BenchTabRecord | null = useMemo(() => {
     if (workspace.tabs.length === 0) return null;
@@ -128,8 +135,13 @@ export function useDiagramState() {
     () => new Set<string>(activeSheet?.wiredKeys ?? []),
     [activeSheet?.wiredKeys],
   );
-  const canUndo = (activeSheet?.past.length ?? 0) > 0;
-  const canRedo = (activeSheet?.future.length ?? 0) > 0;
+  const activeDiagramId = activeSheet?.sourceDiagramId ?? activeSheet?.spec.id ?? "";
+  const localStatus = syncStatuses[activeDiagramId];
+  const syncStatus = localStatus?.state === "conflict" || localStatus?.state === "deleted" ? localStatus
+    : connectionStatus.state === "disconnected" ? connectionStatus : localStatus ?? connectionStatus;
+  const sharedHistory = bridge.mode !== "standalone" && activeSheet?.revision !== undefined;
+  const canUndo = sharedHistory ? !!activeSheet?.canUndoShared && syncStatus.state === "saved" : (activeSheet?.past.length ?? 0) > 0;
+  const canRedo = sharedHistory ? !!activeSheet?.canRedoShared && syncStatus.state === "saved" : (activeSheet?.future.length ?? 0) > 0;
 
   // Keep latest workspace in a ref for clean beforeunload persistence
   const workspaceRef = useRef(workspace);
@@ -223,12 +235,13 @@ export function useDiagramState() {
         boardPositions:
           Object.keys(sheet.boardPositions).length > 0 ? sheet.boardPositions : undefined,
         specOverride:
-          sheet.originalSpec &&
-          JSON.stringify(sheet.spec) !== JSON.stringify(sheet.originalSpec)
+          (!sheet.originalSpec || JSON.stringify(sheet.spec) !== JSON.stringify(sheet.originalSpec))
             ? sheet.spec
             : undefined,
       };
-      void bridge.saveState(diagramId, payload);
+      void bridge.saveState(diagramId, payload).catch(() => {
+        setSyncStatuses((prev) => ({ ...prev, [diagramId]: { diagramId, state: "disconnected", message: "Save failed. Keep this view open and export your draft." } }));
+      });
     },
     [bridge],
   );
@@ -244,7 +257,15 @@ export function useDiagramState() {
         }
       },
       onCapabilitiesChange: (nextCaps) => setCaps(nextCaps),
-      onDiagram: ({ spec: incomingSpec, savedState, userLibrary }) => {
+      onSavedCount: setSavedCircuitCount,
+      onSyncStatus: (status) => {
+        if (status.diagramId) {
+          setSyncStatuses((prev) => ({ ...prev, [status.diagramId!]: status }));
+          if (status.state === "saved") setConnectionStatus({ state: "saved" });
+        }
+        else setConnectionStatus(status);
+      },
+      onDiagram: ({ spec: incomingSpec, savedState, userLibrary, revision, canUndo: undoShared, canRedo: redoShared, undoLabel, activate }) => {
         library.hydrateLibrary(userLibrary);
 
         let baseId: string;
@@ -257,8 +278,7 @@ export function useDiagramState() {
         }
 
         const local = bridge.loadLocalState(baseId);
-        const effectiveSpec =
-          savedState?.specOverride ?? local?.specOverride ?? incomingSpec;
+        const effectiveSpec = revision !== undefined ? incomingSpec : savedState?.specOverride ?? local?.specOverride ?? incomingSpec;
 
         let effectiveTabs: string[] = ["All"];
         if (!parseErr) {
@@ -269,23 +289,23 @@ export function useDiagramState() {
           }
         }
 
-        const mergedWiredKeys = Array.from(
+        const mergedWiredKeys = revision !== undefined && savedState ? savedState.wiredKeys : Array.from(
           new Set<string>([
             ...(local?.wiredKeys ?? []),
             ...(savedState?.wiredKeys ?? []),
           ]),
         );
         const mergedColors = {
-          ...(local?.colorOverrides ?? {}),
+          ...((revision === undefined || !savedState) ? local?.colorOverrides ?? {} : {}),
           ...(savedState?.colorOverrides ?? {}),
         };
         const mergedPositions = {
-          ...(local?.boardPositions ?? {}),
+          ...((revision === undefined || !savedState) ? local?.boardPositions ?? {} : {}),
           ...(savedState?.boardPositions ?? {}),
         };
 
         setWorkspace((prev) => {
-          const existingIdx = prev.tabs.findIndex((t) => t.sourceDiagramId === baseId);
+          const existingIdx = prev.tabs.findIndex((t) => t.sourceDiagramId === baseId || t.spec.id === baseId);
 
           if (existingIdx >= 0) {
             const existing = prev.tabs[existingIdx]!;
@@ -301,19 +321,24 @@ export function useDiagramState() {
 
             // If MCP/Live-server sent a fresh or updated diagram for this tab, update it in place.
             const nextSpec =
-              sameOriginal && !savedState?.specOverride ? existing.spec : effectiveSpec;
-            const nextWired = sameOriginal
+              revision === undefined && sameOriginal && !savedState?.specOverride ? existing.spec : effectiveSpec;
+            const nextWired = revision === undefined && sameOriginal
               ? Array.from(new Set([...existing.wiredKeys, ...(savedState?.wiredKeys ?? [])]))
               : mergedWiredKeys;
-            const nextColors = sameOriginal
+            const nextColors = revision === undefined && sameOriginal
               ? { ...existing.colorOverrides, ...(savedState?.colorOverrides ?? {}) }
               : mergedColors;
-            const nextPositions = sameOriginal
+            const nextPositions = revision === undefined && sameOriginal
               ? { ...existing.boardPositions, ...(savedState?.boardPositions ?? {}) }
               : mergedPositions;
 
             const updated: BenchTabRecord = {
               ...existing,
+              sourceDiagramId: baseId,
+              revision,
+              canUndoShared: undoShared,
+              canRedoShared: redoShared,
+              undoLabel,
               originalSpec: incomingSpec,
               spec: nextSpec,
               parseError: parseErr,
@@ -323,7 +348,7 @@ export function useDiagramState() {
               filterTab: effectiveTabs.includes(existing.filterTab)
                 ? existing.filterTab
                 : "All",
-              viewport: sameOriginal ? existing.viewport : null,
+              viewport: revision !== undefined || sameOriginal ? existing.viewport : null,
               past: sameOriginal ? existing.past : [],
               future: sameOriginal ? existing.future : [],
             };
@@ -332,12 +357,16 @@ export function useDiagramState() {
             nextTabs[existingIdx] = updated;
             return {
               tabs: nextTabs,
-              activeTabId: updated.id,
+              activeTabId: activate === false ? prev.activeTabId : updated.id,
             };
           }
 
           // No matching tab yet: open in a new tab without wiping user scratch tabs!
           const newTab: BenchTabRecord = {
+            revision,
+            canUndoShared: undoShared,
+            canRedoShared: redoShared,
+            undoLabel,
             id: createSheetTabId(),
             sourceDiagramId: baseId,
             originalSpec: incomingSpec,
@@ -354,12 +383,28 @@ export function useDiagramState() {
 
           return {
             tabs: [...prev.tabs, newTab],
-            activeTabId: newTab.id,
+            activeTabId: activate === false && prev.activeTabId ? prev.activeTabId : newTab.id,
           };
         });
       },
     });
+    return () => bridge.stop?.();
   }, [bridge, library.hydrateLibrary]);
+
+  useEffect(() => {
+    bridge.watchDiagrams?.(workspace.tabs.map((tab) => ({ diagramId: tab.sourceDiagramId ?? tab.spec.id ?? tab.id, revision: tab.revision })));
+  }, [bridge, workspace.tabs]);
+
+  useEffect(() => {
+    if (!caps.canUpdateContext || !activeDiagramId) return;
+    const timer = window.setTimeout(() => {
+      void bridge.syncContextToAi(JSON.stringify({ app: "JumperBench", diagramId: activeDiagramId,
+        revision: activeSheet?.revision, title: activeSheet?.spec.title,
+        selectedBoardIds: [...selectedBoardIds].slice(0, 8), sync: syncStatus.state,
+        instruction: "Read this diagram at its latest revision before editing. Keep edits in the existing canvas." }));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [bridge, caps.canUpdateContext, activeDiagramId, activeSheet?.revision, activeSheet?.spec.title, selectedBoardIds, syncStatus.state]);
 
   const normalizedAndIssues = useMemo(() => {
     if (!spec) return null;
@@ -483,6 +528,7 @@ export function useDiagramState() {
   );
 
   const undo = useCallback(() => {
+    if (sharedHistory && bridge.changeHistory) { void bridge.changeHistory(activeDiagramId, "undo"); return; }
     let didUndo = false;
     updateActiveSheet(
       (sheet) => {
@@ -500,9 +546,10 @@ export function useDiagramState() {
       { syncBridge: true },
     );
     if (didUndo) showToast("Undid last change");
-  }, [showToast, updateActiveSheet]);
+  }, [showToast, updateActiveSheet, sharedHistory, bridge, activeDiagramId]);
 
   const redo = useCallback(() => {
+    if (sharedHistory && bridge.changeHistory) { void bridge.changeHistory(activeDiagramId, "redo"); return; }
     let didRedo = false;
     updateActiveSheet(
       (sheet) => {
@@ -520,7 +567,7 @@ export function useDiagramState() {
       { syncBridge: true },
     );
     if (didRedo) showToast("Redid change");
-  }, [showToast, updateActiveSheet]);
+  }, [showToast, updateActiveSheet, sharedHistory, bridge, activeDiagramId]);
 
   // Global Ctrl+Z / Ctrl+Y keyboard shortcuts (scoped to active sheet tab)
   useEffect(() => {
@@ -566,6 +613,7 @@ export function useDiagramState() {
     setWorkspace((prev) => {
       const newTab = createBlankBenchTab(prev.tabs.map((t) => t.spec.title));
       createdTitle = newTab.spec.title;
+      syncSheetToBridge(newTab);
       return {
         tabs: [...prev.tabs, newTab],
         activeTabId: newTab.id,
@@ -573,7 +621,7 @@ export function useDiagramState() {
     });
     clearTransientSelection();
     showToast(`Created "${createdTitle}"`);
-  }, [clearTransientSelection, showToast]);
+  }, [clearTransientSelection, showToast, syncSheetToBridge]);
 
   const renameSheetTab = useCallback(
     (tabId: string, rawTitle: string) => {
@@ -612,6 +660,7 @@ export function useDiagramState() {
           prev.tabs.map((t) => t.spec.title),
         );
         dupTitle = copy.spec.title;
+        syncSheetToBridge(copy);
         const nextTabs = [...prev.tabs];
         nextTabs.splice(idx + 1, 0, copy);
         return {
@@ -622,7 +671,7 @@ export function useDiagramState() {
       clearTransientSelection();
       if (dupTitle) showToast(`Duplicated as "${dupTitle}"`);
     },
-    [clearTransientSelection, showToast],
+    [clearTransientSelection, showToast, syncSheetToBridge],
   );
 
   const closeSheetTab = useCallback(
@@ -703,8 +752,8 @@ export function useDiagramState() {
       const nextPositions = { ...boardPositions };
       if (preferredPos) {
         nextPositions[boardId] = {
-          x: Math.max(40, Math.round(preferredPos.x / 10) * 10),
-          y: Math.max(40, Math.round(preferredPos.y / 10) * 10),
+          x: Math.round(preferredPos.x / 10) * 10,
+          y: Math.round(preferredPos.y / 10) * 10,
         };
       } else if (computed && computed.boards.length > 0) {
         let maxX = 80;
@@ -786,11 +835,14 @@ export function useDiagramState() {
 
   const flipBoard = useCallback(
     (boardId: string) => {
-      commitSpec((s) => flipBoardPinsInSpec(s, boardId), {
-        toastMsg: "Flipped left & right pins",
+      const board = computed?.diagram.boardMap.get(boardId);
+      const polarity = board && canSwapComponentPolarity(board);
+      if (!board || (!polarity && !canFlipBoardPins(board))) return;
+      commitSpec((s) => polarity ? swapComponentPolarityInSpec(s, boardId) : flipBoardPinsInSpec(s, boardId), {
+        toastMsg: polarity ? "Swapped polarity orientation" : "Flipped left & right pins",
       });
     },
-    [commitSpec],
+    [commitSpec, computed],
   );
 
   const addPin = useCallback(
@@ -919,8 +971,8 @@ export function useDiagramState() {
   const moveBoard = useCallback(
     (boardId: string, pos: Point, persistNow = true) => {
       const snapped = {
-        x: Math.max(40, Math.round(pos.x / 10) * 10),
-        y: Math.max(40, Math.round(pos.y / 10) * 10),
+        x: Math.round(pos.x / 10) * 10,
+        y: Math.round(pos.y / 10) * 10,
       };
       updateActiveSheet(
         (sheet) => ({
@@ -940,8 +992,8 @@ export function useDiagramState() {
           const next = { ...sheet.boardPositions };
           for (const [id, pos] of Object.entries(moves)) {
             next[id] = {
-              x: Math.max(40, Math.round(pos.x / 10) * 10),
-              y: Math.max(40, Math.round(pos.y / 10) * 10),
+              x: Math.round(pos.x / 10) * 10,
+              y: Math.round(pos.y / 10) * 10,
             };
           }
           return { ...sheet, boardPositions: next };
@@ -962,6 +1014,8 @@ export function useDiagramState() {
       try {
         const parsed = JSON.parse(rawJson) as WiringSpecInput;
         normalizeWiringSpec(parsed);
+        // Import into a new shared identity; never replace a server circuit by matching a file ID.
+        parsed.id = `import-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
         setWorkspace((prev) => {
           const activeIdx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
@@ -974,6 +1028,9 @@ export function useDiagramState() {
           if (isBlankActive && active) {
             const updated: BenchTabRecord = {
               ...active,
+              sourceDiagramId: null,
+              originalSpec: null,
+              revision: undefined,
               spec: parsed,
               parseError: null,
               boardPositions: {},
@@ -986,6 +1043,7 @@ export function useDiagramState() {
             };
             const nextTabs = [...prev.tabs];
             nextTabs[activeIdx] = updated;
+            syncSheetToBridge(updated);
             return { ...prev, tabs: nextTabs };
           }
 
@@ -1003,6 +1061,7 @@ export function useDiagramState() {
             past: [],
             future: [],
           };
+          syncSheetToBridge(newTab);
           return {
             tabs: [...prev.tabs, newTab],
             activeTabId: newTab.id,
@@ -1017,7 +1076,7 @@ export function useDiagramState() {
         return false;
       }
     },
-    [clearTransientSelection, showToast],
+    [clearTransientSelection, showToast, syncSheetToBridge],
   );
 
   const computeTabWireIds = useCallback(
@@ -1085,6 +1144,36 @@ export function useDiagramState() {
 
   return {
     bridge,
+    savedCircuitCount,
+    setSavedCircuitCount,
+    busySavedDiagramIds: workspace.tabs.filter((tab) => {
+      const status = syncStatuses[tab.sourceDiagramId ?? tab.spec.id ?? ""];
+      return connectionStatus.state === "disconnected" || (status && status.state !== "saved" && status.state !== "deleted");
+    }).map((tab) => tab.sourceDiagramId ?? tab.spec.id ?? ""),
+    removeDeletedCircuitTabs: (diagramId: string) => {
+      setWorkspace((prev) => {
+        const tabs = prev.tabs.filter((tab) => (tab.sourceDiagramId ?? tab.spec.id) !== diagramId);
+        // A local blank view is not automatically saved just because another circuit was deleted.
+        if (!tabs.length) tabs.push(createBlankBenchTab([]));
+        return { tabs, activeTabId: tabs.some((tab) => tab.id === prev.activeTabId) ? prev.activeTabId : tabs[0]!.id };
+      });
+      clearTransientSelection();
+    },
+    syncStatus,
+    sharedHistory,
+    activeRevision: activeSheet?.revision,
+    undoLabel: activeSheet?.undoLabel,
+    keepConflictDraft: () => {
+      const sheet = workspaceRef.current.tabs.find((tab) => tab.id === workspaceRef.current.activeTabId);
+      if (!sheet || !activeDiagramId) return;
+      const recovered = duplicateBenchTab(sheet, workspaceRef.current.tabs.map((tab) => tab.spec.title));
+      recovered.spec.title = `${sheet.spec.title} (Recovered draft)`;
+      setWorkspace((prev) => ({ ...prev, tabs: [...prev.tabs, recovered] }));
+      syncSheetToBridge(recovered);
+      bridge.resolveConflict?.(activeDiagramId);
+      if (syncStatus.state === "deleted") setWorkspace((prev) => ({ tabs: prev.tabs.filter((tab) => tab.id !== sheet.id), activeTabId: recovered.id }));
+      showToast(syncStatus.state === "deleted" ? "Saved your local canvas as a new circuit" : "Kept your draft in a separate tab and loaded the shared circuit");
+    },
     sheetTabs: workspace.tabs,
     activeSheetId: activeSheet?.id ?? "",
     activeViewport: activeSheet?.viewport ?? null,

@@ -2,7 +2,7 @@ import type { BoardDatabaseEntry } from "./types.js";
 import { pin, tag } from "./types.js";
 
 export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
-  // 1. Espressif ESP32-S3-DevKitC-1 N16R8 (44-pin, Dual USB-C, RGB@IO48)
+  // 1. Espressif ESP32-S3-DevKitC-1 N16R8 (44-pin, Dual Micro-USB, RGB@IO38)
   {
     id: "espressif/esp32-s3-devkitc-1-n16r8",
     manufacturer: "Espressif Systems",
@@ -14,7 +14,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
     electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true },
     spec: {
       name: "ESP32-S3-DevKitC-1 (N16R8)",
-      subtitle: "16MB Flash · 8MB PSRAM · Dual USB-C",
+      subtitle: "16MB Flash · 8MB PSRAM · Dual Micro-USB",
       kind: "mcu",
       visual: "esp32-s3",
       voltage: "3.3V",
@@ -53,13 +53,13 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GPIO41", "41", { role: "gpio", aliases: ["IO41", "MTDI"] }),
           pin("GPIO40", "40", { role: "gpio", aliases: ["IO40", "MTDO"] }),
           pin("GPIO39", "39", { role: "gpio", aliases: ["IO39", "MTCK"] }),
-          pin("GPIO38", "38", { role: "gpio", aliases: ["IO38"] }),
+          pin("GPIO38", "38", { role: "gpio", aliases: ["IO38", "RGB_LED"], note: "Onboard RGB LED (v1.1)" }),
           pin("GPIO37", "37", { role: "gpio", aliases: ["IO37"], note: "Used by Octal PSRAM on N16R8" }),
           pin("GPIO36", "36", { role: "gpio", aliases: ["IO36"], note: "Used by Octal PSRAM on N16R8" }),
           pin("GPIO35", "35", { role: "gpio", aliases: ["IO35"], note: "Used by Octal PSRAM on N16R8" }),
           pin("GPIO0", "0", { role: "gpio", aliases: ["IO0", "BOOT"], note: "Strapping pin (BOOT)" }),
           pin("GPIO45", "45", { role: "gpio", aliases: ["IO45"], note: "Strapping pin (VDD_SPI)" }),
-          pin("GPIO48", "48", { role: "gpio", aliases: ["IO48", "RGB_LED"], note: "Onboard WS2812 RGB LED" }),
+          pin("GPIO48", "48", { role: "gpio", aliases: ["IO48"] }),
           pin("GPIO47", "47", { role: "gpio", aliases: ["IO47"] }),
           pin("GPIO21", "21", { role: "gpio", aliases: ["IO21"] }),
           pin("GPIO20", "20", { role: "gpio", aliases: ["IO20", "USB_D+"] }),
@@ -68,7 +68,8 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GND_R3", "GND", { role: "gnd" }),
         ],
         bottom: [
-          pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
+          pin("USB", "UART USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT", "USB_UART"], note: "Micro-USB USB-to-UART port (left)" }),
+          pin("USB_NATIVE", "Native USB", { role: "usb_power", voltage: "5V", note: "Micro-USB native USB-OTG port (right)" }),
         ],
       },
     },
@@ -79,9 +80,9 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       revision: "v1.1 · N16R8",
       mcu: "Dual-Core Xtensa LX7 @ 240 MHz · Wi-Fi + BLE 5",
       logicVoltage: "3.3V (NOT 5V tolerant)",
-      inputVoltage: "5V via USB-C (UART or Native USB) or 5V pin",
+      inputVoltage: "5V via Micro-USB (UART or Native USB) or 5V pin",
       memory: "16 MB Quad Flash · 8 MB Octal PSRAM · 512 KB SRAM",
-      usb: "Dual USB-C (CP2102 UART left + Native USB-OTG right)",
+      usb: "Dual Micro-USB (CP2102 UART left + Native USB-OTG right)",
       gpioMaxCurrent: "40 mA max (20 mA recommended)",
       strappingPins: [
         { pin: "IO0", note: "Boot mode (LOW = Download Boot, HIGH = SPI Flash Boot)" },
@@ -91,7 +92,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
       ],
       notes: [
         "On N16R8 (Octal PSRAM), GPIO35, GPIO36, and GPIO37 are reserved internally for PSRAM — avoid using them for external peripherals.",
-        "Onboard addressable WS2812 RGB LED is wired to GPIO48 on DevKitC-1 v1.1 (GPIO38 on v1.0).",
+        "Onboard addressable WS2812 RGB LED is wired to GPIO38 on DevKitC-1 v1.1 (GPIO48 on the initial revision).",
         "ADC2 (IO11–IO20) conflicts with Wi-Fi; prefer ADC1 (IO1–IO10) for analog sensors.",
       ],
       pins: [
@@ -124,7 +125,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
         { keys: ["GPIO35", "IO35"], tags: [tag("IO35", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
         { keys: ["GPIO36", "IO36"], tags: [tag("IO36", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
         { keys: ["GPIO37", "IO37"], tags: [tag("IO37", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
-        { keys: ["GPIO38", "IO38"], tags: [tag("IO38", "io"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
+        { keys: ["GPIO38", "IO38", "RGB_LED"], tags: [tag("IO38", "io"), tag("RGB LED", "system"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
         { keys: ["GPIO39", "IO39"], tags: [tag("IO39", "io"), tag("JTAG MTCK", "system")], maxVoltage: "3.3V" },
         { keys: ["GPIO40", "IO40"], tags: [tag("IO40", "io"), tag("JTAG MTDO", "system")], maxVoltage: "3.3V" },
         { keys: ["GPIO41", "IO41"], tags: [tag("IO41", "io"), tag("JTAG MTDI", "system")], maxVoltage: "3.3V" },
@@ -134,7 +135,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
         { keys: ["GPIO45", "IO45"], tags: [tag("IO45", "io"), tag("STRAPPING", "system")], strapping: true, maxVoltage: "3.3V" },
         { keys: ["GPIO46", "IO46"], tags: [tag("IO46", "io"), tag("STRAPPING", "system")], strapping: true, inputOnly: true, maxVoltage: "3.3V" },
         { keys: ["GPIO47", "IO47"], tags: [tag("IO47", "io"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
-        { keys: ["GPIO48", "IO48", "RGB_LED"], tags: [tag("IO48", "io"), tag("RGB LED", "system"), tag("PWM", "pwm")], maxVoltage: "3.3V", note: "Connected to onboard WS2812 RGB LED" },
+        { keys: ["GPIO48", "IO48"], tags: [tag("IO48", "io"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
       ],
     },
   },
@@ -766,7 +767,7 @@ export const MCU_DATABASE_ENTRIES: readonly BoardDatabaseEntry[] = [
           pin("GPIO1", "1", { role: "analog", aliases: ["IO1", "A1"] }),
           pin("GPIO0", "0", { role: "analog", aliases: ["IO0", "A0"] }),
         ],
-        bottom: [
+        top: [
           pin("USB", "USB", { role: "usb_power", voltage: "5V", aliases: ["USB_PWR", "USB_PORT"], note: "5V USB-C power port (plug 1 USB cable here)" }),
         ],
       },

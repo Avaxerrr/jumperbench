@@ -537,9 +537,9 @@ export const BUILTIN_COMPONENT_GUIDES: ReadonlyArray<ComponentGuide> = [
     designator: "PSU",
     category: "power",
     summary:
-      "Stable regulated bench or wall-adapter DC power rail with higher current headroom than USB or MCU pins.",
+      "Regulated DC supply. The bench PSU combines USB, barrel and binding-post outputs with independent channel controls.",
     howItWorks:
-      "Provides a clean fixed DC output (e.g. 5V / 2A or 12V / 3A) for powering servos, relays, LED strips, and multi-board builds.",
+      "The bench PSU provides fixed 5V USB and adjustable barrel and binding-post channels. Each channel has an enable switch and current limit; an overload trips that output independently. All outputs share ground.",
     pinGuide: [
       { pin: "V+ Output", cue: "Positive regulated output rail." },
       { pin: "GND", cue: "Must be tied to your microcontroller's GND for shared logic reference." },
@@ -687,6 +687,7 @@ export function formatValueFromProps(
     const v = Number(props.nominalVoltageV);
     if (Number.isFinite(v) && v > 0) return `${v}V`;
   } else if (kind === "psu") {
+    if (props.benchPsu === true) return "3 outputs";
     const v = Number(props.outputVoltageV);
     const a = Number(props.maxCurrentA);
     if (Number.isFinite(v) && v > 0) {

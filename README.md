@@ -115,11 +115,24 @@ node packages/server/dist/cli.js mcp --http --port 3333
 
 | Tool | Visibility | Purpose |
 | :--- | :--- | :--- |
-| `render_wiring_diagram` | Model + App (`ui://jumperbench/viewer.html`) | Creates or replaces an interactive diagram inline in MCP App hosts + returns Markdown table & safety guardrails (supports `dryRun: true` and optional HTML/SVG export) |
-| `edit_wiring_diagram` | Model + App (`ui://jumperbench/viewer.html`) | Token-efficient incremental patch tool (`addBoards`, `updateBoards`, `removeBoards`, `addWires`, `removeWires` by ID or `{ from, to }` pin pair) for fast multi-turn iteration without resending the full spec |
+| `render_wiring_diagram` | Model + App (`ui://jumperbench/viewer.html`) | Creates or opens the app. Returns compact model context; UI hydration travels in result `_meta`. Replacing an existing circuit requires its `expectedRevision`. Supports `dryRun` and HTML/SVG export. |
+| `read_wiring_diagram` | Model + App, no new panel | Lists diagrams or reads one by `diagramId`; optional `boardIds` narrows component/wire details. Returns the revision needed to edit. |
+| `edit_wiring_diagram` | Model + App, no new panel | Applies a patch to an explicit `diagramId` and `expectedRevision`. Rejects stale writes and updates the existing canvas. Returns changes, revision and safety results, not the full circuit/library. |
+| `change_diagram_history` | Model + App, no new panel | Shared transaction undo/redo with `diagramId`, `expectedRevision`, `direction` and an idempotent `requestId`. |
 | `get_jumperbench_reference` | Model | Compact, `query`-filterable reference of board templates (includes exact pin IDs when `≤ 5` match), semantic/Dupont color presets, built-in discrete components, and saved `My Library` parts |
-| `save_diagram_state` | App-only *(0 LLM tokens)* | Persists checked-off wires, desk jumper colors, dragged positions, and manual circuit edits |
-| `save_user_library` | App-only *(0 LLM tokens)* | Persists user-saved custom boards and parts in `My Library` across diagrams |
+| `get_diagram_updates` | App-only | Returns snapshots only when a known circuit/view revision changed; no model invocation. |
+| `save_diagram_state` | App-only | Saves manual circuit edits with revision checks, plus checklist/colors/layout. Camera and layout changes do not increment the circuit revision. |
+| `save_user_library` | App-only | Persists user-saved custom boards and parts in `My Library` across diagrams. |
+
+The server owns each shared circuit and retains up to 40 undo/redo transactions or 512 KB of history per circuit across restarts. Manual and AI circuit edits use the same history. The view polls every 2.5 seconds while visible, pauses when hidden, and refreshes on return. Compact active-tab/selection context helps agents target the correct circuit; agents must still read the current revision before editing.
+
+**Saved Circuits** shows all saved circuits, their last update, part/wire counts, disk usage and history usage. Open, Rename, Export, Clear history and Delete work directly in the app without invoking the model. Closing a tab keeps its saved circuit; deletion requires an explicit confirmation and removes the circuit file and its history. Another open view retains its local canvas after deletion and can save it with a new identity. Old tabs cannot recreate a deleted circuit automatically.
+
+Storage uses a small `state.json` index and one JSON file per circuit in `circuits/`, under the configured data directory. Existing single-file installations migrate automatically. Circuit files are written before the index is atomically replaced; unreferenced circuit versions are cleaned up after successful publication. Older circuits are never deleted automatically. `list_saved_circuits` and `manage_saved_circuit` are app-only tools, keeping management schemas out of model tool lists.
+
+Unconfirmed manual work is kept in browser storage. A stale draft never overwrites a newer shared circuit automatically: the user can keep it in a recovered tab and load the shared version. The UI distinguishes Saving, Saved, Disconnected and Conflict. Imports receive separate identities to avoid replacing an existing shared circuit accidentally.
+
+After upgrading an already-running installation, reconnect the MCP server to refresh its tool schemas and reopen the viewer once to load the updated UI. An edit tool no longer requests another app panel; panel lifetime itself remains controlled by the MCP host. For a stable companion URL, configure `--live-port <port>` in the server launch arguments.
 
 ---
 

@@ -1,5 +1,5 @@
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from "./schema.js";
-import { getBoardSilhouette, resolveBoardSilhouette } from "./boardSilhouettes.js";
+import { getBoardConnectors, getBoardSilhouette, resolveBoardSilhouette, type BoardConnector } from "./boardSilhouettes.js";
 import { isFramelessComponentKind } from "./components.js";
 
 export interface Point {
@@ -15,6 +15,8 @@ export interface Rect {
 }
 
 export interface PositionedPin {
+  /** A physical jack; its artwork and interaction target share these bounds. */
+  connector?: BoardConnector;
   pin: NormalizedPin;
   /** Exact terminal hole coordinate on board edge */
   x: number;
@@ -39,6 +41,31 @@ export interface LayoutMetrics {
   topBottomPitch: number;
   stubLength: number;
   canvasPadding: number;
+}
+
+/** Visible circuit extents in world coordinates, including sockets and routed cables. */
+export function getDrawingBounds(
+  boards: readonly PositionedBoard[],
+  wires: readonly { points: Point[] }[] = [],
+): Rect {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const include = (x: number, y: number) => {
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  };
+  for (const board of boards) {
+    include(board.rect.x, board.rect.y);
+    include(board.rect.x + board.rect.width, board.rect.y + board.rect.height);
+    for (const p of board.pins) {
+      const halfW = (p.connector?.width ?? 10) / 2;
+      const halfH = (p.connector?.height ?? 10) / 2;
+      include(p.x - halfW, p.y - halfH);
+      include(p.x + halfW, p.y + halfH);
+    }
+  }
+  for (const wire of wires) for (const p of wire.points) include(p.x, p.y);
+  return minX === Infinity ? { x: 0, y: 0, width: 0, height: 0 }
+    : { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 export const DEFAULT_LAYOUT_METRICS: LayoutMetrics = {
@@ -252,7 +279,7 @@ function buildPositionedBoard(
 
   const isFrameless = isFramelessComponentKind(board.kind);
   const topPad = topPins.length > 0 ? 34 : 16;
-  const rowPitch = isFrameless ? 26 : metrics.pinPitch;
+  const rowPitch = isFrameless ? 26 : board.props?.benchPsu === true ? 54 : metrics.pinPitch;
 
   const placeSidePins = (sideList: NormalizedPin[], edgeX: number, dx: number) => {
     if (sideList.length === 0) return;
@@ -350,12 +377,20 @@ function buildPositionedBoard(
     });
   }
 
-  return {
-    board,
-    rect,
-    headerHeight: size.headerHeight,
-    pins,
-  };
+  const positioned = { board, rect, headerHeight: size.headerHeight, pins };
+  for (const connector of getBoardConnectors(positioned)) {
+    const pin = pins.find((p) => p.pin.id === connector.pinId && (p.pin.role === "usb_power" || p.pin.role === "barrel_power" || connector.type === "binding-post"));
+    if (!pin) continue;
+    pin.connector = connector;
+    pin.x = connector.x;
+    pin.y = connector.y;
+    // Route out of the physical receptacle, including its overhang.
+    pin.dx = connector.side === "right" ? 1 : connector.side === "left" ? -1 : 0;
+    pin.dy = pin.dx ? 0 : connector.y < y + size.height / 2 ? -1 : 1;
+    pin.stubX = pin.x + pin.dx * (connector.width / 2 + metrics.stubLength);
+    pin.stubY = pin.y + pin.dy * (connector.height / 2 + metrics.stubLength);
+  }
+  return positioned;
 }
 
 export interface BoardPlacementResult {
@@ -526,8 +561,8 @@ export function layoutBoards(
       const nextPb = ov
         ? buildPositionedBoard(
             pb.board,
-            Math.max(metrics.canvasPadding, Math.round(ov.x)),
-            Math.max(metrics.canvasPadding, Math.round(ov.y)),
+            Math.round(ov.x),
+            Math.round(ov.y),
             sz,
             metrics,
           )

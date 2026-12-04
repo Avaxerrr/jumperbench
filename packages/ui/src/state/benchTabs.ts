@@ -9,6 +9,10 @@ export interface BenchViewport {
 }
 
 export interface BenchTabRecord {
+  revision?: number;
+  canUndoShared?: boolean;
+  canRedoShared?: boolean;
+  undoLabel?: string;
   id: string;
   /** Original diagram id from MCP / Live Server / standalone for matching incoming updates */
   sourceDiagramId: string | null;
@@ -29,6 +33,7 @@ export interface BenchTabRecord {
 }
 
 interface PersistedBenchTab {
+  revision?: number;
   id: string;
   sourceDiagramId: string | null;
   originalSpec: WiringSpecInput | null;
@@ -177,6 +182,7 @@ export function loadPersistedWorkspace(): {
       }
 
       tabs.push({
+        revision: item.revision,
         id: typeof item.id === "string" && item.id ? item.id : createSheetTabId(),
         sourceDiagramId: typeof item.sourceDiagramId === "string" ? item.sourceDiagramId : null,
         originalSpec:
@@ -222,6 +228,7 @@ export function savePersistedWorkspace(
       version: 1,
       activeTabId,
       tabs: tabs.map((t) => ({
+        revision: t.revision,
         id: t.id,
         sourceDiagramId: t.sourceDiagramId,
         originalSpec: t.originalSpec,

@@ -16,6 +16,10 @@ import type {
 } from "@jumperbench/core";
 import {
   LED_COLOR_PRESETS,
+  canSwapComponentPolarity,
+  canFlipBoardPins,
+  getDefaultComponentSettings,
+  isBenchPsu, getPsuChannel, PSU_CHANNELS,
   PIN_ROLE_OPTIONS,
   computePowerBudget,
   decodeResistorBands,
@@ -141,7 +145,7 @@ export function DynamicPowerBudgetCard({
             ))
           ) : (
             <span class="jb-insp-muted-note">
-              No power source wired — add a USB 5V Power, PSU, or Battery.
+              No active supply — enable an output or add a bench PSU or battery.
             </span>
           )}
         </div>
@@ -345,6 +349,8 @@ export function PartInspectorPanel({
   const renderSelectedPartCard = (board: NormalizedBoard) => {
     const guide = getComponentGuide(board.kind);
     const compProps = resolveComponentProps(board);
+    const canSwapPolarity = canSwapComponentPolarity(board);
+    const canFlipPins = canFlipBoardPins(board);
     const hasDatasheet = getBoardProfile(board) !== null || guide !== null;
     const simState = simPowered ? simulation?.boardStates[board.id] : undefined;
     const silDef = getBoardSilhouette(resolveBoardSilhouette(board));
@@ -422,7 +428,7 @@ export function PartInspectorPanel({
         : [];
 
     const allProps = guide?.properties ?? [];
-    const primaryProps =
+    const primaryProps = isBenchPsu(board) ? [] :
       board.kind === "resistor"
         ? allProps.filter((p) => p.key === "resistanceOhms")
         : allProps;
@@ -486,15 +492,15 @@ export function PartInspectorPanel({
                 <IconHelpCircle size={13} />
               </button>
             )}
-            <button
+            {(canSwapPolarity || canFlipPins) && <button
               type="button"
               class="jb-btn jb-btn-ghost jb-btn-icon-sm"
               onClick={() => onFlipBoard(board.id)}
-              title="Flip left & right pins (X)"
-              aria-label="Flip pins"
+              title={canSwapPolarity ? "Swap polarity and visual markings (X). Wires stay attached to their terminals." : "Flip left & right pins (X)"}
+              aria-label={canSwapPolarity ? "Swap polarity" : "Flip pins"}
             >
               <IconFlipHorizontal size={13} />
-            </button>
+            </button>}
             <button
               type="button"
               class="jb-btn jb-btn-ghost jb-btn-icon-sm"
@@ -601,6 +607,17 @@ export function PartInspectorPanel({
             </div>
 
             {/* LED Color Swatches */}
+            {guide && (
+              <button type="button" class="jb-btn jb-btn-ghost"
+                onClick={() => {
+                  onEditBoardInline(board.id, getDefaultComponentSettings(board));
+                  if (board.kind === "potentiometer") onSetSimPotPosition(board.id, 0.5);
+                }}
+                title="Restore default electrical values for this component. Keep its name, placement and wiring."
+                aria-label="Reset component to defaults">
+                <IconRotateCcw size={13} /> Reset to defaults
+              </button>
+            )}
             {board.kind === "led" && (() => {
               const currentColor = String(compProps.color ?? board.value ?? "Red");
               const resolvedLed = resolveLedColorPalette(currentColor, board.color);
@@ -646,6 +663,41 @@ export function PartInspectorPanel({
                 </div>
               );
             })()}
+
+            {isBenchPsu(board) && (
+              <div class="jb-insp-section" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <button type="button" class="jb-insp-preset-btn" aria-pressed={compProps.masterEnabled !== false}
+                  onClick={() => updateSingleProp("masterEnabled", compProps.masterEnabled === false)}>
+                  Master output {compProps.masterEnabled === false ? "OFF" : "ON"}
+                </button>
+                {PSU_CHANNELS.map((definition) => {
+                  const channel = getPsuChannel(board, definition.pinId)!;
+                  const enabled = compProps[`${definition.id}Enabled`] !== false;
+                  const live = simPowered ? simulation?.psuChannels?.[`${board.id}.${definition.pinId}`] : undefined;
+                  return (
+                    <div key={definition.id} style={{ border: "1px solid var(--jb-border)", borderRadius: "8px", padding: "10px", display: "flex", flexDirection: "column", gap: "7px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <strong>{definition.label}</strong>
+                        <button type="button" class="jb-insp-preset-btn" aria-label={`${definition.label} output`} aria-pressed={enabled}
+                          onClick={() => updateSingleProp(`${definition.id}Enabled`, !enabled)}>{enabled ? "ON" : "OFF"}</button>
+                      </div>
+                      {definition.id === "usb" ? <span class="jb-muted">5V fixed · standard USB</span> : (
+                        <div class="jb-field"><label class="jb-label">Voltage (V)</label>
+                          <ThemedNumberInput value={String(channel.voltageV)} min={0} max={30} step={0.1} unit="V" ariaLabel={`${definition.label} voltage`}
+                            onChange={(v) => { const n = Number(v); if (Number.isFinite(n)) updateSingleProp(`${definition.id}VoltageV`, Math.max(0, Math.min(30, n))); }} />
+                        </div>
+                      )}
+                      <div class="jb-field"><label class="jb-label">Current limit (A)</label>
+                        <ThemedNumberInput value={String(channel.maxCurrentA)} min={0.01} max={10} step={0.1} unit="A" ariaLabel={`${definition.label} current limit`}
+                          onChange={(v) => { const n = Number(v); if (Number.isFinite(n)) updateSingleProp(`${definition.id}CurrentA`, Math.max(0.01, Math.min(10, n))); }} />
+                      </div>
+                      {live && <span class="jb-muted">{live.currentLimited ? "LIMIT · output tripped" : `${live.voltageV.toFixed(2)} V · ${live.currentMa.toFixed(1)} mA${live.enabled ? "" : " · OFF"}`}</span>}
+                    </div>
+                  );
+                })}
+                <span class="jb-muted">Outputs share ground. Overload protection trips each channel independently.</span>
+              </div>
+            )}
 
             {/* Primary Electrical Properties */}
             {primaryProps.length > 0 && (

@@ -1,5 +1,4 @@
 import {
-  barrelJack,
   castellatedNotches,
   crystalOsc,
   mountingHole,
@@ -8,8 +7,6 @@ import {
   smdResistor,
   smdStatusLed,
   smdTactileButton,
-  usbBConnector,
-  usbPort,
 } from "./helpers.js";
 import { registerBoardSilhouette } from "./registry.js";
 
@@ -35,7 +32,6 @@ export function registerArduinoAndPicoSilhouettes(): void {
       const bodyCy = bodyTop + bodyH / 2;
 
       return [
-        usbPort(cx, y - 10, 28, 14, "USB"),
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#0B4466" stroke="#38BDF8" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="url(#jb-pcb-sheen)" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="4.5" fill="#0369A1" />`,
@@ -94,9 +90,6 @@ export function registerArduinoAndPicoSilhouettes(): void {
       }).join("");
 
       return [
-        // Brushed metallic USB-B & DC Barrel jack protruding top edge
-        usbBConnector(x + 14, y - 12, 34, 17),
-        barrelJack(x + w - 48, y - 10, 28, 15),
         // Iconic notched teal Arduino PCB
         `<path d="${pcbPath}" fill="#0A5C63" stroke="#14B8A6" stroke-width="2" />`,
         `<path d="${pcbPath}" fill="url(#jb-pcb-sheen)" />`,
@@ -150,7 +143,6 @@ export function registerArduinoAndPicoSilhouettes(): void {
       const bodyCy = bodyTop + bodyH / 2;
 
       return [
-        usbPort(cx, y - 10, 28, 14, "Micro-USB"),
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#0B5330" stroke="#22C55E" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#jb-pcb-sheen)" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="5.5" fill="#15803D" />`,

@@ -202,7 +202,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={bg}
-              stroke-width={isIsolated ? 10 : isThickCord ? 9.5 : 7.5}
+              stroke-width={isIsolated ? 10 : isThickCord ? 10.5 : 7.5}
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -211,7 +211,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#EF4444" : isTraced ? "#F59E0B" : resolved.casing}
-              stroke-width={isKnifeHit || isIsolated ? 7.2 : isThickCord ? 6.8 : 5}
+              stroke-width={isThickCord ? isKnifeHit || isIsolated ? 8.2 : 7.5 : isKnifeHit || isIsolated ? 7.2 : 5}
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -220,7 +220,7 @@ export function WireLayer({
               d={activePathD}
               fill="none"
               stroke={isKnifeHit ? "#FCA5A5" : resolved.stroke}
-              stroke-width={isKnifeHit || isIsolated ? 4.6 : isThickCord ? 4.4 : 3.2}
+              stroke-width={isThickCord ? isKnifeHit || isIsolated ? 5.3 : 4.8 : isKnifeHit || isIsolated ? 4.6 : 3.2}
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-dasharray={isKnifeHit ? "6 4" : isError ? "8 4" : undefined}

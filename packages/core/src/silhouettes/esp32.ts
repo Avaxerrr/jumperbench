@@ -9,7 +9,6 @@ import {
   smdRgbLed,
   smdStatusLed,
   smdTactileButton,
-  usbPort,
 } from "./helpers.js";
 import { registerBoardSilhouette } from "./registry.js";
 
@@ -35,8 +34,6 @@ export function registerEsp32Silhouettes(): void {
       const bodyCy = bodyTop + bodyH / 2;
 
       return [
-        // Overhanging USB-C connector at top
-        usbPort(cx, y - 12, 34, 16, "USB-C"),
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#10141C" stroke="#475569" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="url(#jb-pcb-sheen)" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#1E293B" />`,
@@ -82,8 +79,6 @@ export function registerEsp32Silhouettes(): void {
             : "XIAO";
 
       return [
-        // Prominent overhanging silver USB-C receptacle at top center
-        usbPort(cx, y - 13, 38, 18, "USB-C"),
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#10141C" stroke="url(#jb-gold-pad)" stroke-width="2.1" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="url(#jb-pcb-sheen)" />`,
         `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="10.5" fill="#1B2230" />`,
@@ -93,19 +88,18 @@ export function registerEsp32Silhouettes(): void {
         `<rect x="${cx - canW / 2}" y="${canY}" width="${canW}" height="${canH}" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4" />`,
         `<text x="${cx}" y="${canY + canH * 0.42}" text-anchor="middle" fill="#0F172A" font-size="6.8" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">seeed studio</text>`,
         `<text x="${cx}" y="${canY + canH * 0.68}" text-anchor="middle" fill="#334155" font-size="6.2" font-weight="700" font-family="ui-monospace, monospace">${modelTag}</text>`,
-        // Iconic bottom landmarks: tiny R / B tactile buttons + gold u.FL antenna jack
-        smdTactileButton(cx - 18, y + h - 18, "R"),
-        `<circle cx="${cx}" cy="${y + h - 18}" r="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" />` +
-          `<circle cx="${cx}" cy="${y + h - 18}" r="2.6" fill="url(#jb-gold-pad)" />` +
-          `<circle cx="${cx}" cy="${y + h - 18}" r="1" fill="#0F172A" />`,
-        smdTactileButton(cx + 18, y + h - 18, "B"),
+        // C3 switches flank the antenna at the bottom; S3 switches flank USB.
+        smdTactileButton(modelTag === "XIAO-C3" ? cx + 18 : cx - 34, modelTag === "XIAO-C3" ? y + h - 18 : bodyTop + 14, "R"),
+        smdTactileButton(modelTag === "XIAO-C3" ? cx - 18 : cx + 34, modelTag === "XIAO-C3" ? y + h - 18 : bodyTop + 14, "B"),
+        `<circle cx="${modelTag === "XIAO-C3" ? cx : cx - 24}" cy="${y + h - 18}" r="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" />` +
+          `<circle cx="${modelTag === "XIAO-C3" ? cx : cx - 24}" cy="${y + h - 18}" r="2.6" fill="url(#jb-gold-pad)" />`,
       ].join("");
     },
   });
 
   registerBoardSilhouette({
     id: "esp32-s3",
-    label: "ESP32-S3 DevKitC (Tall WROOM-1, Dual USB-C)",
+    label: "ESP32-S3 DevKitC (Tall WROOM-1, Dual Micro-USB)",
     priority: 25,
     proportions: { width: 196, minHeight: 332, pinPitch: 24 },
     match: (_board, text) => /esp32[-\s]?s3|wroom[-\s]?1|wroom[-\s]?1u/.test(text),
@@ -143,22 +137,19 @@ export function registerEsp32Silhouettes(): void {
         `<path d="M ${cx - 8} ${shieldY + shieldH} V ${y + h - 30} M ${cx + 8} ${shieldY + shieldH} V ${y + h - 30}" stroke="#38BDF8" stroke-width="0.8" opacity="0.14" fill="none" />`,
         // Brushed aluminum ESP32-S3 WROOM-1 RF shield can
         rfShieldCan(shieldX, shieldY, shieldW, shieldH, "ESP32-S3", "WROOM-1"),
-        // Clean iconic landmarks (RGB@IO48 WS2812 LED + CP2102 USB-UART IC — no tiny clutter)
+        // Official DevKitC-1 v1.1 RGB LED is on GPIO38 (initial revision: GPIO48).
         bodyH > 155
           ? [
               smdRgbLed(cx, midY, "#38BDF8"),
-              `<text x="${cx}" y="${midY - 8}" text-anchor="middle" fill="#94A3B8" font-size="6" font-family="ui-monospace, monospace" font-weight="600">RGB@IO48</text>`,
+              `<text x="${cx}" y="${midY - 8}" text-anchor="middle" fill="#94A3B8" font-size="6" font-family="ui-monospace, monospace" font-weight="600">RGB@IO38</text>`,
               qfnChip(cx, midY + 34, 18, { pinsPerSide: 4 }),
             ].join("")
           : smdRgbLed(cx, y + h - 46, "#38BDF8"),
-        // Metallic tactile BOOT & RESET switches above dual USB-C
+        // Metallic tactile BOOT & RESET switches above dual Micro-USB
         smdTactileButton(cx - 20, y + h - 32, "BOOT"),
         smdTactileButton(cx + 20, y + h - 32, "RESET"),
-        // Dual brushed USB-C receptacles (UART left, Native USB right)
-        `<text x="${cx - 19}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">UART</text>`,
-        `<text x="${cx + 19}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">USB</text>`,
-        usbPort(cx - 19, y + h - 9, 23, 14, "USB-C UART"),
-        usbPort(cx + 19, y + h - 9, 23, 14, "USB-C Native"),
+        `<text x="${cx - 24}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">UART</text>`,
+        `<text x="${cx + 24}" y="${y + h - 13}" text-anchor="middle" fill="#94A3B8" font-size="5.6" font-family="ui-monospace, monospace">USB</text>`,
       ].join("");
     },
   });
@@ -209,7 +200,6 @@ export function registerEsp32Silhouettes(): void {
         mountingHole(x + w - 12, y + h - 12, 4.2),
         smdTactileButton(cx - 20, y + h - 28, "EN"),
         smdTactileButton(cx + 20, y + h - 28, "BOOT"),
-        usbPort(cx, y + h - 9, 26, 14, "USB"),
       ].join("");
     },
   });
