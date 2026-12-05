@@ -44,14 +44,14 @@ npm test             # Runs Vitest core + MCP server E2E test suites
 Preview any example in a live hot-reloading browser window:
 
 ```bash
-node packages/server/dist/cli.js serve examples/esp32-s3-tft-weather.json --port 4173 --watch
+node packages/server/dist/cli.js serve examples/esp32-gy521-tft.json --port 4173 --watch
 ```
 
 ---
 
 ## Extensibility Recipes
 
-Every registry lives in `@jumperbench/core` and automatically propagates to the UI modals, SVG export, and MCP `get_jumperbench_reference` tool.
+Registries live in `@jumperbench/core`. Catalog definitions and artwork can propagate to the UI and SVG renderer; electrical behavior, safety checks and simulation support require their own implementation. See the [component architecture guide](docs/custom-boards-and-parts.md#current-source-organization).
 
 ### 1. Add a Physical Board Silhouette (`registerBoardSilhouette`)
 

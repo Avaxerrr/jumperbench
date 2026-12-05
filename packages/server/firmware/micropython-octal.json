@@ -1,0 +1,11 @@
+{
+  "id": "micropython-octal",
+  "name": "MicroPython 1.29.0 (Octal PSRAM)",
+  "version": "1.29.0",
+  "board": "ESP32-S3 with Octal PSRAM",
+  "minFlashBytes": 4194304,
+  "file": "micropython-octal.bin",
+  "sha256": "ab24eadfe3ef0e6ee38834d730e648def7cd82f3fa51ee0bbc59c29a6e1bd176",
+  "source": "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin",
+  "eraseAll": true
+}

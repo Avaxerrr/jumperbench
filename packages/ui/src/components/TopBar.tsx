@@ -26,6 +26,7 @@ import {
 } from "./Icons.js";
 
 interface TopBarProps {
+  onOpenDeviceFirmware?: () => void;
   savedCircuitCount?: number;
   onOpenSavedCircuits?: () => void;
   computed: ComputedDiagram;
@@ -59,6 +60,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  onOpenDeviceFirmware,
   savedCircuitCount, onOpenSavedCircuits,
   computed,
   theme,
@@ -311,6 +313,7 @@ export function TopBar({
 
       {/* Right: File Menu + Compact Appearance Menu + Sidebar Switch */}
       <div class="jb-topbar-right">
+        {onOpenDeviceFirmware && <button type="button" class="jb-btn jb-btn-ghost" aria-label="Connect board" title="Connect a physical board and use its project controls" onClick={onOpenDeviceFirmware}><IconCpu size={16} /></button>}
         <input
           ref={fileInputRef}
           type="file"
@@ -391,6 +394,9 @@ export function TopBar({
                 <IconCpu size={14} />
                 <span>Export Pin Map (Code)...</span>
               </button>
+              {onOpenDeviceFirmware && <button type="button" class="jb-menu-item" role="menuitem" onClick={() => { setFileMenuOpen(false); onOpenDeviceFirmware(); }}>
+                <IconCpu size={14} /><span>Board…</span>
+              </button>}
               {canUpdateContext && (
                 <>
                   <div class="jb-menu-sep" />

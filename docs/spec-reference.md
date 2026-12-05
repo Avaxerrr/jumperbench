@@ -176,3 +176,26 @@ Open the app with `render_wiring_diagram`, then read the intended diagram with `
 | `dryRun` | `boolean` | Validate patched circuit & safety rules without mutating stored state or updating the viewer. |
 
 Use `change_diagram_history` with `diagramId`, `expectedRevision`, `direction` (`undo` or `redo`), and a unique `requestId` to reverse one complete AI/manual transaction. Reuse the request ID only when retrying that same history operation after an uncertain response. Each circuit write increments its revision; checklist, colors, placement, pan and zoom do not. Safety warnings do not prevent saving an unfinished circuit.
+
+## Physical-device MCP tools
+
+`device_runtime` uses already-installed firmware. Required fields are `diagramId`, `port` and `runtimeKind` (`auto`, `jb-stock`, `micropython` or `serial`); `command` is optional. Auto checks identity without automatically interrupting Python or starting outputs.
+
+- JB stock supports `hello`, `status`, `configure`, `start`, `stop`, `write` and `i2c-scan`. Configure saves/stops a project; starting, writing and scanning affect hardware and require the intended pins/action.
+- MicroPython execution explicitly interrupts existing code and runs on the MCU with an eight-second bound. An empty command identifies the runtime.
+- Serial mode passively observes for two seconds. Returned observations are not proof of physical wiring.
+
+`device_history` is read-only and requires a circuit linked to a local workspace:
+
+| Field | Behavior |
+| --- | --- |
+| `diagramId` | Required circuit identity |
+| `action` | `list` (default), `get`, or `backups` |
+| `limit` / `offset` | List pagination; default 5, maximum 20 per page; response may include `nextOffset` |
+| `jobId` | Operation UUID for `get` |
+| `includeLogs` | Default false; request only when diagnosing |
+| `tailCharacters` | Requested log tail; default 2,000, maximum 12,000 characters |
+
+History returns operation summaries, available firmware identity/hashes and backup metadata, never backup binaries. Older records may lack artifact identity. An unknown result means completion is unconfirmed, not successful. This tool does not connect, flash, start outputs or delete files.
+
+The app-only `device_firmware` tool handles reviewed installation and backup removal; agents do not have direct model-visible flashing/deletion tools. See [runtime details](firmware-environments-and-projects.md) and [history/storage limits](firmware-flashing-and-backups.md#ai-readable-history).

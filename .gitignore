@@ -4,6 +4,11 @@ packages/server/assets/
 *.tgz
 *.tsbuildinfo
 .jumperbench-data/
+firmware/backups/
+firmware/runs/
+firmware/imports/
+firmware/releases/
+.pio/
 *.local.html
 .DS_Store
 Thumbs.db

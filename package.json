@@ -20,6 +20,7 @@
     "packages/*"
   ],
   "scripts": {
+    "firmware:build": "node firmware/build-stock.mjs",
     "build": "npm run build -w @jumperbench/core && npm run build -w @jumperbench/ui && npm run build -w jumperbench",
     "build:core": "npm run build -w @jumperbench/core",
     "build:ui": "npm run build -w @jumperbench/ui",

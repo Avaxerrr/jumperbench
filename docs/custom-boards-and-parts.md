@@ -17,9 +17,37 @@ JumperBench supports adding custom boards and parts at **three different levels*
 | **Custom electronics safety rule** | Automatic once registered | Automatic once registered | **Yes** (`registerSafetyRule`) |
 
 > **Why can't AI pass raw SVG in JSON specs?**
-> Keeping specs purely declarative (no raw SVG strings) keeps AI prompts **small & token-efficient**, guarantees **XSS-safe** rendering in sandboxed MCP Apps, and ensures pins always line up cleanly with the orthogonal wire router.
+> Keeping specs purely declarative (no raw SVG strings) keeps AI prompts **small & token-efficient**, avoids accepting arbitrary SVG markup in MCP specs, and ensures pins always line up cleanly with the orthogonal wire router.
 
 ---
+
+## Current source organization
+
+Built-in parts do **not** each have a separate file. Responsibilities are shared:
+
+| Responsibility | Source |
+| --- | --- |
+| Catalog templates, defaults and terminals | `packages/core/src/components.ts` |
+| Manufacturer pinouts and references | `packages/core/src/database/mcus.ts`, `modules.ts` |
+| Discrete artwork | `packages/core/src/componentGlyphs.ts`, `physicalComponents.ts` |
+| Board/module artwork | Grouped files under `packages/core/src/silhouettes/` |
+| Properties and guides | `packages/core/src/componentSpecs.ts` |
+| Terminal editing/swap policy | `packages/core/src/componentSettings.ts`, `circuitActions.ts` |
+| Electrical behavior and warnings | `packages/core/src/simulate.ts`, `safety.ts` |
+
+A variant using an existing kind/artwork can mostly be data. A new kind may need changes in several files. Registering artwork does not automatically provide simulation, hardware drivers or verified electrical behavior.
+
+### Planned organization
+
+Group each component family's definition, artwork, properties and terminal policy into a module and register it through the existing interfaces. Simulation and hardware support should remain optional. Migrate incrementally while preserving saved kind names, terminal IDs and existing circuits. This refactor is proposed; the source has not been reorganized yet.
+
+### Adding a component today
+
+1. For a custom board with existing artwork, use declarative JSON or the UI; no source change is required.
+2. For a built-in board/module variant, add its database record and verify its physical pinout and power connectors.
+3. For a new discrete kind, define its catalog/default terminals and artwork. Add properties/help where needed.
+4. Define pin rearrangement rules. Fixed headers must not inherit arbitrary logical mirroring; polarity swaps must preserve terminal IDs and update markings.
+5. Add simulation and safety behavior where supported. Verify terminal alignment, labels, saved-circuit compatibility and relevant electrical behavior.
 
 ## Method 1: Adding Any Custom Board via AI (Zero Code)
 
@@ -102,7 +130,7 @@ You can build or customize any board directly in the browser without touching JS
    - Change **Component Type** (`MCU / Dev Board`, `Sensor Breakout`, `Display`, `Generic Module`, etc.)
    - Pick a **Physical Board Silhouette**
    - Set operating **Voltage** (e.g. `3.3V`, `5V`, `3.3V-5V`) or **Value** (e.g. `220Ω`, `100µF`)
-   - Click **`⇄ Flip Left / Right Pins`** to mirror headers cleanly for shorter wires
+   - Custom logical boards can use **`⇄ Flip Left / Right Pins`**. Physical catalog boards and fixed multi-pin parts retain their pin order. Supported polarized two-terminal parts instead offer polarity orientation swap, preserving terminal IDs and attached wires while moving the markings.
 3. **Add, edit, or move pins:**
    - Inside **`✎ Edit Part`**, add new pins to **Left**, **Right**, **Top**, or **Bottom**, or delete unused ones.
    - **Right-click any pin hole** directly on the canvas to rename it, switch its electrical category (`power_5v`, `power_3v3`, `gnd`, `i2c_sda`, `spi_mosi`, `pwm`, `gpio`, etc.), mark it `Unused / NC`, or add a note. Safety guardrails re-evaluate live!

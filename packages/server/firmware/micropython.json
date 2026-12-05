@@ -1,0 +1,11 @@
+{
+  "id": "micropython",
+  "name": "MicroPython 1.29.0 (standard)",
+  "version": "1.29.0",
+  "board": "ESP32-S3 without Octal PSRAM",
+  "minFlashBytes": 4194304,
+  "file": "micropython.bin",
+  "sha256": "1dd9dcd27ba2d6a1cb7f7b49a063f46d3d807d68b0151161233920228285e300",
+  "source": "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-20260824-v1.29.0.bin",
+  "eraseAll": true
+}

@@ -1,0 +1,11 @@
+{
+  "id": "jb-stock",
+  "name": "JB stock 0.1.0",
+  "version": "0.1.0",
+  "board": "ESP32-S3 DevKit · native USB · DIO flash · no PSRAM required",
+  "minFlashBytes": 8388608,
+  "file": "jb-stock.bin",
+  "sha256": "ed074f612c5ee65f67f17f7eafa0206cf3ae478c224003a608c511fb54a11ca1",
+  "source": "firmware/jb-stock/src/main.cpp (MIT); Arduino ESP32 2.0.17 / ESP-IDF 4.4.7",
+  "eraseAll": true
+}

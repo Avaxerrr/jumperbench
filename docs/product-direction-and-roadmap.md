@@ -1,11 +1,11 @@
 # JumperBench product direction and implementation roadmap
 
-Updated: 4 December 2026  
-Status: Proposed implementation plan based on the agreed product direction. Unchecked items are not implemented or promised capabilities.
+Updated: 5 December 2026
+Status: Proposed implementation plan based on the agreed product direction. Unchecked items are incomplete; notes distinguish existing implementation from remaining work. Planned features are not promised capabilities.
 
 ## Purpose and audience
 
-JumperBench is an AI-collaborative electronics workbench for hobbyists learning to build and troubleshoot real projects. The user brings an idea, available parts and a physical board. Their chosen AI assistant helps with wiring, firmware and diagnosis; JumperBench makes the work visible, understandable and reviewable.
+JumperBench is an AI-collaborative electronics workbench for hobbyists learning to build, operate and troubleshoot real projects. The user brings an idea, available parts and a physical board. Their chosen AI assistant helps with wiring, project behavior, firmware and diagnosis; JumperBench makes the work visible, understandable and reviewable. Users can configure supported projects through JB stock, run Python through MicroPython, keep existing firmware, or install a dedicated custom program. Testing and firmware management support building working projects; they are not the whole purpose of connecting a board.
 
 The primary user can recognize common parts and follow instructions but may not understand datasheets, toolchains, serial protocols or debugging terminology. They should be able to start with an ESP32-S3, a button and an LED, then grow into sensors and actuators without learning a professional engineering suite first.
 
@@ -33,10 +33,10 @@ The user can always edit the circuit themselves. AI assistance is optional for o
 | Circuit workspace | Interactive parts, wiring, physical artwork, custom parts, pin information and guided build mode | More verified component variants and beginner-tested workflows |
 | Circuit checks | Wiring guardrails and simplified DC simulation | Explain model coverage and distinguish simulated behavior from measurements |
 | AI collaboration | MCP read/edit operations, revision checks, shared history and compact results | Link code, builds, devices and test evidence to the same project |
-| Persistence | Saved Circuits manager, separate circuit files, bounded history, local draft recovery | Project-folder linking, artifact records and bounded hardware sessions |
+| Persistence | Saved Circuits manager, separate circuit files, bounded history, local draft recovery | Richer project metadata and bounded hardware session records |
 | Code | Firmware pin-definition export; optional linked-folder browser and lightweight syntax-highlighted editor with explicit saving and stale-write checks | AI change diffs, richer project metadata and file creation workflows |
-| Compilation and flashing | No integrated implementation | Build-tool adapters, device selection, upload workflow and recovery |
-| Physical hardware feedback | No integrated implementation | Serial bridge, telemetry protocol, mapping, freshness and disconnect handling |
+| Compilation and flashing | Bundled JB stock/MicroPython choices, custom file import, prebuilt ESP32-S3 flash, verified full-flash backup/restore and review UI; backup/restore physically verified on one board | General user-project compilation adapters and post-install runtime verification |
+| Physical hardware feedback | Board-first connection, local serial observation, JB runtime/project controls and compact MCP tool; JB installation, identity and stopped-state polling physically verified; GPIO behavior and MicroPython adapter need circuit/runtime acceptance | Canvas mapping, calibrated sensor drivers, richer telemetry and device association |
 | Guided hardware tests | No integrated implementation | Test definitions, prerequisites, evidence and clear pass/fail/inconclusive outcomes |
 | Firmware emulation | No CPU emulator | Optional future runtime integration; separate from the existing DC simulation |
 
@@ -142,6 +142,10 @@ Every run records the project, diagram revision, device, firmware identity when 
 
 Begin with observation-only tests. Output-driving tests need an explicit start action, declared pins and intended effects. Avoid automatic motor/relay movement, powering circuits, or driving reserved/connected pins merely because an AI asks for a generic board check. Changes to the circuit or flashed firmware mark older test results as historical.
 
+## Component maintenance
+
+Definitions, artwork, properties and electrical behavior are spread across shared files. Before substantially expanding the catalog, incrementally group component families behind the existing registries, with optional simulation and hardware capabilities. This refactor is planned, not implemented. See [current organization and proposed extension workflow](custom-boards-and-parts.md#current-source-organization).
+
 ## Implementation order and completion gates
 
 ### Phase 0 — Stabilize the beginner workflow
@@ -166,19 +170,23 @@ Begin with observation-only tests. Output-driving tests need an explicit start a
 
 ### Phase 2 — Connect one real ESP32-S3
 
-- [ ] Add the local serial bridge, explicit device association and bounded console.
-- [ ] Add a minimal firmware helper, heartbeat and telemetry validation.
+The first runtime implementation and its remaining limits are documented in [firmware environments and physical projects](firmware-environments-and-projects.md). The default workflow is Connect board → available controls; firmware, backup and recovery are secondary Device settings. JB stock supports configurable projects and standalone saved rules; MicroPython and custom firmware remain distinct choices. JB stock installation, identity and read-only stopped-state polling passed on physical hardware. Source compilation and protocol tests do not substitute for GPIO/circuit acceptance or testing the MicroPython runtime.
+
+- [ ] Complete explicit canvas/device association. Local serial access and bounded passive console reads are implemented.
+- [ ] Complete heartbeat/stale-reading presentation and hardware acceptance. JB stock identity/status, project validation and opt-in panel polling are implemented.
 - [ ] Display one button state and one supported sensor reading on the circuit.
 - [ ] Handle unplug/replug, malformed messages, stale readings and multiple open views.
-- [ ] Give the AI a compact device snapshot and selected logs.
+- [x] Give the AI compact JB runtime snapshots and read-only, bounded firmware history/log access through MCP.
 
 **Done when:** real inputs update the existing canvas without model calls, disconnects are obvious, and simulated values cannot be mistaken for hardware observations.
 
 ### Phase 3 — Build and upload
 
+Prebuilt firmware installation and project-folder backup/restore are implemented independently of general project compilation. See [firmware and backup documentation](firmware-flashing-and-backups.md). Physical ESP32-S3 full backup/restoration and JB stock installation passed verification, including recovery from an application USB interface using manual download mode. JB stock GPIO/circuit behavior and MicroPython runtime acceptance remain outstanding. JB stock's own pinned development build is provided, while compiling arbitrary user projects remains separate.
+
 - [ ] Integrate one toolchain, target selection, build output and artifact identity.
-- [ ] Add explicit upload, device-port coordination and post-upload reconnect.
-- [ ] Keep a reviewable record connecting source, artifact and device.
+- [ ] Complete general project upload and post-upload reconnect. Reviewed prebuilt installation and shared device-port locking are implemented.
+- [ ] Complete source/build provenance; artifact names, declared versions, exact segment hashes and device identity are now retained for new flash attempts.
 
 **Done when:** a beginner can review AI-written Blink firmware, compile and upload it to the intended board, then identify the running firmware or see that its identity could not be verified.
 
@@ -194,7 +202,7 @@ Begin with observation-only tests. Output-driving tests need an explicit start a
 ### Later — Expand from demonstrated needs
 
 - [ ] Add components needed by tested hobby projects, including board/module variants.
-- [ ] Consider optional source editing, session replay and additional instruments.
+- [ ] Consider session replay and additional instruments; lightweight source editing already exists.
 - [ ] Evaluate firmware emulation through an existing engine as a separate optional runtime.
 - [ ] Reuse the runtime evidence contract where appropriate, while clearly labeling emulated and physical sessions.
 

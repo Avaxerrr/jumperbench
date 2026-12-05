@@ -1,3 +1,4 @@
+import { DeviceFirmware } from "./deviceFirmware.js";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { SavedLibraryItem, WiringSpecInput } from "@jumperbench/core";
@@ -23,11 +24,13 @@ export class LiveViewerServer {
   private currentSpec: WiringSpecInput | null = null;
   private url = "";
   private readonly store: DiagramStateStore;
+  private readonly firmware: DeviceFirmware;
   private readonly host: string;
   private readonly requestedPort: number;
 
   constructor(options: LiveViewerOptions) {
     this.store = options.store;
+    this.firmware = new DeviceFirmware(this.store);
     this.host = options.host ?? "127.0.0.1";
     this.requestedPort = options.port ?? 0;
   }
@@ -104,6 +107,13 @@ export class LiveViewerServer {
     if (req.method === "GET" && reqUrl.pathname === "/api/viewer") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(await getViewerRelease())); return;
+    }
+    if (req.method === "POST" && reqUrl.pathname === "/api/firmware") {
+      if (req.headers.origin && req.headers.origin !== this.url) throw new Error("Firmware requests must come from the local viewer");
+      const chunks: Buffer[] = []; let size = 0;
+      for await (const chunk of req) { size += Buffer.byteLength(chunk); if (size > 45 * 1048576) throw new Error("Firmware request too large"); chunks.push(Buffer.from(chunk)); }
+      const result = await this.firmware.request(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(result)); return;
     }
     if (req.method === "POST" && reqUrl.pathname === "/api/workspace") {
       if (req.headers.origin && req.headers.origin !== this.url) throw new Error("Workspace requests must come from the local viewer");

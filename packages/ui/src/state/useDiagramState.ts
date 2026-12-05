@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type {
   BoardKind,
+  Arrangement,
   BoardSizeMode,
   BoardSpec,
   BoardVisual,
@@ -13,6 +14,7 @@ import type {
 } from "@jumperbench/core";
 import {
   addBoardToSpec,
+  arrangeBoards,
   addPinToBoardInSpec,
   addWireToSpec,
   computeDiagram,
@@ -1004,10 +1006,12 @@ export function useDiagramState() {
     [updateActiveSheet],
   );
 
-  const resetLayout = useCallback(() => {
-    updateActiveSheet((sheet) => ({ ...sheet, boardPositions: {} }), { syncBridge: true });
-    showToast("Reset boards to auto-layout");
-  }, [showToast, updateActiveSheet]);
+  const resetLayout = useCallback((mode: Arrangement = "auto") => {
+    if (!computed) return;
+    const positions = mode === "auto" ? {} : arrangeBoards(computed.boards, mode);
+    updateActiveSheet((sheet) => ({ ...sheet, boardPositions: positions, viewport: null }), { syncBridge: true });
+    showToast(mode === "auto" ? "Reset boards to connected auto-layout" : `Arranged parts in a ${mode}`);
+  }, [computed, showToast, updateActiveSheet]);
 
   const importSpecJson = useCallback(
     (rawJson: string) => {

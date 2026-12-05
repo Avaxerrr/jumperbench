@@ -79,6 +79,9 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    async deviceFirmware(request) {
+      return app ? dataOf(await call("device_firmware", { ...request })) as unknown as import("@jumperbench/core").FirmwareReply : http("/api/firmware", request);
+    },
     async viewerRelease() {
       return app ? dataOf(await call("get_viewer_release", {})) as unknown as import("./types.js").ViewerRelease : http("/api/viewer");
     },

@@ -12,6 +12,7 @@ import { PinEditorModal } from "./components/PinEditorModal.js";
 import { BoardInfoModal } from "./components/BoardInfoModal.js";
 import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
+import { DeviceFirmwareModal } from "./components/DeviceFirmwareModal.js";
 import { FirmwareModal } from "./components/FirmwareModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
 import { BuildModeBar } from "./components/BuildModeBar.js";
@@ -30,6 +31,7 @@ export function App() {
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [firmwareOpen, setFirmwareOpen] = useState(false);
+  const [deviceFirmwareOpen, setDeviceFirmwareOpen] = useState(false);
   const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeMounted, setCodeMounted] = useState(false);
@@ -352,6 +354,7 @@ export function App() {
         onExportSvg={handleExportSvg}
         onExportJson={handleExportJson}
         onExportFirmware={() => setFirmwareOpen(true)}
+        onOpenDeviceFirmware={bridge.deviceFirmware ? () => setDeviceFirmwareOpen(true) : undefined}
         onImportJson={(raw) => importSpecJson(raw)}
         onSyncContext={() => void handleSyncContext()}
       />
@@ -608,6 +611,7 @@ export function App() {
         <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
       )}
 
+      {deviceFirmwareOpen && <DeviceFirmwareModal bridge={bridge} diagramId={spec.id ?? computed.diagram.id} onClose={() => setDeviceFirmwareOpen(false)} />}
       {firmwareOpen && (
         <FirmwareModal
           computed={computed}

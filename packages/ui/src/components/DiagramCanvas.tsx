@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { ArrangeMenu } from "./ArrangeMenu.js";
 import type {
   BoardSpec,
+  Arrangement,
   ComputedDiagram,
   NetTraceResult,
   NormalizedPin,
@@ -25,7 +27,6 @@ import {
   IconLock,
   IconMaximize,
   IconPlus,
-  IconRotateCcw,
   IconTrash,
   IconUnlock,
   IconX,
@@ -84,7 +85,7 @@ interface DiagramCanvasProps {
   onOpenAddPart: () => void;
   onToggleShortcuts: () => void;
   onToggleLock: () => void;
-  onResetLayout: () => void;
+  onResetLayout: (mode?: Arrangement) => void;
   onOpenAddPartAt: (worldPos: Point) => void;
   onQuickAddPartAt: (board: Omit<BoardSpec, "id">, worldPos: Point) => void;
   onEditBoard: (boardId: string) => void;
@@ -166,6 +167,7 @@ export function DiagramCanvas({
   onCycleSimGpio,
   onPlaceSimProbePin,
 }: DiagramCanvasProps) {
+  const [arrangeFitPending, setArrangeFitPending] = useState(false);
   const [hoveredPin, setHoveredPin] = useState<NormalizedPin | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     screenX: number;
@@ -211,6 +213,15 @@ export function DiagramCanvas({
     onToggleProbeMode,
     onToggleTraceMode,
   });
+
+  useEffect(() => {
+    if (!arrangeFitPending) return;
+    const frame = window.requestAnimationFrame(() => {
+      interaction.fitToCircuit();
+      setArrangeFitPending(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [arrangeFitPending, computed.boards, interaction.fitToCircuit]);
 
   const bg =
     theme === "light"
@@ -662,17 +673,13 @@ export function DiagramCanvas({
             >
               {layoutLocked ? <IconLock size={14} /> : <IconUnlock size={14} />}
             </button>
-            {hasCustomLayout && (
-              <button
-                type="button"
-                class="jb-btn jb-btn-ghost jb-btn-icon-sm"
-                onClick={onResetLayout}
-                title="Reset boards back to auto-layout"
-                aria-label="Reset auto-layout"
-              >
-                <IconRotateCcw size={14} />
-              </button>
-            )}
+            <ArrangeMenu
+              disabled={computed.boards.length === 0}
+              onArrange={(mode) => {
+                onResetLayout(mode);
+                setArrangeFitPending(true);
+              }}
+            />
             <div class="jb-divider-v" />
           </>
         )}

@@ -15,6 +15,8 @@ export * from "./trace.js";
 export * from "./simulate.js";
 export * from "./firmwareExport.js";
 export * from "./layout.js";
+export * from "./arrange.js";
 export * from "./router.js";
 export * from "./renderSvg.js";
 export * from "./markdown.js";
+export * from "./deviceFirmware.js";
