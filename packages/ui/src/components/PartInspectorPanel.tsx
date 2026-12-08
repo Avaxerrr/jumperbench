@@ -274,7 +274,7 @@ export function PartInspectorPanel({
               type="button"
               class="jb-btn jb-btn-ghost jb-btn-icon-sm"
               onClick={() => onFlipBoard(board.id)}
-              title={canSwapPolarity ? "Swap terminal orientation and visual markings (X). Wires keep their terminal identities; electrical polarity is unchanged." : "Mirror this custom pin layout (X). Wires stay attached to their terminal IDs."}
+              title={canSwapPolarity ? "Swap terminal orientation and visual markings. Wires keep their terminal identities; electrical polarity is unchanged." : "Mirror this custom pin layout. Wires stay attached to their terminal IDs."}
               aria-label={canSwapPolarity ? "Swap terminal orientation" : "Mirror custom pin layout"}
             >
               <IconFlipHorizontal size={13} />

@@ -1,3 +1,4 @@
+import { matchShortcut, shortcutEventAllowed } from "./shortcuts.js";
 import { useCircuitActions } from "./useCircuitActions.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Arrangement, ComputedDiagram, Point, ThemeMode, WiringSpecInput } from "@jumperbench/core";
@@ -544,21 +545,12 @@ export function useDiagramState() {
   // Global Ctrl+Z / Ctrl+Y keyboard shortcuts (scoped to active sheet tab)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      if (!shortcutEventAllowed(e, false, "history")) return;
+      const command = matchShortcut(e, "history");
+      if (command === "undo") {
         e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        undo();
+      } else if (command === "redo" || command === "redoAlternate") {
         e.preventDefault();
         redo();
       }

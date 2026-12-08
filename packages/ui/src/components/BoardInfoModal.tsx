@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
+import { useState } from "preact/hooks";
 import type {
   BoardProfile,
   NormalizedBoard,
@@ -46,13 +47,7 @@ export function BoardInfoModal({
   const [selectedCat, setSelectedCat] = useState<PinCapabilityCategory | null>(null);
   const [pinQuery, setPinQuery] = useState("");
 
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useDialogKeyboard(onClose, '.jb-search-input');
 
   // Show only legend categories actually used by this board's profile
   const usedCats = new Set<PinCapabilityCategory>();
@@ -104,7 +99,7 @@ export function BoardInfoModal({
     >
       <div
         class="jb-modal jb-modal-lg"
-        role="dialog"
+        role="dialog" ref={dialog} tabIndex={-1} aria-modal="true"
         aria-label={`${board.name} Pinout and Datasheet`}
         style={{ maxWidth: "700px" }}
       >

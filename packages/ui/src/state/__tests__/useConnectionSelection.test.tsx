@@ -15,9 +15,10 @@ const diagram = computeDiagram(normalizeWiringSpec({ title: "Group connection ta
   wires: [{ id: "inside", from: "a.P1", to: "b.P1" }, { id: "boundary", from: "b.P2", to: "c.P1" },
     { id: "loop", from: "a.P2", to: "a.P3" }, { id: "outside", from: "d.P1", to: "e.P1" }],
   canvasGroups: [{ id: "cluster", name: "Sensors", boardIds: ["a", "b"] }, { id: "solo", name: "One board", boardIds: ["c"] }, { id: "empty", name: "No connections", boardIds: ["f"] }] }));
-let selection: ReturnType<typeof useConnectionSelection>, build: ReturnType<typeof useBenchLenses>, checked: Set<string>;
+let selection: ReturnType<typeof useConnectionSelection>, build: ReturnType<typeof useBenchLenses>, checked: Set<string>, componentSelection: Set<string>;
 function Harness({ sheetId = "sheet", lens = "build", computed = diagram }: { sheetId?: string; lens?: BenchLens; computed?: ComputedDiagram }) {
   const [selected, setSelected] = useState(new Set<string>());
+  componentSelection = selected;
   const [wired, setWired] = useState(new Set([diagram.wires[0]!.wire.stableKey])); checked = wired;
   build = useBenchLenses({ computed, visibleWireIds: new Set(computed.wires.map(w => w.wire.id)), wiredKeys: wired,
     setWireChecked: (id, value) => setWired(previous => { const next = new Set(previous); if (value) next.add(id); else next.delete(id); return next; }),
@@ -86,4 +87,14 @@ it("Escape clears an active group overview without marking wires or changing the
   act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   expect(selection.showAllConnections).toBe(false); expect(selection.selectedGroupId).toBeNull();
   expect(build.buildStepIndex).toBe(step); expect([...checked]).toEqual(before);
+});
+it("keeps named group focus separate from explicit component selection", () => {
+  mount({ lens: "workbench" }); choose("cluster");
+  expect(selection.selectedGroupId).toBe("cluster");
+  expect(componentSelection.size).toBe(0);
+  expect([...selection.boardIds]).toEqual(["a", "b"]);
+  act(() => selection.selectBoards(new Set(["a"])));
+  expect(selection.selectedGroupId).toBeNull();
+  expect([...componentSelection]).toEqual(["a"]);
+  expect([...selection.boardIds]).toEqual(["a"]);
 });

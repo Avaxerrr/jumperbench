@@ -36,6 +36,21 @@ recolor it, add/remove members, or **Ungroup components**. Ungrouping leaves the
 components and wires intact. Deleting a component removes stale membership; an
 empty group disappears.
 
+Selecting a frame does not select its components for editing. Its action bar
+offers group editing, arrangement, and ungrouping. Click a component to select
+and move that individual component; deliberate Shift/Ctrl multi-selection still
+moves the selected components together. **Arrange contents** lays out members
+with spacing while keeping other components fixed. Align Left/Top are available
+for explicit component selections and are disabled when the proposed placement
+would overlap another component or its terminals.
+
+Right-click a component for **Disconnect all wires**, or a group for
+**Disconnect external wires** (preserves internal wiring) and **Disconnect all
+wires**. Counts show the affected connections; hovering or focusing an action
+previews them. Each disconnect operation supports one-step undo. Group membership,
+component settings, and positions stay intact. Build does not expose disconnect
+or arrangement actions.
+
 Frames remain visible in Build; editing and movement belong to Workbench. They do
 not change simulation, wiring, wire filters or guided Build order. Groups and
 positions persist with the saved project, and group edits/moves support undo/redo.
@@ -46,3 +61,5 @@ need no group-specific registration or UI changes.
 
 See [the spec reference](spec-reference.md) for the optional `canvasGroups` field
 and MCP edits. Existing circuits without that field continue to work.
+
+See [canvas controls](canvas-controls.md) for the keyboard and mouse interactions.

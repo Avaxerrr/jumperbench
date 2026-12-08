@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import type { NormalizedWire, ThemeMode } from "@jumperbench/core";
 import {
   DUPONT_PRESETS,
@@ -19,6 +20,7 @@ interface ColorPopoverProps {
   onUpdateNote: (note: string) => void;
   onBreakWire: () => void;
   onClose: () => void;
+  allowDisconnect?: boolean;
 }
 
 export function ColorPopover({
@@ -33,6 +35,7 @@ export function ColorPopover({
   onUpdateNote,
   onBreakWire,
   onClose,
+  allowDisconnect = true,
 }: ColorPopoverProps) {
   const resolved = resolveWireColor(
     currentOverride ?? wire.color,
@@ -42,6 +45,7 @@ export function ColorPopover({
   );
   const [hexValue, setHexValue] = useState(resolved.stroke);
   const [noteText, setNoteText] = useState(wire.note ?? "");
+  const dialog = useDialogKeyboard(onClose, '[aria-label="Close"]');
 
   const applyHex = (val: string) => {
     setHexValue(val);
@@ -57,7 +61,7 @@ export function ColorPopover({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div class="jb-popover" role="dialog" aria-label="Wire actions and jumper color">
+      <div ref={dialog} class="jb-popover" role="dialog" tabIndex={-1} aria-label="Wire actions and jumper color">
         <div class="jb-modal-header">
           <div>
             <div style={{ fontWeight: 700, fontSize: "13.5px" }}>
@@ -93,15 +97,15 @@ export function ColorPopover({
             <IconCheck size={14} />
             <span>{isWired ? "Wired (Undo)" : "Mark as Wired"}</span>
           </button>
-          <button
+          {allowDisconnect && <button
             type="button"
             class="jb-btn jb-btn-danger"
             onClick={onBreakWire}
             title="Disconnect and remove this wire"
           >
             <IconScissors size={14} />
-            <span>Break</span>
-          </button>
+            <span>Disconnect</span>
+          </button>}
         </div>
 
         <div>
@@ -196,7 +200,7 @@ export function ColorPopover({
               if (noteText !== (wire.note ?? "")) onUpdateNote(noteText);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.repeat && !e.isComposing) {
                 onUpdateNote(noteText);
                 onClose();
               }

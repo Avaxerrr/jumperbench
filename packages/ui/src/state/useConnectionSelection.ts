@@ -28,9 +28,6 @@ export function useConnectionSelection({ sheetId, lens, computed, currentBoard, 
     if (groupSelection?.scope !== scope) return;
     if (!group) {
       setGroupSelection(null); setOpenTarget(null); setSelectedBoardIds(new Set());
-    } else if (group.boardIds.length !== selectedBoardIds.size || group.boardIds.some(id => !selectedBoardIds.has(id))) {
-      // Membership can change through undo, another client, or the frame editor.
-      setSelectedBoardIds(new Set(group.boardIds));
     }
   }, [scope, groupSelection, group, selectedBoardIds, setSelectedBoardIds]);
 
@@ -39,12 +36,13 @@ export function useConnectionSelection({ sheetId, lens, computed, currentBoard, 
   }, [setSelectedBoardIds]);
   const selectGroup = useCallback((selected: CanvasGroup) => {
     setGroupSelection({ scope, id: selected.id });
-    setSelectedBoardIds(new Set(selected.boardIds));
+    // A frame is a selected object, not an implicit multi-selection of its contents.
+    setSelectedBoardIds(new Set());
     setOpenTarget(previous => previous?.scope === scope && previous.type === "group" && previous.id === selected.id ? previous : null);
   }, [scope, setSelectedBoardIds]);
   const clear = useCallback(() => { setGroupSelection(null); setOpenTarget(null); setSelectedBoardIds(new Set()); }, [setSelectedBoardIds]);
   const toggle = () => setOpenTarget(showAllConnections || !target ? null : { scope, type: target.type, id: target.id });
 
   return { target, selectedGroupId: group?.id ?? null, selectBoards, maintainBoards: setSelectedBoardIds, selectGroup, clear, toggle, showAllConnections,
-    boardIds: lens === "workbench" ? selectedBoardIds : new Set(showAllConnections ? target!.boardIds : []) };
+    boardIds: lens === "workbench" ? (group ? new Set(group.boardIds) : selectedBoardIds) : new Set(showAllConnections ? target!.boardIds : []) };
 }

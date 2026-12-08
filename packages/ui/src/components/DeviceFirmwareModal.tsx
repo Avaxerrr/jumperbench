@@ -1,3 +1,4 @@
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FirmwareDevice, FirmwareJob, FirmwarePlan, FirmwareReply, FirmwareRequest } from "@jumperbench/core";
 import type { JumperBenchBridge } from "../bridge/types.js";
@@ -6,6 +7,7 @@ import { DeviceRuntimePanel } from "./DeviceRuntimePanel.js";
 import { FirmwareStoragePanel } from "./FirmwareStoragePanel.js";
 
 export function DeviceFirmwareModal({ bridge, diagramId, onClose }: { bridge: JumperBenchBridge; diagramId: string; onClose(): void }) {
+  const dialog = useDialogKeyboard<HTMLElement>(onClose);
   const [status, setStatus] = useState<FirmwareReply>({});
   const [ports, setPorts] = useState<NonNullable<FirmwareReply["ports"]>>([]);
   const [packages, setPackages] = useState<NonNullable<FirmwareReply["packages"]>>([]);
@@ -115,8 +117,7 @@ export function DeviceFirmwareModal({ bridge, diagramId, onClose }: { bridge: Ju
   const visiblePackages = packages.filter(item => environment === "restore" ? item.backup : !item.backup && !item.path.startsWith("firmware/releases/"));
   const prompt = `Help me choose or build firmware for my ESP32-S3 project in ${status.workspace ?? "the linked project"}. JB stock provides configurable GPIO, PWM and saved input-to-output rules; MicroPython runs Python interactively; custom firmware supports dedicated programs. Ask what I want the physical project to do, then recommend an option. If building custom firmware, produce a compatible merged ESP32-S3 .bin with bootloader at offset zero. Do not flash or drive outputs without my instruction.`;
   return <div class="jb-popover-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section class="jb-modal jb-device-firmware" role="dialog" aria-modal="true" aria-label="Board"
-      onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") onClose(); }}>
+    <section class="jb-modal jb-device-firmware" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Board">
       <header class="jb-modal-header"><div><h2>{view === "board" ? "Board" : "Device settings"}</h2><p>{view === "board" ? "Connect your hardware and work on your project" : "Firmware, backups and connection recovery · ESP32-S3"}</p></div>
         <button type="button" class="jb-btn jb-btn-ghost" aria-label="Close board" onClick={onClose}><IconX size={16} /></button></header>
       <div class="jb-modal-body">

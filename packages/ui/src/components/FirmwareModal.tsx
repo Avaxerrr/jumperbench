@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
+import { useState } from "preact/hooks";
 import type { ComputedDiagram, FirmwareLanguage } from "@jumperbench/core";
 import { generateFirmwarePinMap } from "@jumperbench/core";
 import { IconCheck, IconDownload, IconFileCode, IconX } from "./Icons.js";
@@ -19,13 +20,7 @@ export function FirmwareModal({ computed, onClose, onCopied }: FirmwareModalProp
   const [lang, setLang] = useState<FirmwareLanguage>("arduino");
   const [copied, setCopied] = useState(false);
 
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useDialogKeyboard(onClose);
 
   const result = generateFirmwarePinMap(computed.diagram, lang);
   const langMeta = LANGUAGES.find((l) => l.id === lang) ?? LANGUAGES[0]!;
@@ -66,7 +61,7 @@ export function FirmwareModal({ computed, onClose, onCopied }: FirmwareModalProp
     >
       <div
         class="jb-modal jb-modal-lg"
-        role="dialog"
+        role="dialog" ref={dialog} tabIndex={-1} aria-modal="true"
         aria-label="Export Firmware Pin Map"
         style={{ maxWidth: "620px" }}
       >

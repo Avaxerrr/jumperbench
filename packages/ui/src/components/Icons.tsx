@@ -12,6 +12,22 @@ export function IconGrid(p: IconProps) {
   return <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></Svg>;
 }
 
+export function IconLayoutRow(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" /></Svg>;
+}
+
+export function IconLayoutColumn(p: IconProps) {
+  return <Svg {...p}><rect x="5" y="3" width="14" height="7" rx="1.5" /><rect x="5" y="14" width="14" height="7" rx="1.5" /></Svg>;
+}
+
+export function IconUngroup(p: IconProps) {
+  return <Svg {...p}><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /><rect x="7" y="7" width="4" height="4" rx=".5" /><rect x="13" y="13" width="4" height="4" rx=".5" /></Svg>;
+}
+
+export function IconBookOpen(p: IconProps) {
+  return <Svg {...p}><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1zm0 0v15" /></Svg>;
+}
+
 function Svg({
   size = 15,
   viewBox = "0 0 24 24",

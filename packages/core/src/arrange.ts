@@ -1,4 +1,5 @@
 import type { Point, PositionedBoard } from "./layout.js";
+import { getDrawingBounds } from "./layout.js";
 
 export type Arrangement = "grid" | "row" | "column" | "auto";
 
@@ -32,5 +33,51 @@ export function arrangeBoards(
   return Object.fromEntries(boards.map((b, i) => [b.board.id, {
     x: Math.ceil((xs[i % columns]! + bounds[i]!.dx) / 10) * 10,
     y: Math.ceil((ys[Math.floor(i / columns)]! + bounds[i]!.dy) / 10) * 10,
+  }]));
+}
+
+/**
+ * Arrange only the chosen parts near their current location. Other parts remain
+ * fixed; if the new occupied rectangle would meet one, move the arranged block
+ * below the obstruction. Positions include socket clearance and remain on-grid.
+ */
+export function arrangeSelectedBoards(
+  boards: readonly PositionedBoard[],
+  boardIds: ReadonlySet<string>,
+  mode: Exclude<Arrangement, "auto"> = "grid",
+): Record<string, Point> {
+  const targets = boards.filter(board => boardIds.has(board.board.id));
+  if (!targets.length) return {};
+  const moves = arrangeBoards(targets, mode);
+  const originalBounds = getDrawingBounds(targets);
+  const translated = targets.map(board => {
+    const position = moves[board.board.id]!;
+    const dx = position.x - board.rect.x, dy = position.y - board.rect.y;
+    return {
+      ...board,
+      rect: { ...board.rect, x: position.x, y: position.y },
+      pins: board.pins.map(pin => ({ ...pin, x: pin.x + dx, y: pin.y + dy })),
+    };
+  });
+  const arrangedBounds = getDrawingBounds(translated);
+  const dx = Math.round((originalBounds.x - arrangedBounds.x) / 10) * 10;
+  let dy = Math.round((originalBounds.y - arrangedBounds.y) / 10) * 10;
+  const obstacles = boards.filter(board => !boardIds.has(board.board.id)).map(board => getDrawingBounds([board]));
+  const clearance = 40;
+  // Every iteration passes at least one obstacle's bottom edge, so this terminates
+  // even when the original selection is completely surrounded by other parts.
+  for (let attempt = 0; attempt <= obstacles.length; attempt++) {
+    const x = arrangedBounds.x + dx, y = arrangedBounds.y + dy;
+    const collisions = obstacles.filter(other => x < other.x + other.width + clearance
+      && x + arrangedBounds.width + clearance > other.x
+      && y < other.y + other.height + clearance
+      && y + arrangedBounds.height + clearance > other.y);
+    if (!collisions.length) break;
+    const nextY = Math.max(...collisions.map(other => other.y + other.height + clearance));
+    dy += Math.ceil((nextY - y) / 10) * 10;
+  }
+  return Object.fromEntries(Object.entries(moves).map(([id, position]) => [id, {
+    x: position.x + dx,
+    y: position.y + dy,
   }]));
 }

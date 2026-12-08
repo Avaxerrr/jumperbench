@@ -15,7 +15,7 @@ let select: (ids: Set<string>) => void, openHelp: () => void;
 function Harness() {
   const [selected, setSelected] = useState(new Set<string>()), [help, setHelp] = useState(false);
   select = setSelected; openHelp = () => setHelp(true);
-  useCanvasInteraction({ sheetId: "one", savedViewport: null, onViewportChange() {}, computed, lens: "build", effectiveDragLocked: true,
+  useCanvasInteraction({ sheetId: "one", savedViewport: null, onViewportChange() {}, computed, lens: "workbench", effectiveDragLocked: true,
     selectedWireId: null, selectedBoardIds: selected, setSelectedBoardIds: setSelected,
     onClearConnections: () => { cleared(); setSelected(new Set()); }, onMoveBoards() {}, onDeleteBoards: deleted,
     onFlipBoard() {}, onBreakWire() {}, onBreakWires() {}, onOpenAddPart() {}, onToggleShortcuts: openHelp });

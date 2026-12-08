@@ -112,3 +112,19 @@ it("cleans deleted group membership and restores it with undo", () => {
   expect(current.spec?.canvasGroups).toEqual([]);
   act(() => current.undo()); expect(current.spec?.canvasGroups).toHaveLength(1);
 });
+
+it("keeps undo and redo available from ordinary toolbar buttons while leaving editors and dialogs alone", () => {
+  act(() => current.saveCanvasGroup({ id: "g", name: "Toolbar history", boardIds: ["battery", "r"] }));
+  const button = root.querySelector<HTMLButtonElement>("[data-build]")!;
+  const press = (target: Element, key: string, options: KeyboardEventInit = {}) => act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true, ...options }));
+  });
+  press(button, "z"); expect(current.spec?.canvasGroups).toBeUndefined();
+  press(button, "Z", { shiftKey: true }); expect(current.spec?.canvasGroups).toHaveLength(1);
+  press(button, "z"); press(button, "y"); expect(current.spec?.canvasGroups).toHaveLength(1);
+  const input = document.createElement("input"); root.append(input);
+  press(input, "z"); expect(current.spec?.canvasGroups).toHaveLength(1);
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); root.append(dialog);
+  press(button, "z"); expect(current.spec?.canvasGroups).toHaveLength(1);
+  dialog.remove(); input.remove();
+});

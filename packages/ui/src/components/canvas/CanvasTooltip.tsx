@@ -156,7 +156,7 @@ export function CanvasTooltip({
           })()}
 
           <div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--jb-text-subtle)" }}>
-            {proposedWireEval
+            {lens === "build" ? "Terminal information · Right-click for actions" : proposedWireEval
               ? proposedWireEval.status === "block"
                 ? "Connection blocked by safety guardrails"
                 : proposedWireEval.status === "warn"
@@ -168,7 +168,7 @@ export function CanvasTooltip({
                   ? "Trace Net: click pin to highlight connected electrical path"
                   : simPowered && hoveredBoard && isPartGpioPin(hoveredBoard, hoveredPin)
                     ? "Click to wire · Shift+Click to cycle GPIO HIGH / LOW"
-                    : "Click pin to wire · Right-click pin to edit"}
+                    : "Click pin to wire · Right-click pin for terminal actions"}
           </div>
         </div>
       ) : focusedWire ? (() => {
@@ -237,7 +237,7 @@ export function CanvasTooltip({
             <div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--jb-text-subtle)" }}>
               {traceMode
                 ? "Trace Net: click wire to highlight connected path"
-                : "Alt+Click: Cut · Shift+Click: Wired ✓ · Right-click: Actions"}
+                : "K: Cutting tool · Delete: Disconnect selected wire · Shift+Click: Wired ✓ · Right-click: Actions"}
             </div>
           </div>
         );

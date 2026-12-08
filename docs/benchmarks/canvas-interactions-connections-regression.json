@@ -1,0 +1,42 @@
+{
+  "testedResourceUri": "ui://jumperbench/viewer-5e5150f313ae.html",
+  "directConnections": 4,
+  "nativeBoardSelection": true,
+  "nativeGroupDrag": true,
+  "exactRelativeSpacing": true,
+  "sharedUndoRedo": true,
+  "editableMembership": true,
+  "groupEditorCenteredModal": true,
+  "modalCoversTabBar": true,
+  "modalFitsDesktopAndCompact": true,
+  "buildSelectionAndProgressPreserved": true,
+  "buildFramesReadOnly": true,
+  "escapeKeepsBuildOpen": true,
+  "buildGroupConnections": true,
+  "activeStepOutsideGroupVisible": true,
+  "markAndNextDuringGroupOverview": true,
+  "groupMembershipUpdatesLive": true,
+  "deletedGroupClearsOverview": true,
+  "restoredGroupDoesNotReactivateOverview": true,
+  "reloadPreservesGroupsAndPositions": true,
+  "ungroupPreservesCircuit": true,
+  "complexCircuit": {
+    "boards": 54,
+    "wires": 123,
+    "groups": 3,
+    "directConnections": 43,
+    "checklistOrderPreserved": true,
+    "compactViewport": true
+  },
+  "runtimeExceptions": 0,
+  "consoleErrors": [],
+  "screenshots": [
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\connections-workbench.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-editor-modal-desktop.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-editor-modal-compact.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\canvas-group-workbench.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\connections-build.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-connections-build.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\complex-groups-build-compact.png"
+  ]
+}

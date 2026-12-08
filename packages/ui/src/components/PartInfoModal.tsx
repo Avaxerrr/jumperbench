@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "preact/hooks";
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import type { ComponentGuide, NormalizedBoard } from "@jumperbench/core";
 import {
   decodeResistorBands,
@@ -21,13 +21,7 @@ export function PartInfoModal({
   onEditBoard,
   onClose,
 }: PartInfoModalProps) {
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useDialogKeyboard(onClose);
 
   const props = resolveComponentProps(board);
   const summaryValue = formatValueFromProps(board, props, board.value ?? "");
@@ -62,7 +56,7 @@ export function PartInfoModal({
     >
       <div
         class="jb-modal jb-modal-lg"
-        role="dialog"
+        role="dialog" ref={dialog} tabIndex={-1} aria-modal="true"
         aria-label={`${board.name} Component Guide`}
         style={{ maxWidth: "620px" }}
       >

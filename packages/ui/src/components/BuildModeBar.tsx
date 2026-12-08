@@ -3,6 +3,7 @@ import type { ComputedDiagram, NormalizedBoard, RoutedWire, ThemeMode } from "@j
 import { resolveWireColor } from "@jumperbench/core";
 import { getBuildGroupProgress, type BuildWireGroup } from "../state/buildSequence.js";
 import type { ConnectionTarget } from "../state/useConnectionSelection.js";
+import { matchShortcut, shortcutEventAllowed, shortcutLabel } from "../state/shortcuts.js";
 import {
   IconCheck,
   IconChevronLeft,
@@ -57,32 +58,20 @@ export function BuildModeBar({
 
   useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Mounted overlays own the keyboard even before they move focus off the canvas.
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
-      const target = e.target;
-      // Keep native keyboard activation and editing inside focused controls.
-      // closest also handles text, icons, and SVG elements nested in a control.
-      if (target instanceof Element && target.closest(
-        'input, textarea, select, summary, dialog, [contenteditable]:not([contenteditable="false"]), '
-        + '[role="dialog"], [role="alertdialog"], [role="menu"], [role="textbox"], [role="combobox"], [role="listbox"], '
-        + '[role="menuitem"], [role="checkbox"], [role="radio"], [role="slider"], [role="spinbutton"], [role="tab"]',
-      )) return;
-      // Escape still exits Build from ordinary buttons and links; their native
-      // Space activation and arrow navigation must not mark or advance wires.
-      if (e.key !== "Escape" && target instanceof Element
-        && target.closest('button, a[href], [role="button"], [role="link"]')) return;
-      if (e.code === "Space") {
+      if (!shortcutEventAllowed(e, true)) return;
+      const command = matchShortcut(e, "build");
+      if (command === "buildMark") {
         e.preventDefault();
         onMarkWiredAndNext();
-      } else if (e.key === "ArrowRight") {
+      } else if (command === "buildNext") {
         e.preventDefault();
         onNext();
-      } else if (e.key === "ArrowLeft") {
+      } else if (command === "buildPrevious") {
         e.preventDefault();
         onPrev();
-      } else if (e.key === "Escape") {
-        if (showAllConnections) { e.preventDefault(); onClearConnections?.(); }
+      } else if (command === "cancel") {
+        e.preventDefault();
+        if (showAllConnections) onClearConnections?.();
         else onExit();
       }
     };
@@ -195,8 +184,8 @@ export function BuildModeBar({
           <span>
             {circuitRemaining === 0 ? "All Done!"
               : remaining === 0 ? "Shown wires checked"
-              : isDone ? "Already Wired · Next (Space)"
-                : circuitRemaining === 1 ? "Mark Final Wire Done (Space)" : "Mark Wired & Next (Space)"}
+              : isDone ? `Already Wired · Next (${shortcutLabel("buildMark")})`
+                : circuitRemaining === 1 ? `Mark Final Wire Done (${shortcutLabel("buildMark")})` : `Mark Wired & Next (${shortcutLabel("buildMark")})`}
           </span>
         </button>
 

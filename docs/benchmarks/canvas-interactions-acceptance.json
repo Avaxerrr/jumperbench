@@ -1,0 +1,83 @@
+{
+  "sourceCommit": "7f18b0a4fb8e40b9330a23cfcda7df322a9a707d",
+  "sourceState": "uncommitted",
+  "testedResourceUri": "ui://jumperbench/viewer-7ba7cb8e8508.html",
+  "circuit": {
+    "stockAndCustom": true,
+    "boards": 5,
+    "wires": 6,
+    "groups": 1
+  },
+  "checks": [
+    "A quick search, arrow/Enter placement and undo, Shift+A full catalog, search typing and dialog ownership",
+    "component disconnect counts and disabled zero case, native hover and keyboard preview/activation, multiselection deduplication, settings/membership/positions preserved, single undo",
+    "group external vs all scopes preserve unrelated circuit and undo atomically",
+    "group selection distinct from component multiselect; independent drag; G/Shift+G/Enter; scoped arrangement with spacing and single undo; V/H; retired X/Backspace",
+    "K preview, Esc cancellation, pointercancel, release-only atomic cut, persistent tool, single undo",
+    "Delete targets selected wire after component selection; retired Alt+click deletion; native wire context actions; right-drag from wire pans without popup; dialogs block destructive shortcuts and history",
+    "Build Space/arrow controls, focused native buttons, no destructive Workbench shortcuts or menus"
+  ],
+  "viewportChecks": [
+    {
+      "label": "component menu desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "component menu compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "group menu desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "group menu compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "cutting tool desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "cutting tool compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    }
+  ],
+  "runtimeExceptions": 0,
+  "consoleErrors": [],
+  "ignoredHostFaviconRequests": 1,
+  "screenshots": [
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\quick-component-search.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\component-disconnect-preview.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\component-disconnect-preview-compact.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\group-context-desktop.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\group-context-compact.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\wire-cut-preview.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\wire-cut-preview-compact.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\build-safe-context.png"
+  ]
+}

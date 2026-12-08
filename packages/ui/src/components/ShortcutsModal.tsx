@@ -1,12 +1,14 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
+import { useState } from "preact/hooks";
 import { IconHelpCircle, IconX } from "./Icons.js";
+import { SHORTCUTS } from "../state/shortcuts.js";
 
 interface ShortcutsModalProps {
   onClose: () => void;
 }
 
 interface ShortcutRow {
-  keys: string[];
+  keys: readonly string[];
   desc: string;
 }
 
@@ -21,11 +23,11 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
     items: [
       {
         title: "Add & arrange parts",
-        body: "Right-click anywhere on the canvas to search and drop MCUs, sensors, displays, resistors, LEDs, and saved library parts right at your cursor — or press Shift+A to browse the full catalog.",
+        body: "Press A to search stock and saved custom components at your cursor, or Shift+A to browse the full catalog. Right-click a component, group, wire, or empty canvas for its context actions.",
       },
       {
         title: "Connect & customize wires",
-        body: "Click any pin hole, then click a target pin hole to wire them. Right-click any wire to pick a Dupont ribbon color, add a desk note, mark it wired, or snip it.",
+        body: "Click a pin hole, then a target pin hole to connect them. Select a wire and press Delete to disconnect it, or press K and drag across wires to preview a cut. Release to disconnect; Esc cancels the stroke. Component and group menus offer counted bulk disconnect actions.",
       },
       {
         title: "Built-in safety guardrails",
@@ -62,39 +64,24 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
 ];
 
 const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
+  ...([
+    ["Workbench", "workbench"],
+    ["Build", "build"],
+    ["History", "history"],
+  ] as const).map(([title, scope]) => ({
+    title,
+    items: SHORTCUTS.filter(shortcut => (shortcut.scopes as readonly string[]).includes(scope))
+      .map(shortcut => ({ keys: shortcut.keys, desc: shortcut.description })),
+  })),
   {
-    title: "Fast Wire Cutting & Wiring",
+    title: "Mouse gestures",
     items: [
-      { keys: ["Ctrl", "Right-Drag"], desc: "Wire knife — swipe across wires to slice them (Blender)" },
-      { keys: ["Alt", "Click"], desc: "Instant snip — disconnect a single wire (Unreal)" },
-      { keys: ["Click Pin", "Click Pin"], desc: "Draw new wire with live short-circuit guardrails" },
-      { keys: ["Shift", "Click Wire"], desc: "Toggle wire built / checked ✓" },
-      { keys: ["Right-Click Wire"], desc: "Change Dupont color, edit note, or break wire" },
-    ],
-  },
-  {
-    title: "Selection & Part Editing",
-    items: [
-      { keys: ["Left-Drag"], desc: "Pan empty canvas (default Hand tool); drag a part to move it" },
-      { keys: ["Shift", "Click Part"], desc: "Add or remove part from multi-selection" },
-      { keys: ["Shift", "A"], desc: "Open Part & Board Catalog (or Right-Click empty canvas)" },
-      { keys: ["X"], desc: "Swap polarized terminal orientation or mirror a custom pin layout" },
-      { keys: ["Delete"], desc: "Remove selected parts or selected wire" },
-      { keys: ["Ctrl", "A"], desc: "Select all parts on canvas" },
-    ],
-  },
-  {
-    title: "Canvas Navigation & Bench Tools",
-    items: [
-      { keys: ["P"], desc: "Toggle live bench Power ON / OFF (DC simulation)" },
-      { keys: ["M"], desc: "Toggle 2-Probe Multimeter (DC Voltage / Continuity Beep)" },
-      { keys: ["T"], desc: "Toggle Trace Net tool (highlight multi-hop electrical path)" },
-      { keys: ["Right-Drag"], desc: "Pan canvas (plain Right-Click opens Add Part menu)" },
-      { keys: ["Space", "Drag"], desc: "Pan canvas (also Middle-Mouse Drag)" },
-      { keys: ["Scroll"], desc: "Zoom in / out smoothly" },
-      { keys: ["V", "/", "H"], desc: "Switch between Select (V) and Hand Pan (H) tools" },
-      { keys: ["F"], desc: "Fit & center entire circuit in view" },
-      { keys: ["Ctrl", "Z", "/", "Y"], desc: "Undo / Redo any edit (per sheet tab)" },
+      { keys: ["Right-click"], desc: "Open context actions for the object under the pointer" },
+      { keys: ["Right-drag", "/", "Middle-drag"], desc: "Pan the canvas" },
+      { keys: ["Scroll"], desc: "Zoom around the pointer" },
+      { keys: ["Shift", "Click component"], desc: "Add or remove a component from selection" },
+      { keys: ["Click pin", "Click pin"], desc: "Connect two pins" },
+      { keys: ["Shift", "Click wire"], desc: "Toggle the wire's checked / wired state" },
     ],
   },
 ];
@@ -102,13 +89,7 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
 export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
   const [tab, setTab] = useState<"guide" | "shortcuts">("guide");
 
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useDialogKeyboard(onClose, '[aria-label="Close help"]');
 
   return (
     <div
@@ -119,7 +100,7 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
     >
       <div
         class="jb-modal jb-modal-lg"
-        role="dialog"
+        role="dialog" ref={dialog} tabIndex={-1} aria-modal="true"
         aria-label="JumperBench Help and Shortcuts"
         style={{ maxWidth: "580px" }}
       >
@@ -224,7 +205,7 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
 
         <div class="jb-modal-footer">
           <span style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
-            Press <kbd class="jb-keycap">?</kbd> anytime to toggle this guide
+            Press <kbd class="jb-keycap">?</kbd> on the canvas to open this guide. On macOS, use Command in place of Ctrl.
           </span>
           <button type="button" class="jb-btn jb-btn-primary" onClick={onClose}>
             Got it

@@ -233,7 +233,10 @@ export function App() {
     if (lens === "build" && wireId) {
       const index = buildOrderedWires.findIndex(wire => wire.wire.id === wireId);
       if (index >= 0) setBuildStepIndex(index);
-    } else setSelectedWireId(wireId);
+    } else {
+      if (wireId) connectionSelection.clear();
+      setSelectedWireId(wireId);
+    }
   };
   const checkWire = (key: string, checked?: boolean) => {
     if (lens === "build") toggleBuildWireChecked(key, checked);
@@ -419,6 +422,7 @@ export function App() {
             connectionBoardIds={connectionSelection.boardIds}
             selectedCanvasGroupId={connectionSelection.selectedGroupId}
             onSelectGroup={connectionSelection.selectGroup}
+            onShowConnections={() => { if (!connectionSelection.showAllConnections) connectionSelection.toggle(); }}
             onClearConnections={clearConnectionView}
             onCreateGroup={boardIds => setGroupDraft({ sheetId: activeSheetId, group: {
               id: `group-${crypto.randomUUID()}`, name: "New group", boardIds,
@@ -615,12 +619,13 @@ export function App() {
             isWired={wiredKeys.has(pickerWire.stableKey)}
             currentOverride={colorOverrides[pickerWire.stableKey]}
             theme={theme}
+            allowDisconnect={lens === "workbench"}
             onToggleWired={() => checkWire(pickerWire.stableKey)}
             onSelectColor={(colorVal) =>
               setWireColorOverride(pickerWire.stableKey, colorVal)
             }
             onUpdateNote={(note) => editWireNote(pickerWire.id, note)}
-            onBreakWire={() => breakWire(pickerWire.id)}
+            onBreakWire={() => { if (lens === "workbench") breakWire(pickerWire.id); }}
             onClose={() => setColorPickerWireId(null)}
           />
         );

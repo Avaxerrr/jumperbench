@@ -12,6 +12,8 @@ import {
   IconRotateCcw,
   PartKindIcon,
 } from "../Icons.js";
+import { shortcutLabel } from "../../state/shortcuts.js";
+import { useDialogKeyboard } from "../useDialogKeyboard.js";
 
 interface QuickAddItem {
   key: string;
@@ -64,10 +66,7 @@ export function QuickAddPopover({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  const dialog = useDialogKeyboard(onClose, ".jb-quickadd-input");
 
   const allItems = useMemo<QuickAddItem[]>(() => {
     const items: QuickAddItem[] = [];
@@ -132,6 +131,7 @@ export function QuickAddPopover({
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.isComposing || (e.repeat && e.key === "Enter")) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -164,6 +164,8 @@ export function QuickAddPopover({
   return (
     <div
       class="jb-quickadd-popover"
+      ref={dialog}
+      tabIndex={-1}
       style={{ left: `${clampedLeft}px`, top: `${clampedTop}px` }}
       role="dialog"
       aria-label="Quick Add Part or Board"
@@ -236,7 +238,7 @@ export function QuickAddPopover({
               onClose();
               onFitToCircuit();
             }}
-            title="Fit Circuit to View (F)"
+            title={`Fit circuit to view (${shortcutLabel("fit")})`}
           >
             <IconMaximize size={13} />
           </button>

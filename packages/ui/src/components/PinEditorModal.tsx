@@ -1,3 +1,4 @@
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useState } from "preact/hooks";
 import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 import type { NormalizedBoard, NormalizedPin, PinRole, PinSide } from "@jumperbench/core";
@@ -31,6 +32,7 @@ export function PinEditorModal({
   onDelete,
   onClose,
 }: PinEditorModalProps) {
+  const dialog = useDialogKeyboard(onClose, 'input[type="text"]');
   const [label, setLabel] = useState(pin.label);
   const [role, setRole] = useState<PinRole>(pin.role);
   const [autoRole, setAutoRole] = useState(true);
@@ -73,7 +75,7 @@ export function PinEditorModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div class="jb-modal" role="dialog" aria-label="Edit pin">
+      <div class="jb-modal" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Edit pin">
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
             {nestedInBoardEditor && (

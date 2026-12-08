@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ArrangeMenu } from "./ArrangeMenu.js";
 import type {
   BoardSpec,
@@ -15,22 +15,34 @@ import type {
 } from "@jumperbench/core";
 import {
   evaluateProposedWire,
+  arrangeSelectedBoards,
   getBoardConnections,
+  getDrawingBounds,
   renderSvgMaterialDefs,
 } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
 import type { BenchViewport, UiPalette } from "../state/useDiagramState.js";
 import {
   IconBoxSelect,
+  IconBookOpen,
   IconGithub,
   IconHand,
+  IconGrid,
+  IconInfo,
+  IconLayers,
+  IconLayoutColumn,
+  IconLayoutRow,
   IconHelpCircle,
   IconLocate,
   IconLock,
   IconMaximize,
   IconPlus,
+  IconPencil,
+  IconPin,
+  IconScissors,
   IconTrash,
   IconUnlock,
+  IconUngroup,
   IconX,
   IconZap,
   IconZoomIn,
@@ -42,6 +54,8 @@ import { CanvasTooltip } from "./canvas/CanvasTooltip.js";
 import { QuickAddPopover } from "./canvas/QuickAddPopover.js";
 import { useCanvasInteraction } from "./canvas/useCanvasInteraction.js";
 import { WireLayer } from "./canvas/WireLayer.js";
+import { CanvasContextMenu, type CanvasMenuAction } from "./canvas/CanvasContextMenu.js";
+import { shortcutLabel } from "../state/shortcuts.js";
 
 interface DiagramCanvasProps {
   sheetId: string;
@@ -56,6 +70,7 @@ interface DiagramCanvasProps {
   selectedCanvasGroupId?: string | null;
   onSelectGroup?: (group: CanvasGroup) => void;
   onClearConnections?: () => void;
+  onShowConnections?: () => void;
   onCreateGroup?: (boardIds: string[]) => void;
   onEditGroup?: (group: CanvasGroup) => void;
   onUngroup?: (id: string) => void;
@@ -128,6 +143,7 @@ export function DiagramCanvas({
   selectedCanvasGroupId,
   onSelectGroup,
   onClearConnections,
+  onShowConnections,
   onCreateGroup,
   onEditGroup,
   onUngroup,
@@ -188,18 +204,24 @@ export function DiagramCanvas({
 }: DiagramCanvasProps) {
   const [arrangeFitPending, setArrangeFitPending] = useState(false);
   const [hoveredPin, setHoveredPin] = useState<NormalizedPin | null>(null);
-  const [contextMenu, setContextMenu] = useState<{
+  const [quickAdd, setQuickAdd] = useState<{
     screenX: number;
     screenY: number;
     worldPos: Point;
   } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; target:
+    { type: "canvas"; worldPos: Point } | { type: "board"; id: string } |
+    { type: "group"; id: string } | { type: "pin"; boardId: string; pinId: string } } | null>(null);
+  const [disconnectPreview, setDisconnectPreview] = useState<Set<string>>(new Set());
+  const lastCanvasPointer = useRef<{ x: number; y: number } | null>(null);
+  const selectedGroup = computed.diagram.canvasGroups?.find(group => group.id === selectedCanvasGroupId);
   const effectiveDragLocked = layoutLocked || lens !== "workbench";
 
   useEffect(() => {
-    if (!contextMenu) return;
-    const close = () => setContextMenu(null);
+    if (!quickAdd) return;
+    const close = () => setQuickAdd(null);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); }
     };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", onKey);
@@ -207,7 +229,28 @@ export function DiagramCanvas({
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey);
     };
-  }, [contextMenu]);
+  }, [quickAdd]);
+
+  const closeMenu = () => {
+    setMenu(null); setDisconnectPreview(new Set());
+    interaction.svgRef.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => { setMenu(null); setDisconnectPreview(new Set()); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [menu]);
+  useEffect(() => {
+    setMenu(null); setQuickAdd(null); setDisconnectPreview(new Set()); lastCanvasPointer.current = null;
+  }, [sheetId, lens]);
+  useEffect(() => { setMenu(null); setDisconnectPreview(new Set()); }, [computed.diagram]);
 
   const interaction = useCanvasInteraction({
     sheetId,
@@ -218,6 +261,8 @@ export function DiagramCanvas({
     effectiveDragLocked,
     selectedWireId,
     selectedBoardIds,
+    selectedGroupId: selectedCanvasGroupId,
+    selectedGroupBoardIds: selectedGroup?.boardIds,
     setSelectedBoardIds,
     maintainBoardSelection,
     focusBoardRequest,
@@ -229,6 +274,14 @@ export function DiagramCanvas({
     onBreakWire,
     onBreakWires,
     onOpenAddPart,
+    onOpenQuickAdd: () => openQuickAdd(),
+    onCreateGroup: () => { if (selectedBoardIds.size >= 2) onCreateGroup?.([...selectedBoardIds]); },
+    onUngroup: () => { if (selectedGroup) onUngroup?.(selectedGroup.id); },
+    onEditSelection: () => {
+      if (selectedGroup) onEditGroup?.(selectedGroup);
+      else if (selectedBoardIds.size === 1) onEditBoard([...selectedBoardIds][0]!);
+      else if (selectedWireId) onOpenWireActions(selectedWireId);
+    },
     onToggleShortcuts,
     onToggleSimPower,
     onToggleProbeMode,
@@ -342,26 +395,100 @@ export function DiagramCanvas({
         })()
       : null;
 
-  const handleCanvasContextMenu = (e: MouseEvent) => {
-    e.preventDefault();
+  const openQuickAdd = (position = lastCanvasPointer.current, worldPos?: Point) => {
     if (lens !== "workbench") return;
-    if (e.ctrlKey || e.metaKey || interaction.consumeSuppressContextMenu()) {
-      return;
-    }
-    const world = interaction.clientToWorld(e.clientX, e.clientY);
-    const menuW = 224;
-    const menuH = 310;
-    const screenX = Math.min(window.innerWidth - menuW - 10, Math.max(10, e.clientX));
-    const screenY = Math.min(window.innerHeight - menuH - 10, Math.max(10, e.clientY));
-    setContextMenu({
-      screenX,
-      screenY,
-      worldPos: { x: world.x - 60, y: world.y - 36 },
-    });
+    const bounds = interaction.svgRef.current?.getBoundingClientRect();
+    const screen = position ?? { x: (bounds?.left ?? 0) + (bounds?.width ?? window.innerWidth) / 2,
+      y: (bounds?.top ?? 0) + (bounds?.height ?? window.innerHeight) / 2 };
+    setMenu(null); setDisconnectPreview(new Set());
+    setQuickAdd({ screenX: screen.x, screenY: screen.y,
+      worldPos: worldPos ?? interaction.clientToWorld(screen.x, screen.y) });
   };
+  const openMenu = (event: MouseEvent, target: NonNullable<typeof menu>["target"]) => {
+    event.preventDefault(); event.stopPropagation();
+    if (interaction.consumeSuppressContextMenu()) return;
+    setQuickAdd(null); setDisconnectPreview(new Set());
+    setMenu({ x: event.clientX, y: event.clientY, target });
+  };
+  const handleCanvasContextMenu = (event: MouseEvent) => {
+    openMenu(event, { type: "canvas", worldPos: interaction.clientToWorld(event.clientX, event.clientY) });
+  };
+  const arrangeContents = (ids: readonly string[], mode: "grid" | "row" | "column") => {
+    if (effectiveDragLocked) return;
+    onMoveBoards(arrangeSelectedBoards(computed.boards, new Set(ids), mode), true);
+  };
+  const alignmentWouldOverlap = (axis: "left" | "top") => {
+    const targets = computed.boards.filter(board => selectedBoardIds.has(board.board.id));
+    if (targets.length < 2) return false;
+    const edge = Math.min(...targets.map(board => axis === "left" ? board.rect.x : board.rect.y));
+    const rectangles = computed.boards.map(board => {
+      const bounds = getDrawingBounds([board]);
+      return { id: board.board.id, ...bounds,
+        ...(selectedBoardIds.has(board.board.id) ? axis === "left"
+          ? { x: bounds.x + edge - board.rect.x } : { y: bounds.y + edge - board.rect.y } : {}) };
+    });
+    return rectangles.some((a, index) => rectangles.slice(index + 1).some(b =>
+      (selectedBoardIds.has(a.id) || selectedBoardIds.has(b.id)) && a.x < b.x + b.width && a.x + a.width > b.x
+      && a.y < b.y + b.height && a.y + a.height > b.y));
+  };
+  const menuActions: CanvasMenuAction[] = [];
+  let menuLabel = "Canvas actions";
+  if (menu) {
+    const target = menu.target;
+    const fit: CanvasMenuAction = { id: "fit", label: "Fit circuit", icon: IconMaximize, shortcut: "fit", run: interaction.fitToCircuit };
+    if (target.type === "canvas") {
+      if (lens === "workbench") menuActions.push(
+        { id: "add", label: "Add component", icon: IconPlus, shortcut: "quickAdd", run: () => openQuickAdd({ x: menu.x, y: menu.y }, target.worldPos) },
+        { id: "catalog", label: "Component catalog", icon: IconBookOpen, shortcut: "catalog", run: () => onOpenAddPartAt(target.worldPos) },
+        { id: "arrange", label: "Arrange circuit", icon: IconGrid, separatorBefore: true, disabled: effectiveDragLocked || !computed.boards.length,
+          run: () => { onResetLayout("grid"); setArrangeFitPending(true); } },
+      );
+      menuActions.push(fit);
+    } else {
+      const group = target.type === "group" ? computed.diagram.canvasGroups?.find(item => item.id === target.id) : null;
+      const board = target.type === "board" ? computed.diagram.boardMap.get(target.id) : null;
+      const ids = group?.boardIds ?? (board ? (selectedBoardIds.has(board.id) ? [...selectedBoardIds] : [board.id]) : []);
+      menuLabel = group ? "Group actions" : target.type === "pin" ? "Pin actions" : "Component actions";
+      if (group || board) {
+        menuActions.push({ id: "focus", label: "Focus selection", icon: IconLocate, shortcut: "focus", run: interaction.focusSelection });
+        if (lens === "workbench") {
+          if (group) {
+            menuActions.push({ id: "edit", label: "Edit group", icon: IconPencil, shortcut: "edit", run: () => onEditGroup?.(group) });
+            menuActions.push({ id: "arrange-contents", label: "Arrange contents", icon: IconGrid, separatorBefore: true,
+              disabled: effectiveDragLocked, children: (["grid", "row", "column"] as const).map(mode => ({ id: `arrange-${mode}`,
+                label: mode === "grid" ? "Grid" : mode === "row" ? "Horizontal row" : "Vertical column",
+                icon: mode === "grid" ? IconGrid : mode === "row" ? IconLayoutRow : IconLayoutColumn,
+                run: () => arrangeContents(group.boardIds, mode) })) });
+            menuActions.push({ id: "members", label: "Select contents", icon: IconBoxSelect, run: () => setSelectedBoardIds(new Set(group.boardIds)) },
+              { id: "ungroup", label: "Ungroup", icon: IconUngroup, shortcut: "ungroup", run: () => onUngroup?.(group.id) });
+          } else if (board) {
+            menuActions.push({ id: "edit", label: "Properties", icon: IconPencil, shortcut: "edit", run: () => onEditBoard(board.id) },
+              { id: "info", label: "Component info", icon: IconInfo, run: () => onOpenBoardInfo(board.id) });
+            if (ids.length >= 2) menuActions.push({ id: "group", label: "Create group", icon: IconLayers, shortcut: "group", run: () => onCreateGroup?.(ids) });
+          }
+          for (const scope of (group ? ["external", "all"] : ["all"]) as Array<"all" | "external">) {
+            const wires = getBoardConnections(computed, new Set(ids), scope).map(w => w.wire.id);
+            menuActions.push({ id: `disconnect-${scope}`, label: scope === "external" ? "Disconnect external" : "Disconnect all",
+              icon: IconScissors, count: wires.length, separatorBefore: group ? scope === "external" : true,
+              disabled: !wires.length, danger: true, preview: () => setDisconnectPreview(new Set(wires)), run: () => onBreakWires(wires) });
+          }
+          if (board) menuActions.push({ id: "delete", label: ids.length > 1 ? "Delete selected parts" : "Delete component", icon: IconTrash, shortcut: "delete",
+            danger: true, run: () => onDeleteBoards(ids) });
+        } else menuActions.push({ id: "connections", label: "Show connections", icon: IconPin, run: () => onShowConnections?.() });
+      } else if (target.type === "pin") {
+        if (lens === "workbench") {
+          const ref = `${target.boardId}.${target.pinId}`;
+          const wires = computed.wires.filter(w => w.wire.fromRef === ref || w.wire.toRef === ref).map(w => w.wire.id);
+          menuActions.push({ id: "edit", label: "Edit terminal", icon: IconPencil, run: () => onEditPin(target.boardId, target.pinId) },
+            { id: "disconnect-all", label: "Disconnect all", icon: IconScissors, count: wires.length, separatorBefore: true, danger: true, disabled: !wires.length,
+              preview: () => setDisconnectPreview(new Set(wires)), run: () => onBreakWires(wires) });
+        } else menuActions.push(fit);
+      }
+    }
+  }
 
   const canvasCursor =
-    interaction.knifeTrail
+    interaction.toolMode === "knife" && lens === "workbench"
       ? "crosshair"
       : interaction.spaceHeld
         ? "grab"
@@ -372,15 +499,26 @@ export function DiagramCanvas({
   return (
     <div
       class="jb-canvas-wrap"
+      data-tool-mode={interaction.toolMode}
       style={canvasCursor ? { cursor: canvasCursor } : undefined}
-      onWheel={interaction.handleWheel}
-      onPointerDown={interaction.handleCanvasPointerDown}
-      onPointerMove={interaction.handleCanvasPointerMove}
+      onWheel={event => {
+        if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"]')) return;
+        interaction.handleWheel(event);
+      }}
+      onPointerDown={event => {
+        if (event.target instanceof Element && event.target.closest('button, input, textarea, select, [role="dialog"], [role="menu"]')) return;
+        interaction.handleCanvasPointerDown(event);
+      }}
+      onPointerMove={event => {
+        if (event.target instanceof Element && event.target.closest("svg.jb-canvas-svg")) lastCanvasPointer.current = { x: event.clientX, y: event.clientY };
+        interaction.handleCanvasPointerMove(event);
+      }}
       onPointerUp={interaction.handleCanvasPointerUp}
-      onPointerLeave={interaction.handleCanvasPointerUp}
+      onPointerLeave={interaction.handleCanvasPointerCancel}
+      onPointerCancel={interaction.handleCanvasPointerCancel}
       onContextMenu={handleCanvasContextMenu}
       onClick={() => {
-        if (contextMenu) setContextMenu(null);
+        if (quickAdd) setQuickAdd(null);
         if (!interaction.wasDragged()) {
           onClearConnections?.();
           if (interaction.wiringFromRef) interaction.setWiringFromRef(null);
@@ -478,6 +616,17 @@ export function DiagramCanvas({
       <svg
         ref={interaction.svgRef}
         class="jb-canvas-svg"
+        tabIndex={0}
+        aria-label="Circuit canvas"
+        onPointerDownCapture={event => {
+          interaction.svgRef.current?.focus({ preventScroll: true });
+          if (lens === "workbench" && interaction.toolMode === "knife" && event.button === 0 && !interaction.spaceHeld) {
+            event.stopPropagation(); interaction.handleCanvasPointerDown(event);
+          }
+        }}
+        onClickCapture={event => {
+          if (interaction.toolMode === "knife" && lens === "workbench") { event.preventDefault(); event.stopPropagation(); }
+        }}
       >
         <defs dangerouslySetInnerHTML={{ __html: svgDefsMarkup }} />
 
@@ -504,6 +653,7 @@ export function DiagramCanvas({
             errorWireIds={errorWireIds}
             warnWireIds={warnWireIds}
             knifeHitWireIds={interaction.knifeHitWireIds}
+            disconnectPreviewWireIds={disconnectPreview}
             colorOverrides={colorOverrides}
             theme={theme}
             bg={bg}
@@ -517,10 +667,13 @@ export function DiagramCanvas({
             onQuickToggleWired={onQuickToggleWired}
             onBreakWire={onBreakWire}
             onTracePin={onTracePin}
+            suppressContextMenu={interaction.consumeSuppressContextMenu}
           />
           <CanvasGroupLayer layer="header" background={bg} computed={computed} dragOffsets={interaction.dragOffsets} editable={lens === "workbench"} selectedGroupId={selectedCanvasGroupId}
             onStartDrag={(group, event) => {
-              if (lens === "workbench" && !interaction.spaceHeld && !interaction.wiringFromRef) { onSelectWire(null); onHoverWire(null); }
+              if (lens === "workbench" && !interaction.spaceHeld && !interaction.wiringFromRef) {
+                onSelectWire(null); onHoverWire(null); onSelectGroup?.(group);
+              }
               interaction.startGroupDrag(group.boardIds, event);
             }}
             onSelect={group => {
@@ -529,7 +682,12 @@ export function DiagramCanvas({
                 if (onSelectGroup) onSelectGroup(group); else setSelectedBoardIds(new Set(group.boardIds));
               }
             }}
-            onEdit={group => onEditGroup?.(group)} />
+            onEdit={group => onEditGroup?.(group)}
+            onContextGroup={(group, event) => {
+              if (interaction.consumeSuppressContextMenu()) return;
+              onSelectWire(null); onSelectGroup?.(group);
+              openMenu(event, { type: "group", id: group.id });
+            }} />
 
           <BoardLayer
             computed={computed}
@@ -558,6 +716,15 @@ export function DiagramCanvas({
             pinRing={pinRing}
             onStartBoardDrag={interaction.startBoardDrag}
             onEditBoard={onEditBoard}
+            onContextBoard={(id, event) => {
+              if (interaction.consumeSuppressContextMenu()) return;
+              if (!selectedBoardIds.has(id)) onSelectSingleBoard(id);
+              onSelectWire(null); openMenu(event, { type: "board", id });
+            }}
+            onContextPin={(boardId, pinId, event) => {
+              if (interaction.consumeSuppressContextMenu()) return;
+              openMenu(event, { type: "pin", boardId, pinId });
+            }}
             onSelectBoard={onSelectSingleBoard}
             onOpenBoardInfo={onOpenBoardInfo}
             onEditPin={onEditPin}
@@ -587,7 +754,7 @@ export function DiagramCanvas({
             />
           )}
 
-          {/* Live Blender-Style Wire Knife Swipe Trail (Ctrl + Right-Drag) */}
+          {/* Cutting stays a preview until the pointer is released. */}
           {interaction.knifeTrail && interaction.knifeTrail.length >= 2 && (
             <g style={{ pointerEvents: "none" }}>
               <polyline
@@ -620,6 +787,21 @@ export function DiagramCanvas({
         theme={theme}
       />
 
+      {lens === "workbench" && interaction.toolMode === "knife" && <div class="jb-knife-status" role="status">
+        Wire cutting · drag across wires · {interaction.knifeHitWireIds.size} highlighted · Esc cancels
+      </div>}
+
+      {lens === "workbench" && selectedGroup && <div class="jb-multiselect-bar" onClick={event => event.stopPropagation()}>
+        <span class="jb-multiselect-count">Group: {selectedGroup.name} · {selectedGroup.boardIds.length} parts</span>
+        <button type="button" class="jb-btn jb-btn-sm" onClick={() => onEditGroup?.(selectedGroup)}>Edit group</button>
+        <button type="button" class="jb-btn jb-btn-sm" disabled={effectiveDragLocked}
+          onClick={() => arrangeContents(selectedGroup.boardIds, "grid")}>Arrange contents</button>
+        <button type="button" class="jb-btn jb-btn-ghost jb-btn-sm" onClick={() => onUngroup?.(selectedGroup.id)}
+          title="Remove the frame; keep its components and wires">Ungroup</button>
+        <button type="button" class="jb-btn jb-btn-ghost jb-btn-icon-sm" aria-label="Clear selection"
+          onClick={onClearConnections}><IconX size={13} /></button>
+      </div>}
+
       {/* Auto-appearing "Return to Circuit" Pill whenever user pans away into empty space */}
       {interaction.isCircuitOffscreen && (
         <button
@@ -629,11 +811,11 @@ export function DiagramCanvas({
             e.stopPropagation();
             interaction.fitToCircuit();
           }}
-          title="Center and fit all boards back into view (Shortcut: F)"
+          title={`Center and fit all boards back into view (${shortcutLabel("fit")})`}
         >
           <IconLocate size={15} />
           <span>Return to circuit</span>
-          <span class="jb-kbd">F</span>
+          <span class="jb-kbd">{shortcutLabel("fit")}</span>
         </button>
       )}
 
@@ -648,13 +830,14 @@ export function DiagramCanvas({
           </span>
           <div class="jb-divider-v" />
           <button type="button" class="jb-btn jb-btn-sm" onClick={() => onCreateGroup?.([...interaction.selectedBoardIds])}>Create group</button>
-          {(computed.diagram.canvasGroups ?? []).filter(group => group.boardIds.length === interaction.selectedBoardIds.size && group.boardIds.every(id => interaction.selectedBoardIds.has(id))).map(group =>
-            <button type="button" key={group.id} class="jb-btn jb-btn-ghost jb-btn-sm" onClick={() => onUngroup?.(group.id)}>Ungroup {group.name}</button>)}
+          <button type="button" class="jb-btn jb-btn-ghost jb-btn-sm" disabled={effectiveDragLocked}
+            onClick={() => arrangeContents([...interaction.selectedBoardIds], "grid")}>Arrange selected</button>
           <button
             type="button"
             class="jb-btn jb-btn-ghost jb-btn-sm"
             onClick={() => interaction.alignSelectedBoards("left")}
-            title="Align selected parts along their leftmost edge"
+            disabled={effectiveDragLocked || alignmentWouldOverlap("left")}
+            title={alignmentWouldOverlap("left") ? "Alignment would overlap components. Use Arrange selected to keep spacing." : "Align selected parts along their leftmost edge"}
           >
             Align Left
           </button>
@@ -662,7 +845,8 @@ export function DiagramCanvas({
             type="button"
             class="jb-btn jb-btn-ghost jb-btn-sm"
             onClick={() => interaction.alignSelectedBoards("top")}
-            title="Align selected parts along their top edge"
+            disabled={effectiveDragLocked || alignmentWouldOverlap("top")}
+            title={alignmentWouldOverlap("top") ? "Alignment would overlap components. Use Arrange selected to keep spacing." : "Align selected parts along their top edge"}
           >
             Align Top
           </button>
@@ -674,7 +858,7 @@ export function DiagramCanvas({
               interaction.clearBoardSelection();
               onDeleteBoards(ids);
             }}
-            title="Delete selected parts (Delete / Backspace)"
+            title={`Delete selected parts (${shortcutLabel("delete")})`}
           >
             <IconTrash size={12} />
             <span>Delete</span>
@@ -683,7 +867,7 @@ export function DiagramCanvas({
             type="button"
             class="jb-btn jb-btn-ghost jb-btn-icon-sm"
             onClick={interaction.clearBoardSelection}
-            title="Clear selection (Esc)"
+            title={`Clear selection (${shortcutLabel("cancel")})`}
             aria-label="Clear selection"
           >
             <IconX size={13} />
@@ -717,6 +901,13 @@ export function DiagramCanvas({
               aria-pressed={interaction.toolMode === "pan"}
             >
               <IconHand size={14} />
+            </button>
+            <div class="jb-divider-v" />
+            <button type="button" class={`jb-btn jb-btn-icon-sm ${interaction.toolMode === "knife" ? "jb-btn-active-soft" : "jb-btn-ghost"}`}
+              aria-label="Wire cutting tool" aria-pressed={interaction.toolMode === "knife"}
+              title={`Wire cutting tool (${shortcutLabel("knife")}) — drag across wires, release to disconnect`}
+              onClick={() => { interaction.setWiringFromRef(null); interaction.setToolMode("knife"); }}>
+              <IconScissors size={14} />
             </button>
             <div class="jb-divider-v" />
             <button
@@ -765,7 +956,7 @@ export function DiagramCanvas({
           type="button"
           class="jb-btn jb-btn-ghost jb-btn-sm"
           onClick={interaction.fitToCircuit}
-          title="Center & fit entire circuit in view (Shortcut: F)"
+          title={`Center and fit entire circuit in view (${shortcutLabel("fit")})`}
         >
           <IconMaximize size={13} />
           <span>Fit</span>
@@ -777,26 +968,29 @@ export function DiagramCanvas({
           type="button"
           class="jb-btn jb-btn-ghost jb-btn-icon-sm"
           onClick={onToggleShortcuts}
-          title="Controls & Keyboard Shortcuts (?)"
+          title={`Controls and keyboard shortcuts (${shortcutLabel("help")})`}
           aria-label="Controls and Keyboard Shortcuts"
         >
           <IconHelpCircle size={14} />
         </button>
       </div>
 
-      {/* Instant Searchable Right-Click Quick-Add Popover */}
-      {contextMenu && (
+      {menu && <CanvasContextMenu x={menu.x} y={menu.y} label={menuLabel} actions={menuActions}
+        onClose={closeMenu} onClearPreview={() => setDisconnectPreview(new Set())} />}
+
+      {/* Keyboard search and the canvas menu share the same quick-add UI. */}
+      {quickAdd && (
         <QuickAddPopover
-          screenX={contextMenu.screenX}
-          screenY={contextMenu.screenY}
-          worldPos={contextMenu.worldPos}
+          screenX={quickAdd.screenX}
+          screenY={quickAdd.screenY}
+          worldPos={quickAdd.worldPos}
           userLibrary={userLibrary}
           hasCustomLayout={hasCustomLayout}
           onQuickAddPartAt={onQuickAddPartAt}
           onOpenAddPartAt={onOpenAddPartAt}
           onFitToCircuit={interaction.fitToCircuit}
           onResetLayout={onResetLayout}
-          onClose={() => setContextMenu(null)}
+          onClose={() => { setQuickAdd(null); interaction.svgRef.current?.focus({ preventScroll: true }); }}
         />
       )}
 

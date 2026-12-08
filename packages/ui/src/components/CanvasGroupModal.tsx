@@ -1,3 +1,4 @@
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useState } from "preact/hooks";
 import { CanvasGroupSchema, type CanvasGroup, type NormalizedBoard } from "@jumperbench/core";
 import { IconX } from "./Icons.js";
@@ -5,16 +6,17 @@ import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 
 interface Props { initial: CanvasGroup; boards: NormalizedBoard[]; groups: CanvasGroup[]; onSave: (group: CanvasGroup) => void; onRemove: (id: string) => void; onClose: () => void }
 export function CanvasGroupModal({ initial, boards, groups, onSave, onRemove, onClose }: Props) {
+  const dialog = useDialogKeyboard(onClose, '[aria-label="Group name"]');
   const [name, setName] = useState(initial.name);
   const [color, setColor] = useState(initial.color ?? "#3B82F6");
   const [members, setMembers] = useState(() => new Set(initial.boardIds));
   const [error, setError] = useState("");
   return <div class="jb-popover-backdrop" onClick={onClose}>
-    <div class="jb-modal" role="dialog" aria-modal="true" aria-label="Canvas group"
+    <div class="jb-modal" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Canvas group"
       onClick={event => event.stopPropagation()} onKeyDown={event => {
-        event.stopPropagation();
-        if (event.key === "Escape") { onClose(); }
-        else handleLocalFormKeyDown(event);
+        // Escape and Tab reach the dialog's shared handler; editing keys stay local.
+        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+        handleLocalFormKeyDown(event);
       }}><form style={{ display: "contents" }} onSubmit={event => {
         event.preventDefault();
         const parsed = CanvasGroupSchema.safeParse({ id: initial.id, name, color, boardIds: [...members] });

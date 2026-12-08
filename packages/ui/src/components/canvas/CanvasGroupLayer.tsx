@@ -6,8 +6,9 @@ interface Props {
   selectedGroupId?: string | null;
   onStartDrag: (group: CanvasGroup, event: PointerEvent) => void;
   onSelect: (group: CanvasGroup) => void; onEdit: (group: CanvasGroup) => void;
+  onContextGroup?: (group: CanvasGroup, event: MouseEvent) => void;
 }
-export function CanvasGroupLayer({ computed, dragOffsets, editable, onStartDrag, onSelect, onEdit, layer = "all", background = "var(--jb-surface)", selectedGroupId }: Props) {
+export function CanvasGroupLayer({ computed, dragOffsets, editable, onStartDrag, onSelect, onEdit, onContextGroup, layer = "all", background = "var(--jb-surface)", selectedGroupId }: Props) {
   return <g data-canvas-groups="true">{(computed.diagram.canvasGroups ?? []).map(group => {
     const rect = getCanvasGroupBounds(group, computed.boards, dragOffsets);
     if (!rect) return null;
@@ -18,6 +19,7 @@ export function CanvasGroupLayer({ computed, dragOffsets, editable, onStartDrag,
       {layer !== "background" && <><g role="button" tabIndex={0} aria-label={`Select group ${group.name}`} aria-pressed={selectedGroupId === group.id} style={{ cursor: editable ? "grab" : "pointer" }}
         onPointerDown={event => { if (event.button === 0) onStartDrag(group, event); }}
         onClick={event => { event.stopPropagation(); onSelect(group); }}
+        onContextMenu={event => { event.preventDefault(); event.stopPropagation(); onContextGroup?.(group, event); }}
         onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onSelect(group); } }}>
         <rect x={rect.x} y={rect.y} width={rect.width} height={CANVAS_GROUP_HEADER} rx="8" fill={background} />
         <rect x={rect.x} y={rect.y} width={rect.width} height={CANVAS_GROUP_HEADER} rx="8" fill={color} fill-opacity="0.2" />

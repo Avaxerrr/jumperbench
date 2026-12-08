@@ -8,6 +8,8 @@ vi.mock("../canvas/useCanvasInteraction.js", () => ({ useCanvasInteraction: (opt
   marqueeRect: null, knifeTrail: null, knifeHitWireIds: new Set(), wiringFromRef: null, cursorWorld: null,
   svgRef: { current: null }, worldGroupRef: { current: null }, isCircuitOffscreen: false,
   fitToCircuit() {}, zoomIn() {}, zoomOut() {}, setToolMode() {}, clearBoardSelection() {}, startBoardDrag() {},
+  focusSelection() {}, consumeSuppressContextMenu() { return false; }, wasDragged() { return false; },
+  handleCanvasPointerCancel() {}, clientToWorld(x: number, y: number) { return { x, y }; },
   startGroupDrag() {}, handleWheel() {}, handleCanvasPointerDown() {}, handleCanvasPointerMove() {}, handleCanvasPointerUp() {},
 }) }));
 import { DiagramCanvas } from "../DiagramCanvas.js";
@@ -63,4 +65,82 @@ it("keeps Build's active wire and endpoint boards visible outside a selected gro
   expect(highlighted()).toEqual(["out", "in"]);
   expect(root.querySelector<SVGElement>('[data-wire-id="other"]')!.style.opacity).toBe("1");
   expect(root.querySelector<SVGElement>('g[data-board-id="c"]')!.style.opacity).toBe("1");
+});
+
+const context = (selector: string) => act(() => {
+  root.querySelector(selector)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 200, clientY: 100 }));
+});
+const menuItem = (prefix: string) => [...root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent?.startsWith(prefix))!;
+
+it("previews and disconnects every incident component wire in one operation", () => {
+  const disconnect = vi.fn();
+  act(() => render(<DiagramCanvas {...props} onBreakWires={disconnect} />, root));
+  context('[data-board-id="a"]');
+  expect(root.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("Component actions");
+  const item = menuItem("Disconnect all"); expect(item.textContent).toContain("2");
+  act(() => item.focus());
+  expect([...root.querySelectorAll('[data-disconnect-preview="true"]')].map(w => w.getAttribute("data-wire-id"))).toEqual(["out", "in"]);
+  expect(disconnect).not.toHaveBeenCalled();
+  act(() => item.click());
+  expect(disconnect).toHaveBeenCalledExactlyOnceWith(["out", "in"]);
+  expect(root.querySelector('[role="menu"]')).toBeNull();
+  expect(root.querySelectorAll('[data-disconnect-preview="true"]')).toHaveLength(0);
+});
+it("distinguishes group contents from boundary wires and does not expose internal alignment by selecting a frame", () => {
+  const disconnect = vi.fn(), selected = vi.fn();
+  const framed = { ...computed, diagram: { ...computed.diagram, canvasGroups: [{ id: "g", name: "Cluster", boardIds: ["a", "b"] }] } };
+  act(() => render(<DiagramCanvas {...props} computed={framed} selectedBoardIds={new Set()} selectedCanvasGroupId="g"
+    onSelectGroup={selected} onBreakWires={disconnect} />, root));
+  expect(root.textContent).toContain("Group: Cluster"); expect(root.textContent).not.toContain("Align Left");
+  context('[aria-label="Select group Cluster"]');
+  expect(menuItem("Disconnect external").disabled).toBe(true);
+  expect(menuItem("Disconnect all").textContent).toContain("2");
+  act(() => menuItem("Disconnect all").click());
+  expect(disconnect).toHaveBeenCalledExactlyOnceWith(["out", "in"]);
+});
+it("keeps Build menus free of destructive and layout editing actions", () => {
+  act(() => render(<DiagramCanvas {...props} lens="build" />, root)); context('[data-board-id="a"]');
+  expect(root.textContent).not.toContain("Disconnect all"); expect(root.textContent).not.toContain("Delete component");
+  expect(root.textContent).not.toContain("Properties ·"); expect(menuItem("Show connections")).toBeTruthy();
+});
+it("does not let retired Alt-click or Ctrl-right-click gestures disconnect wires", () => {
+  const disconnect = vi.fn(); act(() => render(<DiagramCanvas {...props} onBreakWire={disconnect} />, root));
+  act(() => { root.querySelector('[data-wire-id="out"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true })); });
+  act(() => { root.querySelector('[data-wire-id="out"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, ctrlKey: true })); });
+  expect(disconnect).not.toHaveBeenCalled();
+});
+it("disables alignments that would stack components, while keeping explicit arrangement available", () => {
+  const overlappingRow = { ...computed, boards: computed.boards.map((board, index) => ({ ...board, rect: { ...board.rect, x: index * 600, y: 100 } })) };
+  act(() => render(<DiagramCanvas {...props} computed={overlappingRow} selectedBoardIds={new Set(["a", "b"])} />, root));
+  const left = [...root.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Align Left")!;
+  expect(left.disabled).toBe(true); expect(left.title).toContain("overlap");
+  expect([...root.querySelectorAll("button")].some(button => button.textContent === "Arrange selected")).toBe(true);
+});
+it("Escape dismisses only the context menu and restores canvas focus", () => {
+  const clear = vi.fn(); act(() => render(<DiagramCanvas {...props} onClearConnections={clear} />, root));
+  context('[data-board-id="a"]');
+  const menu = root.querySelector('[role="menu"]')!;
+  act(() => { menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(root.querySelector('[role="menu"]')).toBeNull();
+  expect(document.activeElement).toBe(root.querySelector("svg.jb-canvas-svg")); expect(clear).not.toHaveBeenCalled();
+});
+it("closes an open menu and its disconnect preview when the circuit changes", () => {
+  act(() => render(<DiagramCanvas {...props} />, root)); context('[data-board-id="a"]');
+  act(() => menuItem("Disconnect all").focus());
+  expect(root.querySelectorAll('[data-disconnect-preview="true"]')).toHaveLength(2);
+  act(() => render(<DiagramCanvas {...props} computed={{ ...computed, diagram: { ...computed.diagram } }} />, root));
+  expect(root.querySelector('[role="menu"]')).toBeNull();
+  expect(root.querySelectorAll('[data-disconnect-preview="true"]')).toHaveLength(0);
+});
+it("keeps hover, keyboard focus, and disconnect preview synchronized in menus", () => {
+  act(() => render(<DiagramCanvas {...props} />, root)); context('[data-board-id="a"]');
+  const item = menuItem("Disconnect all");
+  act(() => { item.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+  // Preact maps onMouseEnter to a direct mouseenter listener in this DOM.
+  act(() => { item.dispatchEvent(new MouseEvent("mouseenter")); });
+  expect(document.activeElement).toBe(item);
+  expect(root.querySelectorAll('[data-disconnect-preview="true"]')).toHaveLength(2);
+  act(() => { item.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
+  expect(document.activeElement).toBe(menuItem("Focus selection"));
+  expect(root.querySelectorAll('[data-disconnect-preview="true"]')).toHaveLength(0);
 });

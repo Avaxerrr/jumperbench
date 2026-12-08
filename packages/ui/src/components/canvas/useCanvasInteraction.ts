@@ -3,8 +3,9 @@ import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
 import { findWiresCrossedByPolyline, getCanvasDrawingBounds } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
 import type { BenchViewport } from "../../state/benchTabs.js";
+import { matchShortcut, shortcutEventAllowed } from "../../state/shortcuts.js";
 
-export type CanvasToolMode = "select" | "pan";
+export type CanvasToolMode = "select" | "pan" | "knife";
 
 interface UseCanvasInteractionOptions {
   sheetId: string;
@@ -15,6 +16,8 @@ interface UseCanvasInteractionOptions {
   effectiveDragLocked: boolean;
   selectedWireId: string | null;
   selectedBoardIds: Set<string>;
+  selectedGroupId?: string | null;
+  selectedGroupBoardIds?: string[];
   setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   maintainBoardSelection?: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   focusBoardRequest?: { boardId: string; seq: number } | null;
@@ -26,6 +29,10 @@ interface UseCanvasInteractionOptions {
   onBreakWire: (wireId: string) => void;
   onBreakWires: (wireIds: string[]) => void;
   onOpenAddPart: () => void;
+  onOpenQuickAdd?: () => void;
+  onCreateGroup?: () => void;
+  onUngroup?: () => void;
+  onEditSelection?: () => void;
   onToggleShortcuts: () => void;
   onToggleSimPower?: () => void;
   onToggleProbeMode?: () => void;
@@ -50,6 +57,8 @@ export function useCanvasInteraction({
   effectiveDragLocked,
   selectedWireId,
   selectedBoardIds,
+  selectedGroupId,
+  selectedGroupBoardIds,
   setSelectedBoardIds,
   maintainBoardSelection,
   focusBoardRequest,
@@ -57,10 +66,13 @@ export function useCanvasInteraction({
   onClearConnections,
   onMoveBoards,
   onDeleteBoards,
-  onFlipBoard,
   onBreakWire,
   onBreakWires,
   onOpenAddPart,
+  onOpenQuickAdd,
+  onCreateGroup,
+  onUngroup,
+  onEditSelection,
   onToggleShortcuts,
   onToggleSimPower,
   onToggleProbeMode,
@@ -154,6 +166,31 @@ export function useCanvasInteraction({
     moved: false,
   });
 
+  const cancelCanvasInteraction = useCallback(() => {
+    knifeRef.current = { active: false, trail: [], hitIds: [] };
+    panDragRef.current.active = false;
+    boardDragRef.current.active = false;
+    marqueeRef.current.active = false;
+    setKnifeTrail(null);
+    setKnifeHitWireIds(new Set());
+    setMarqueeRect(null);
+    setDragOffsets(null);
+    setSpaceHeld(false);
+  }, []);
+
+  useEffect(() => {
+    const cancel = () => cancelCanvasInteraction();
+    window.addEventListener("blur", cancel);
+    window.addEventListener("pointercancel", cancel);
+    const hidden = () => { if (document.hidden) cancel(); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("pointercancel", cancel);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [cancelCanvasInteraction]);
+
   // Track window resizes so offscreen checks stay accurate
   useEffect(() => {
     const onResize = () => setViewportTick((t) => t + 1);
@@ -164,6 +201,8 @@ export function useCanvasInteraction({
   // Cancel pin-to-pin wiring & clear multi-select on lens change
   useEffect(() => {
     if (lens !== "workbench") {
+      cancelCanvasInteraction();
+      setToolMode("pan");
       setWiringFromRef(null);
       setSelectedBoardIds(new Set());
       setMarqueeRect(null);
@@ -233,6 +272,8 @@ export function useCanvasInteraction({
   useEffect(() => {
     if (activeSheetIdRef.current === sheetId) return;
     activeSheetIdRef.current = sheetId;
+    cancelCanvasInteraction();
+    setToolMode("pan");
     setSelectedBoardIds(new Set());
     setWiringFromRef(null);
     setMarqueeRect(null);
@@ -297,146 +338,81 @@ export function useCanvasInteraction({
     }
   }, [focusBoardRequest?.seq]);
 
-  // Global keyboard shortcuts (Figma + Blender + KiCad standard)
-  useEffect(() => {
-    const isInputEl = (target: EventTarget | null) => {
-      const el = target as HTMLElement | null;
-      return Boolean(
-        el &&
-          (el.tagName === "INPUT" ||
-            el.tagName === "TEXTAREA" ||
-            el.tagName === "SELECT" ||
-            el.isContentEditable),
-      );
-    };
+  const focusSelection = useCallback(() => {
+    const ids = new Set(selectedGroupId ? selectedGroupBoardIds : selectedBoardIds);
+    const boards = computed.boards.filter(board => ids.has(board.board.id));
+    const wires = selectedWireId ? computed.wires.filter(wire => wire.wire.id === selectedWireId) : [];
+    if (!boards.length && !wires.length) return;
+    const groups = selectedGroupId ? (computed.diagram.canvasGroups ?? []).filter(group => group.id === selectedGroupId) : [];
+    const bounds = getCanvasDrawingBounds(boards, wires, groups);
+    const { visW, visH } = getViewportMetrics();
+    const nextZoom = Math.min(1.45, visW / Math.max(160, bounds.width + 100), visH / Math.max(160, bounds.height + 100));
+    setZoom(nextZoom);
+    setPan({ x: visW / 2 - (bounds.x + bounds.width / 2) * nextZoom,
+      y: visH / 2 - (bounds.y + bounds.height / 2) * nextZoom });
+  }, [computed.boards, computed.wires, computed.diagram.canvasGroups, getViewportMetrics, selectedBoardIds, selectedGroupId, selectedGroupBoardIds, selectedWireId]);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
-      if (e.key === "Escape") {
-        if (wiringFromRef) {
-          setWiringFromRef(null);
-          return;
-        }
-        if (selectedBoardIds.size > 0) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shortcutEventAllowed(event)) return;
+      const command = matchShortcut(event, lens === "workbench" ? "workbench" : "build");
+      if (!command) return;
+      if (command === "cancel") {
+        // Build owns its own Escape chain and must never also clear canvas state.
+        if (lens !== "workbench") return;
+        if (knifeRef.current.active) cancelCanvasInteraction();
+        else if (toolMode === "knife") setToolMode("select");
+        else if (wiringFromRef) setWiringFromRef(null);
+        else if (selectedBoardIds.size || selectedGroupId || selectedWireId) {
           if (onClearConnections) onClearConnections();
           else setSelectedBoardIds(new Set());
-          return;
-        }
-      }
-
-      if (isInputEl(e.target)) return;
-
-      if (e.code === "Space" && lens === "workbench") {
-        setSpaceHeld(true);
-      }
-
-      // Ctrl+A / Cmd+A -> Select all boards
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && lens === "workbench") {
-        e.preventDefault();
-        setSelectedBoardIds(new Set(computed.boards.map((b) => b.board.id)));
+        } else return;
+        event.preventDefault();
         return;
       }
-
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-      // ? -> Toggle Shortcuts Guide
-      if (e.key === "?") {
-        e.preventDefault();
-        onToggleShortcuts();
-        return;
+      // Opening another tool, menu, or view never commits a partially drawn cut.
+      if (knifeRef.current.active) cancelCanvasInteraction();
+      switch (command) {
+        case "quickAdd": (onOpenQuickAdd ?? onOpenAddPart)(); break;
+        case "catalog": onOpenAddPart(); break;
+        case "temporaryPan": setSpaceHeld(true); break;
+        case "selectAll": setSelectedBoardIds(new Set(computed.boards.map(board => board.board.id))); break;
+        case "delete":
+          if (selectedWireId) onBreakWire(selectedWireId);
+          else if (selectedBoardIds.size) {
+            const ids = [...selectedBoardIds];
+            setSelectedBoardIds(new Set());
+            onDeleteBoards(ids);
+          } else return;
+          break;
+        case "select": cancelCanvasInteraction(); setToolMode("select"); break;
+        case "pan": cancelCanvasInteraction(); setToolMode("pan"); break;
+        case "knife": cancelCanvasInteraction(); setWiringFromRef(null); setToolMode("knife"); break;
+        case "power": if (!onToggleSimPower) return; onToggleSimPower(); break;
+        case "probe": if (!onToggleProbeMode) return; onToggleProbeMode(); break;
+        case "trace": if (!onToggleTraceMode) return; onToggleTraceMode(); break;
+        case "group": if (selectedBoardIds.size < 2 || !onCreateGroup) return; onCreateGroup(); break;
+        case "ungroup": if (!selectedGroupId || !onUngroup) return; onUngroup(); break;
+        case "edit": if ((!selectedGroupId && selectedBoardIds.size !== 1 && !selectedWireId) || !onEditSelection) return; onEditSelection(); break;
+        case "help": onToggleShortcuts(); break;
+        case "fit": fitToCircuit(); break;
+        case "focus": focusSelection(); break;
+        default: return;
       }
-
-      // Shift+A -> Quick Add Part (Blender standard)
-      if (e.shiftKey && e.key.toLowerCase() === "a" && lens === "workbench") {
-        e.preventDefault();
-        onOpenAddPart();
-        return;
-      }
-
-      // Delete / Backspace -> Delete selected boards OR selected wire
-      if ((e.key === "Delete" || e.key === "Backspace") && lens === "workbench") {
-        if (selectedBoardIds.size > 0) {
-          e.preventDefault();
-          const ids = Array.from(selectedBoardIds);
-          setSelectedBoardIds(new Set());
-          onDeleteBoards(ids);
-          return;
-        }
-        if (selectedWireId) {
-          e.preventDefault();
-          onBreakWire(selectedWireId);
-          return;
-        }
-      }
-
-      const lower = e.key.toLowerCase();
-
-      // X -> Swap supported component polarity, or mirror generic board pin layouts.
-      if (lower === "x" && lens === "workbench" && selectedBoardIds.size > 0) {
-        e.preventDefault();
-        for (const id of selectedBoardIds) {
-          onFlipBoard(id);
-        }
-        return;
-      }
-
-      if (lower === "v" && lens === "workbench") {
-        setToolMode("select");
-        return;
-      }
-      if (lower === "h" && lens === "workbench") {
-        setToolMode("pan");
-        return;
-      }
-      if (lower === "p" && lens === "workbench" && onToggleSimPower) {
-        e.preventDefault();
-        onToggleSimPower();
-        return;
-      }
-      if (lower === "m" && lens === "workbench" && onToggleProbeMode) {
-        e.preventDefault();
-        onToggleProbeMode();
-        return;
-      }
-      if (lower === "t" && lens === "workbench" && onToggleTraceMode) {
-        e.preventDefault();
-        onToggleTraceMode();
-        return;
-      }
-      if (lower === "f" || e.key === "Home" || (e.shiftKey && e.key === "!")) {
-        e.preventDefault();
-        fitToCircuit();
-      }
+      event.preventDefault();
     };
-
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === "Space") setSpaceHeld(false);
-    };
-
+    const onKeyUp = (event: KeyboardEvent) => { if (event.code === "Space") setSpaceHeld(false); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [
-    computed.boards,
-    fitToCircuit,
-    lens,
-    onBreakWire,
-    onDeleteBoards,
-    onFlipBoard,
-    onOpenAddPart,
-    onToggleProbeMode,
-    onToggleShortcuts,
-    onClearConnections,
-    onToggleSimPower,
-    onToggleTraceMode,
-    selectedBoardIds,
-    selectedWireId,
-    setSelectedBoardIds,
-    wiringFromRef,
-  ]);
+  }, [computed.boards, fitToCircuit, focusSelection, lens, onBreakWire, onDeleteBoards,
+    onOpenAddPart, onOpenQuickAdd, onCreateGroup, onUngroup, onEditSelection,
+    onToggleProbeMode, onToggleShortcuts, onClearConnections, onToggleSimPower,
+    onToggleTraceMode, selectedBoardIds, selectedGroupId, selectedWireId, setSelectedBoardIds,
+    wiringFromRef, toolMode, cancelCanvasInteraction]);
 
   // Detect when user has panned/zoomed into empty space and all boards are offscreen
   const isCircuitOffscreen = useMemo(() => {
@@ -497,10 +473,11 @@ export function useCanvasInteraction({
   const handleCanvasPointerDown = (e: PointerEvent) => {
     if (boardDragRef.current.active) return;
 
-    // 1. Ctrl/Cmd + Right-Mouse -> Blender-style Wire Knife swipe!
-    if (e.button === 2 && (e.ctrlKey || e.metaKey) && lens === "workbench") {
+    // Cutting requires the explicit K tool; modifiers never silently disconnect wires.
+    if (e.button === 0 && toolMode === "knife" && !spaceHeld && lens === "workbench") {
       e.preventDefault();
-      suppressContextMenuRef.current = true;
+      e.stopPropagation();
+      try { svgRef.current?.setPointerCapture(e.pointerId); } catch { /* Synthetic events may have no active pointer. */ }
       const world = clientToWorld(e.clientX, e.clientY);
       knifeRef.current = { active: true, trail: [world], hitIds: [] };
       setKnifeTrail([world]);
@@ -508,9 +485,8 @@ export function useCanvasInteraction({
       return;
     }
 
-    // 2. Right-Mouse (without Ctrl) or Middle-Mouse or Space+Left -> Pan!
-    // (Plain Right-Click with <5px movement still opens our custom Add Part context menu.)
-    const isRightPan = e.button === 2 && !e.ctrlKey && !e.metaKey;
+    // A right click opens context actions; dragging instead pans.
+    const isRightPan = e.button === 2;
     const isMiddlePan = e.button === 1;
     const isSpacePan = e.button === 0 && spaceHeld;
     if (isMiddlePan) e.preventDefault();
@@ -641,9 +617,12 @@ export function useCanvasInteraction({
     });
   };
 
-  const handleCanvasPointerUp = () => {
+  const handleCanvasPointerUp = (event?: PointerEvent) => {
+    if (knifeRef.current.active && event && event.button !== 0) return;
     if (knifeRef.current.active) {
-      const hits = knifeRef.current.hitIds;
+      const hits = event
+        ? findWiresCrossedByPolyline(computed.wires, [...knifeRef.current.trail, clientToWorld(event.clientX, event.clientY)])
+        : knifeRef.current.hitIds;
       knifeRef.current = { active: false, trail: [], hitIds: [] };
       setKnifeTrail(null);
       setKnifeHitWireIds(new Set());
@@ -667,12 +646,12 @@ export function useCanvasInteraction({
   };
 
   const startBoardDrag = (boardId: string, rect: { x: number; y: number }, e: PointerEvent) => {
-    if (e.button !== 0 || wiringFromRef || spaceHeld) return;
+    if (e.button !== 0 || wiringFromRef || spaceHeld || toolMode === "knife") return;
     if (lens !== "workbench") return;
     e.stopPropagation();
 
     const isToggleModifier = e.shiftKey || e.ctrlKey || e.metaKey;
-    let activeSelection = new Set(selectedBoardIds);
+    let activeSelection = new Set(selectedGroupId ? [] : selectedBoardIds);
 
     if (isToggleModifier) {
       if (activeSelection.has(boardId)) {
@@ -718,10 +697,9 @@ export function useCanvasInteraction({
   };
 
   const startGroupDrag = (ids: string[], e: PointerEvent) => {
-    if (e.button !== 0 || lens !== "workbench" || wiringFromRef || spaceHeld) return;
+    if (e.button !== 0 || lens !== "workbench" || wiringFromRef || spaceHeld || toolMode === "knife") return;
     e.stopPropagation();
     const members = computed.boards.filter(board => ids.includes(board.board.id));
-    setSelectedBoardIds(new Set(members.map(board => board.board.id)));
     if (effectiveDragLocked || !members.length) return;
     const world = clientToWorld(e.clientX, e.clientY);
     const origins = Object.fromEntries(members.map(board => [board.board.id, { x: board.rect.x, y: board.rect.y }]));
@@ -764,7 +742,7 @@ export function useCanvasInteraction({
     zoomAtPoint(zoom - 0.15, visW / 2, visH / 2);
   };
   const wasDragged = () =>
-    panDragRef.current.moved || boardDragRef.current.moved || marqueeRef.current.moved;
+    panDragRef.current.moved || boardDragRef.current.moved || marqueeRef.current.moved || Boolean(knifeTrail);
 
   return {
     zoom,
@@ -792,12 +770,15 @@ export function useCanvasInteraction({
     handleCanvasPointerDown,
     handleCanvasPointerMove,
     handleCanvasPointerUp,
+    handleCanvasPointerCancel: cancelCanvasInteraction,
+    cancelCanvasInteraction,
     startBoardDrag,
     startGroupDrag,
     zoomIn,
     zoomOut,
     fitToCircuit,
     focusBoard,
+    focusSelection,
     clientToWorld,
     wasDragged,
   };

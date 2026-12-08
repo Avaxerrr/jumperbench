@@ -1,3 +1,4 @@
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useRef, useState } from "preact/hooks";
 import type {
   BoardSpec,
@@ -48,6 +49,7 @@ export function AddPartModal({
   onImportLibraryJson,
   onClose,
 }: AddPartModalProps) {
+  const dialog = useDialogKeyboard(onClose, '[aria-label="Search components"]');
   const allTemplates = getAllComponentTemplates();
   const silhouetteOptions = getBoardSilhouetteOptions();
   const activeCategories = PART_CATEGORIES.filter((cat) =>
@@ -170,7 +172,7 @@ export function AddPartModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div class="jb-modal jb-modal-lg" role="dialog" aria-label="Add part or board to bench">
+      <div class="jb-modal jb-modal-lg" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Add part or board to bench">
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "9px" }}>
             <div class="jb-part-icon-box" style={{ width: "28px", height: "28px" }}>
@@ -244,7 +246,7 @@ export function AddPartModal({
               <IconSearch size={13} />
               <input
                 type="text"
-                class="jb-search-input"
+                class="jb-search-input" aria-label="Search components"
                 value={searchQuery}
                 placeholder="Filter parts & boards (e.g. resistor, ESP32, XIAO, MOSFET, 9V)..."
                 onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}

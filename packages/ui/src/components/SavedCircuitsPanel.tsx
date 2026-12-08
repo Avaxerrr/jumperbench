@@ -1,3 +1,4 @@
+import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JumperBenchBridge, SavedCircuitInfo, SavedCircuitList, SavedCircuitRequest } from "../bridge/types.js";
 import { IconX } from "./Icons.js";
@@ -21,7 +22,11 @@ export function SavedCircuitsPanel({ bridge, openDiagramIds, busyDiagramIds, onC
   const [search, setSearch] = useState("");
   const [rename, setRename] = useState<{ circuit: SavedCircuitInfo; title: string } | null>(null);
   const [confirm, setConfirm] = useState<{ circuit: SavedCircuitInfo; action: "delete" | "clear-history" } | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
+  const dialog = useDialogKeyboard(() => {
+    if (busy) return;
+    if (confirm || rename) { setConfirm(null); setRename(null); }
+    else onClose();
+  }, '[aria-label="Search saved circuits"]');
   const actionPanel = useRef<HTMLDivElement | HTMLFormElement>(null);
   const alive = useRef(true);
   const refresh = async () => {
@@ -31,10 +36,8 @@ export function SavedCircuitsPanel({ bridge, openDiagramIds, busyDiagramIds, onC
   };
   useEffect(() => {
     alive.current = true;
-    const previous = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
     void refresh().catch((cause) => { if (alive.current) setError(cause instanceof Error ? cause.message : "Could not load saved circuits"); });
-    return () => { alive.current = false; previous?.focus(); };
+    return () => { alive.current = false; };
   }, []);
   useEffect(() => {
     if (!rename && !confirm) return;
@@ -75,17 +78,7 @@ export function SavedCircuitsPanel({ bridge, openDiagramIds, busyDiagramIds, onC
   );
   return (
     <div class="jb-popover-backdrop" onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <div class="jb-modal jb-modal-lg jb-saved-circuits" role="dialog" aria-modal="true" aria-label="Saved Circuits" ref={dialog} tabIndex={-1}
-        onKeyDown={(event) => {
-          event.stopPropagation();
-          if (event.key === "Escape" && !busy) { if (confirm || rename) { setConfirm(null); setRename(null); } else onClose(); }
-          if (event.key === "Tab") {
-            const controls = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)') ?? [])];
-            const first = controls[0], last = controls.at(-1);
-            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last?.focus(); }
-            else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first?.focus(); }
-          }
-        }}>
+      <div class="jb-modal jb-modal-lg jb-saved-circuits" role="dialog" aria-modal="true" aria-label="Saved Circuits" ref={dialog} tabIndex={-1}>
         <div class="jb-modal-header"><strong>Saved Circuits{list ? ` · ${list.circuits.length}` : ""}</strong>
           <button type="button" class="jb-btn jb-btn-ghost" aria-label="Close Saved Circuits" disabled={busy} onClick={onClose}><IconX size={16} /></button></div>
         <div class="jb-modal-body">

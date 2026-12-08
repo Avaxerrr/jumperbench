@@ -25,6 +25,7 @@ interface WireLayerProps {
   errorWireIds: Set<string>;
   warnWireIds: Set<string>;
   knifeHitWireIds: Set<string>;
+  disconnectPreviewWireIds?: Set<string>;
   colorOverrides: Record<string, string>;
   theme: ThemeMode;
   bg: string;
@@ -38,6 +39,7 @@ interface WireLayerProps {
   onQuickToggleWired: (stableKey: string) => void;
   onBreakWire: (wireId: string) => void;
   onTracePin: (pinRef: string | null) => void;
+  suppressContextMenu?: () => boolean;
 }
 
 export function WireLayer({
@@ -56,6 +58,7 @@ export function WireLayer({
   errorWireIds,
   warnWireIds,
   knifeHitWireIds,
+  disconnectPreviewWireIds,
   colorOverrides,
   theme,
   bg,
@@ -69,6 +72,7 @@ export function WireLayer({
   onQuickToggleWired,
   onBreakWire,
   onTracePin,
+  suppressContextMenu,
 }: WireLayerProps) {
   return (
     <g>
@@ -84,7 +88,8 @@ export function WireLayer({
 
         const isWired = wiredKeys.has(rw.wire.stableKey);
         const isError = errorWireIds.has(rw.wire.id);
-        const isKnifeHit = knifeHitWireIds.has(rw.wire.id);
+        const disconnectPreview = disconnectPreviewWireIds?.has(rw.wire.id) ?? false;
+        const isKnifeHit = knifeHitWireIds.has(rw.wire.id) || disconnectPreview;
 
         const fromPinObj = computed.diagram.pinMap.get(rw.wire.fromRef);
         const toPinObj = computed.diagram.pinMap.get(rw.wire.toRef);
@@ -129,7 +134,7 @@ export function WireLayer({
           : undefined;
 
         const opacity =
-          traceMode
+          disconnectPreviewWireIds?.size ? (disconnectPreview ? 1 : 0.12) : traceMode
             ? isDimmed
               ? 0.12
               : 1
@@ -147,6 +152,8 @@ export function WireLayer({
           <g
             key={rw.wire.id}
             data-wire-id={rw.wire.id}
+            data-disconnect-preview={disconnectPreview}
+            data-knife-preview={knifeHitWireIds.has(rw.wire.id)}
             data-connection-highlighted={connectionWireIds?.has(rw.wire.id) ?? false}
             style={{
               opacity,
@@ -162,10 +169,7 @@ export function WireLayer({
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if ((e.ctrlKey || e.metaKey) && lens === "workbench") {
-                onBreakWire(rw.wire.id);
-                return;
-              }
+              if (suppressContextMenu?.()) return;
               onSelectWire(rw.wire.id);
               onOpenWireActions(rw.wire.id);
             }}
@@ -173,10 +177,6 @@ export function WireLayer({
               e.stopPropagation();
               if (traceMode) {
                 onTracePin(rw.wire.fromRef);
-                return;
-              }
-              if (e.altKey && lens === "workbench") {
-                onBreakWire(rw.wire.id);
                 return;
               }
               if (e.shiftKey) {

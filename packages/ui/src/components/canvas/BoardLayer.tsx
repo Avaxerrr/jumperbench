@@ -60,6 +60,8 @@ interface BoardLayerProps {
   pinRing: string;
   onStartBoardDrag: (boardId: string, rect: { x: number; y: number }, e: PointerEvent) => void;
   onEditBoard: (boardId: string) => void;
+  onContextBoard?: (boardId: string, event: MouseEvent) => void;
+  onContextPin?: (boardId: string, pinId: string, event: MouseEvent) => void;
   onSelectBoard?: (boardId: string) => void;
   onOpenBoardInfo: (boardId: string) => void;
   onEditPin: (boardId: string, pinId: string) => void;
@@ -100,6 +102,8 @@ export function BoardLayer({
   pinRing,
   onStartBoardDrag,
   onEditBoard,
+  onContextBoard,
+  onContextPin,
   onSelectBoard,
   onOpenBoardInfo,
   onEditPin,
@@ -153,6 +157,11 @@ export function BoardLayer({
             data-board-id={board.id}
             class={isFrameless ? "jb-frameless-part" : undefined}
             transform={dragOff ? `translate(${dragOff.x}, ${dragOff.y})` : undefined}
+            onContextMenu={event => {
+              event.preventDefault(); event.stopPropagation();
+              if (onContextBoard) onContextBoard(board.id, event);
+              else if (lens === "workbench") onEditBoard(board.id);
+            }}
             style={{
               opacity: boardOpacity,
               transition: dragOff ? "none" : "opacity 0.16s ease",
@@ -201,7 +210,7 @@ export function BoardLayer({
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    onEditBoard(board.id);
+                    if (onContextBoard) onContextBoard(board.id, e); else onEditBoard(board.id);
                   }}
                 />
                 <rect
@@ -302,7 +311,7 @@ export function BoardLayer({
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    onEditBoard(board.id);
+                    if (onContextBoard) onContextBoard(board.id, e); else onEditBoard(board.id);
                   }}
                   dangerouslySetInnerHTML={{
                     __html: renderBoardSilhouetteMarkup(pb, theme),
@@ -319,7 +328,7 @@ export function BoardLayer({
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    onEditBoard(board.id);
+                    if (onContextBoard) onContextBoard(board.id, e); else onEditBoard(board.id);
                   }}
                 >
                   {(() => {
@@ -571,7 +580,8 @@ export function BoardLayer({
                     e.preventDefault();
                     e.stopPropagation();
                     onSetWiringFrom(null);
-                    onEditPin(board.id, pp.pin.id);
+                    if (onContextPin) onContextPin(board.id, pp.pin.id, e);
+                    else if (lens === "workbench") onEditPin(board.id, pp.pin.id);
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
