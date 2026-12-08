@@ -27,6 +27,7 @@ import {
   IconRotateCcw,
   IconSliders,
   IconX,
+  PartKindIcon,
 } from "./Icons.js";
 import { PartInspectorPanel } from "./PartInspectorPanel.js";
 
@@ -69,6 +70,7 @@ interface WireChecklistProps {
   onEditBoardInline: (
     boardId: string,
     patch: {
+      iconId?: string | null;
       name?: string;
       subtitle?: string;
       kind?: BoardKind;
@@ -330,7 +332,9 @@ export function WireChecklist({
                     if (next) onSelectWire(next.wire.id);
                     setBoardNavigationSeq(previous => previous + 1);
                   }}>
-                  <strong title={group.members.map(board => board.name).join(", ")}>{group.board.name}{group.members.length > 1 && <small> + {group.members.length - 1} parts</small>}</strong>
+                  <span class="jb-wire-group-name"><PartKindIcon part={group.board} />
+                    <strong title={group.members.map(board => board.name).join(", ")}>{group.board.name}{group.members.length > 1 && <small> + {group.members.length - 1} parts</small>}</strong>
+                  </span>
                   <span title="All connections for this board and its attached parts, including connections listed in other groups">{progress!.completed}/{progress!.total}</span>
                 </button>}
                 <div
@@ -440,7 +444,9 @@ export function WireChecklist({
                   }}
                   title={`Locate & inspect ${pb.board.name}`}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                    <PartKindIcon part={pb.board} />
+                    <div style={{ minWidth: 0 }}>
                     <div
                       style={{
                         fontWeight: 600,
@@ -457,6 +463,7 @@ export function WireChecklist({
                     {isBuildMode && <div class="jb-board-connection-progress">
                       Connections: {boardConnections.get(pb.board.id)!.filter(wire => wiredKeys.has(wire.wire.stableKey)).length}/{boardConnections.get(pb.board.id)!.length}
                     </div>}
+                    </div>
                   </div>
                   <IconLocate size={14} style={{ color: "var(--jb-text-subtle)" }} />
                 </button>

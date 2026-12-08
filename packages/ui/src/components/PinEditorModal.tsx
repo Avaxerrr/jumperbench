@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 import type { NormalizedBoard, NormalizedPin, PinRole, PinSide } from "@jumperbench/core";
 import { PIN_ROLE_OPTIONS, inferPinRole } from "@jumperbench/core";
 import { IconChevronLeft, IconTrash, IconX } from "./Icons.js";
@@ -111,7 +112,7 @@ export function PinEditorModal({
           </button>
         </div>
 
-        <form id="jb-pin-edit-form" onSubmit={handleSubmit} class="jb-modal-body">
+        <form id="jb-pin-edit-form" onSubmit={handleSubmit} onKeyDown={handleLocalFormKeyDown} class="jb-modal-body">
           <div class="jb-field-row">
             <div class="jb-field">
               <label class="jb-label">Pin Label</label>
@@ -238,7 +239,8 @@ export function PinEditorModal({
                 Back
               </button>
             )}
-            <button type="submit" form="jb-pin-edit-form" class="jb-btn jb-btn-primary">
+            <button type="button" form="jb-pin-edit-form" data-local-submit class="jb-btn jb-btn-primary"
+              onClick={event => submitLocalForm(event.currentTarget.form)}>
               Save Pin
             </button>
           </div>

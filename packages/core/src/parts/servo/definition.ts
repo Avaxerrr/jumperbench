@@ -1,7 +1,9 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { renderInlineArtwork } from "./inlineArtwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.servo,
     kind: "servo", label: "Servo / Motor", category: "actuator",
     terminals: { fixed: true, layout: "servo-connector", pitch: 56, order: board => board.pins.length === 3 && ["GND", "VCC", "SIG"].every(id => board.pins.some(p => p.id === id)) ? ["GND", "VCC", "SIG"] : null, label: id => id === "SIG" ? "PWM" : id },
     renderInlineGlyph: renderInlineArtwork,

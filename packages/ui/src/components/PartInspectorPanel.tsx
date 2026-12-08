@@ -28,6 +28,7 @@ import {
 } from "@jumperbench/core";
 import { IconAlertTriangle, IconBookmarkPlus, IconFlipHorizontal, IconHelpCircle, IconLocate, IconPencil, IconPin, IconPlus, IconRotateCcw, IconSliders, IconTrash, IconX, PartKindIcon } from "./Icons.js";
 import { ThemedNumberInput, ThemedSelect } from "./FormControls.js";
+import { PartIconPicker } from "./PartIconPicker.js";
 
 function pinRoleDotColor(role: PinRole): string {
   if (role === "power_5v" || role === "power_vin" || role === "power_vcc") return "#EF4444";
@@ -63,6 +64,7 @@ export interface PartInspectorPanelProps {
   onEditBoardInline: (
     boardId: string,
     patch: {
+      iconId?: string | null;
       name?: string;
       subtitle?: string;
       kind?: BoardKind;
@@ -237,7 +239,7 @@ export function PartInspectorPanel({
         <div class="jb-insp-card-head">
           <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
             <span style={{ color: "var(--jb-accent-text)", display: "inline-flex", flexShrink: 0 }}>
-              <PartKindIcon kind={board.kind} part={board} size={13} />
+              <PartKindIcon kind={board.kind} part={board} />
             </span>
             <span
               class="jb-popover-section-title"
@@ -360,6 +362,7 @@ export function PartInspectorPanel({
             })()}
 
             {/* Inline Editable Name */}
+            <PartIconPicker part={board} onChange={iconId => onEditBoardInline(board.id, { iconId: iconId ?? null })} />
             <div class="jb-field">
               <label class="jb-label">Label</label>
               <input

@@ -1,7 +1,9 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { renderInlineArtwork } from "./inlineArtwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.psu,
     kind: "psu", label: "Power Supply (PSU)", category: "power",
     terminals: { fixed: true },
     voltagePins: board => board.props?.benchPsu === true ? [] : Object.values(board.pins ?? {}).flat().filter(pin => typeof pin !== "string" && pin.role?.startsWith("power_") && pin.role !== "power_vin").map(pin => typeof pin === "string" ? pin : pin.id),

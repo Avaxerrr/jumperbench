@@ -1,8 +1,10 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { simulation } from "./simulation.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: board => PART_ICONS[String(board.props?.polarity ?? "NPN").toUpperCase() === "PNP" ? "transistor-pnp" : "transistor"],
     kind: "transistor", label: "Transistor (BJT)", category: "active",
     renderGlyph: renderArtwork,
     terminals: { fixed: true, layout: "three-lead", order: board => {

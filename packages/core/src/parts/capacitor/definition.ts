@@ -1,3 +1,4 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { hasNamedPolarityPair } from "../terminals.js";
 import { capacitorOvervoltageRule } from "./safety.js";
 import { simulation } from "./simulation.js";
@@ -6,6 +7,7 @@ import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { parseCapacitanceUf, formatCapacitance } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.capacitor,
     kind: "capacitor", label: "Capacitor", category: "passive",
     renderGlyph: renderArtwork,
     terminals: { fixed: true, canSwapPolarity: board => hasNamedPolarityPair(board) && Boolean(board.props?.capType !== "ceramic" && (board.polarized || board.props?.capType === "electrolytic")), layout: "two-lead", pitch: 28, order: board => board.polarized && board.pins.length === 2 && ["POS", "NEG"].every(id => board.pins.some(p => p.id === id)) ? board.pins.map(p => p.id) : null },

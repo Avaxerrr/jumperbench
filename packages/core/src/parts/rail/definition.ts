@@ -1,6 +1,8 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { getPartSimulation } from "../registry.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.rail,
     kind: "rail", label: "Breadboard Power Rail", category: "power",
     terminals: { fixed: true },
     sharedSimulation: true,

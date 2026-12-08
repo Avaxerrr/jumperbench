@@ -6,7 +6,7 @@ import {
   formatValueFromProps,
   resolveComponentProps,
 } from "@jumperbench/core";
-import { IconAlertTriangle, IconInfo, IconX, PartKindIcon } from "./Icons.js";
+import { IconAlertTriangle, IconInfo, IconX, PartKindIcon, COMPONENT_DETAIL_ICON_SIZE } from "./Icons.js";
 
 interface PartInfoModalProps {
   board: NormalizedBoard;
@@ -69,7 +69,7 @@ export function PartInfoModal({
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
             <div class="jb-part-icon-box" style={{ width: "30px", height: "30px" }}>
-              <PartKindIcon kind={board.kind} part={board} size={15} />
+              <PartKindIcon kind={board.kind} part={board} size={COMPONENT_DETAIL_ICON_SIZE} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: "13.5px" }}>

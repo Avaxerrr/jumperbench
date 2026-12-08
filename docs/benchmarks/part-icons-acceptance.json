@@ -1,0 +1,165 @@
+{
+  "purpose": "Component icon system and existing Build workflow acceptance",
+  "testedViewerBuild": "740bac5819ec",
+  "sourceBaseCommit": "9636314",
+  "sourceState": "uncommitted icon implementation",
+  "isolatedValidation": true,
+  "workspaceTypecheck": "passed",
+  "productionBuild": "passed",
+  "automatedTests": {
+    "passed": 428,
+    "files": 50
+  },
+  "componentStress": {
+    "stats": {
+      "catalogCases": 43,
+      "graphCases": 72,
+      "renders": 230,
+      "simulationRuns": 488,
+      "resets": 43,
+      "roundTrips": 115
+    },
+    "failures": []
+  },
+  "mcpProtocol": {
+    "passedScenarios": 20,
+    "transports": [
+      "stdio",
+      "Streamable HTTP"
+    ]
+  },
+  "iconsBrowser": {
+    "testedResourceUri": "ui://jumperbench/viewer-740bac5819ec.html",
+    "componentRows": 25,
+    "categoryTabs": 10,
+    "catalogRows": 16,
+    "rowSize": 16,
+    "detailSize": 18,
+    "categorySize": 12,
+    "customChoiceSavedAndReused": true,
+    "unknownFutureFallback": true,
+    "pnpAndRefinedSymbols": true,
+    "quickAddLibraryIcon": true,
+    "darkAndLightTheme": true,
+    "checklistNavigationPreservesChecks": true,
+    "reloadPreservesIcon": true,
+    "runtimeExceptions": 0,
+    "consoleErrors": [],
+    "screenshots": [
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\custom-icon-picker.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\checklist-icons-dark.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\checklist-icons-light.png"
+    ]
+  },
+  "buildWorkflowBrowser": {
+    "testedViewerBuild": "740bac5819ec",
+    "testedResourceUri": "ui://jumperbench/viewer-740bac5819ec.html",
+    "disposableServer": "http://127.0.0.1:57071",
+    "scope": "full",
+    "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
+    "cases": [
+      {
+        "id": "build-usability-simple",
+        "parts": 7,
+        "wires": 9,
+        "taskGroups": 2,
+        "attachedParts": 5,
+        "headerActivationChecks": 16,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-01",
+        "parts": 24,
+        "wires": 40,
+        "taskGroups": 3,
+        "attachedParts": 21,
+        "headerActivationChecks": 22,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-03",
+        "parts": 26,
+        "wires": 50,
+        "taskGroups": 6,
+        "attachedParts": 20,
+        "headerActivationChecks": 40,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-06",
+        "parts": 54,
+        "wires": 123,
+        "taskGroups": 37,
+        "attachedParts": 16,
+        "headerActivationChecks": 226,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      }
+    ],
+    "nativePointerRetries": 1,
+    "sharedIncidentCounterChecks": 4404,
+    "enteringBuildClearsWorkbenchFilter": true,
+    "filteredCompletionGuard": "Defensive hook behavior covered by unit tests; filters are intentionally hidden in Build UI",
+    "reloadAndSwitchPreserveProgress": true,
+    "consoleExceptions": 0,
+    "appErrors": [],
+    "screenshots": [
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\build-usability-simple-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\build-usability-simple-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-01-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-01-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-03-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-03-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-06-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-06-compact1100.png"
+    ]
+  },
+  "sourceVerification": {
+    "originalCompiledAssetsUnchanged": true,
+    "comparedChangedPackageFiles": 48,
+    "differences": 0
+  },
+  "notes": [
+    "Icons use common component metadata; new families can provide their own icon in their definition.",
+    "Curated custom icon IDs persist through circuit edits, library reuse, exports and reload.",
+    "The SDK iframe blocked native form submission; local form handlers preserve validation and keyboard submission.",
+    "Category glyph path data is not added to MCP reference or catalog responses.",
+    "Browser test uses copies of circuits; existing user previews and shared MCP build are untouched.",
+    "No hardware validation was performed."
+  ]
+}

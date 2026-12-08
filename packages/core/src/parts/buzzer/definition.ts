@@ -1,8 +1,10 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { hasNamedPolarityPair } from "../terminals.js";
 import { simulation } from "./simulation.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.buzzer,
     kind: "buzzer", label: "Buzzer", category: "actuator",
     renderGlyph: renderArtwork,
     terminals: { fixed: true, canSwapPolarity: board => hasNamedPolarityPair(board) && Boolean(true) },

@@ -8,6 +8,7 @@ import {
   IconChevronRight,
   IconX,
   IconZap,
+  PartKindIcon,
 } from "./Icons.js";
 
 interface BuildModeBarProps {
@@ -113,7 +114,7 @@ export function BuildModeBar({
           <span class="jb-pill" style={{ background: "var(--jb-accent-soft)", color: "var(--jb-accent-text)" }}>
             Step {stepIndex + 1} / {total}
           </span>
-          {currentBoard && <span class="jb-pill">{currentBoard.name}{currentGroup && currentGroup.members.length > 1 ? ` + ${currentGroup.members.length - 1} parts` : ""}</span>}
+          {currentBoard && <span class="jb-pill"><PartKindIcon part={currentBoard} />{currentBoard.name}{currentGroup && currentGroup.members.length > 1 ? ` + ${currentGroup.members.length - 1} parts` : ""}</span>}
           {groupProgress && <span class="jb-pill">{groupProgress.completed}/{groupProgress.total} connections</span>}
           {current.wire.isPower && (
             <span class="jb-pill" style={{ color: "#ef4444" }}>

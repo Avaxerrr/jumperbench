@@ -55,6 +55,7 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
     (
       boardId: string,
       patch: {
+        iconId?: string | null;
         name?: string;
         subtitle?: string;
         kind?: BoardKind;

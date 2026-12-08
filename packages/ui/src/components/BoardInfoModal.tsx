@@ -7,7 +7,7 @@ import type {
   PinSide,
 } from "@jumperbench/core";
 import { lookupPinProfile, PIN_CAPABILITY_META } from "@jumperbench/core";
-import { IconAlertTriangle, IconCpu, IconInfo, IconSearch, IconX } from "./Icons.js";
+import { IconAlertTriangle, PartKindIcon, COMPONENT_DETAIL_ICON_SIZE, IconInfo, IconSearch, IconX } from "./Icons.js";
 
 interface BoardInfoModalProps {
   board: NormalizedBoard;
@@ -111,7 +111,7 @@ export function BoardInfoModal({
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
             <div class="jb-part-icon-box" style={{ width: "30px", height: "30px" }}>
-              <IconCpu size={15} />
+              <PartKindIcon part={board} size={COMPONENT_DETAIL_ICON_SIZE} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: "13.5px" }}>

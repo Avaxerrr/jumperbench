@@ -14,23 +14,19 @@ import {
   resolvePartCategory,
 } from "@jumperbench/core";
 import {
-  IconBattery,
   IconBookmark,
-  IconBox,
-  IconCpu,
   IconDownload,
-  IconLayers,
   IconPlus,
-  IconResistor,
   IconSearch,
-  IconTransistor,
   IconTrash,
   IconUpload,
   IconX,
-  IconZap,
   PartKindIcon,
+  PartCategoryIcon,
 } from "./Icons.js";
 import { ThemedSelect } from "./FormControls.js";
+import { PartIconPicker } from "./PartIconPicker.js";
+import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 
 interface AddPartModalProps {
   userLibrary: SavedLibraryItem[];
@@ -43,28 +39,6 @@ interface AddPartModalProps {
 
 type CategoryTab = "library" | PartCategory | "custom";
 
-function renderCategoryIcon(cat: PartCategory) {
-  switch (cat) {
-    case "mcu":
-      return <IconCpu size={12} />;
-    case "sensor":
-      return <PartKindIcon kind="sensor" size={12} />;
-    case "display":
-      return <PartKindIcon kind="display" size={12} />;
-    case "actuator":
-      return <IconZap size={12} />;
-    case "passive":
-      return <IconResistor size={12} />;
-    case "active":
-      return <IconTransistor size={12} />;
-    case "power":
-      return <IconBattery size={12} />;
-    case "connector":
-      return <IconLayers size={12} />;
-    default:
-      return <IconBox size={12} />;
-  }
-}
 
 export function AddPartModal({
   userLibrary,
@@ -95,6 +69,7 @@ export function AddPartModal({
   const [modSubtitle, setModSubtitle] = useState("");
   const [modVoltage, setModVoltage] = useState("3.3V");
   const [modVisual, setModVisual] = useState<BoardVisual>("breakout");
+  const [modIconId, setModIconId] = useState<string | undefined>();
   const [leftPinsCsv, setLeftPinsCsv] = useState("VCC, GND, SDA, SCL");
   const [rightPinsCsv, setRightPinsCsv] = useState("");
   const [saveCustomToLibrary, setSaveCustomToLibrary] = useState(true);
@@ -133,6 +108,7 @@ export function AddPartModal({
       name: modName.trim() || "Custom Board",
       subtitle: modSubtitle.trim() || undefined,
       kind: "module",
+      iconId: modIconId,
       visual: modVisual,
       voltage: modVoltage.trim() || undefined,
       pins: {
@@ -245,7 +221,7 @@ export function AddPartModal({
                 if (first) selectTemplate(first);
               }}
             >
-              {renderCategoryIcon(cat.id)}
+              <PartCategoryIcon category={cat.id} />
               <span>{cat.label}</span>
             </button>
           ))}
@@ -257,7 +233,7 @@ export function AddPartModal({
               setTab("custom");
             }}
           >
-            <IconBox size={12} />
+            <PartKindIcon kind="module" size={12} />
             <span>Custom</span>
           </button>
         </div>
@@ -339,7 +315,7 @@ export function AddPartModal({
                     <div key={item.id} class="jb-library-row">
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                         <div class="jb-part-icon-box">
-                          <PartKindIcon kind={item.spec.kind} part={item.spec} size={15} />
+                          <PartKindIcon kind={item.spec.kind} part={item.spec} />
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 650, fontSize: "12.5px" }}>{item.label}</div>
@@ -388,7 +364,7 @@ export function AddPartModal({
                       onClick={() => selectTemplate(tpl)}
                     >
                       <div class="jb-part-icon-box">
-                        <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} size={16} />
+                        <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontWeight: 650, fontSize: "12px" }}>{tpl.label}</div>
@@ -437,7 +413,8 @@ export function AddPartModal({
               </div>
             </>
           ) : (
-            <form id="jb-custom-board-form" onSubmit={handleAddCustomModule} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <form id="jb-custom-board-form" onSubmit={handleAddCustomModule} onKeyDown={handleLocalFormKeyDown} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <PartIconPicker part={{ kind: "module", iconId: modIconId }} onChange={setModIconId} />
               <div class="jb-field-row">
                 <div class="jb-field">
                   <label class="jb-label">Board / Module Name</label>
@@ -521,7 +498,8 @@ export function AddPartModal({
                   />
                   <span>Also save to My Library</span>
                 </label>
-                <button type="submit" form="jb-custom-board-form" class="jb-btn jb-btn-primary">
+                <button type="button" form="jb-custom-board-form" data-local-submit class="jb-btn jb-btn-primary"
+                  onClick={event => submitLocalForm(event.currentTarget.form)}>
                   <IconPlus size={14} />
                   <span>Add Custom Board</span>
                 </button>

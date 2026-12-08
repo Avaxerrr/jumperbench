@@ -18,6 +18,13 @@ export type PropertySource = Pick<NormalizedBoard, "kind" | "value" | "voltage" 
 };
 export type PartConnections = ReadonlyArray<readonly [string, string]>;
 export interface PartIcon { viewBox?: string; paths: readonly string[] }
+export interface PartIconSource {
+    kind?: string;
+    template?: string;
+    iconId?: string;
+    value?: string;
+    props?: ComponentPropsMap;
+}
 export interface PartSourceOptions {
     /** Dependent sources (regulators/drivers) must set primary: false to avoid counting upstream power twice. */
     primary?: boolean;
@@ -105,7 +112,7 @@ export interface ComponentDefinition {
     category?: PartCategory;
     /** Controller identity for discovery, firmware, bus checks and layout; independent of the DC model. */
     controller?: boolean;
-    icon?: PartIcon;
+    icon?: PartIcon | ((board: PartIconSource) => PartIcon);
     power?: PartPower;
     frameless?: boolean;
     defaultPins?: BoardSpec["pins"];

@@ -1,5 +1,7 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.mcu,
     kind: "mcu", label: "MCU / Dev Board", category: "mcu",
     sharedSimulation: true,
     frameless: false,

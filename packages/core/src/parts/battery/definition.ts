@@ -1,8 +1,10 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { hasNamedPolarityPair } from "../terminals.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.battery,
     kind: "battery", label: "Battery", category: "power",
     renderGlyph: renderArtwork,
     terminals: { fixed: true, canSwapPolarity: board => hasNamedPolarityPair(board) && Boolean(true), layout: "two-lead", pitch: 44, order: board => /lipo|pouch/i.test(board.name + " " + board.value) && !/18650/i.test(board.name) && board.pins.length === 2 && ["POS", "NEG"].every(id => board.pins.some(p => p.id === id)) ? board.pins.map(p => p.id) : null },

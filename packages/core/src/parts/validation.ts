@@ -1,7 +1,7 @@
 import { getPartFirmwareConnections } from "./firmware.js";
 import { getPartCableReturn, getPartPowerConnections, getPartPowerLoads } from "./power.js";
 import { getAllComponentTemplates, listComponentDefinitions, getPartDefinition, getPartPowerSources, getPartSimulation } from "./registry.js";
-import type { ComponentDefinition, PartConnections } from "./types.js";
+import type { ComponentDefinition, PartConnections, PartIconSource } from "./types.js";
 import { listBoardDatabaseEntries, getBoardDatabaseEntry } from "../boardDatabase.js";
 import { getBoardSilhouette, resolveBoardSilhouette } from "../boardSilhouettes.js";
 import { normalizeWiringSpec } from "../schema.js";
@@ -17,7 +17,7 @@ export function validatePartCatalog(): string[] {
   const errors = new Set<string>(), ids = new Set<string>();
   const categories = new Set<string>(PART_CATEGORIES.map(category => category.id));
   const fail = (context: string, message: string) => errors.add(`${context}: ${message}`);
-  const validateDefinition = (definition: ComponentDefinition | undefined, context: string) => {
+  const validateDefinition = (definition: ComponentDefinition | undefined, context: string, source?: PartIconSource) => {
     const keys = new Set<string>();
     for (const property of definition?.guide?.properties ?? []) {
       if (!property.key.trim() || keys.has(property.key)) fail(context, `duplicate or empty property ${property.key}`);
@@ -31,7 +31,7 @@ export function validatePartCatalog(): string[] {
       if (property.type === "select" && (!property.options?.some(option => option.value === String(property.defaultValue)) ||
         new Set(property.options.map(option => option.value)).size !== property.options.length)) fail(`${context}.${property.key}`, "invalid select options or default");
     }
-    const icon = definition?.icon;
+    const icon = typeof definition?.icon === "function" ? definition.icon(source ?? { kind: definition.kind }) : definition?.icon;
     if (icon) {
       const box = (icon.viewBox ?? "0 0 24 24").trim().split(/[\s,]+/).map(Number);
       if (box.length !== 4 || !box.every(Number.isFinite) || box[2]! <= 0 || box[3]! <= 0 || !icon.paths.length ||
@@ -44,7 +44,7 @@ export function validatePartCatalog(): string[] {
   };
   const validateBoard = (board: NormalizedBoard, context: string) => {
     const definition = getPartDefinition(board);
-    validateDefinition(definition, context);
+    validateDefinition(definition, context, board);
     const measured = definition?.measure?.(board);
     if (measured && (!Number.isFinite(measured.width) || measured.width <= 0 || !Number.isFinite(measured.height) || measured.height <= 0)) fail(context, "invalid measured dimensions");
     const height = definition?.minHeight?.(board);

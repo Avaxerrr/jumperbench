@@ -406,6 +406,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   // Incremental edits are ordinary tools: only the initial open tool requests an app.
   const BoardPatchSchema = z.object({
     id: z.string().min(1, "Board id is required"),
+    iconId: BoardSpecSchema.shape.iconId.nullable().optional(),
     name: z.string().min(1).optional(),
     subtitle: z.string().optional(),
     kind: BoardKindSchema.optional(),

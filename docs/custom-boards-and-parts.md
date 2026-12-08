@@ -431,6 +431,40 @@ When adding a `ComponentTemplate` in a family definition (or via `registerCompon
 
 ---
 
+## Component icons
+
+The catalog, Quick Add, inspector, Parts list and guided Build headings all use
+`getPartIcon()`. Standard icons use a 24×24 drawing grid and a consistent outline
+stroke. Component rows render at 16px, detail headings at 18px, and category tabs
+at 12px. Icons inherit the interface color and accompany a visible component name.
+
+Declare a standard glyph in the component's own definition:
+
+```ts
+import { PART_ICONS } from "../iconCatalog.js";
+
+// Within the component definition:
+icon: PART_ICONS.sensor,
+```
+
+An `icon` may also be a function of the component's metadata. For example, the
+built-in BJT selects the NPN or PNP glyph from `props.polarity`. Developer-supplied
+`{ viewBox?, paths }` icons and manufacturer-model definition overrides remain
+supported. New component families need no changes to the UI icon renderer.
+
+The lookup order is an explicit standard `iconId`, the effective registered
+component/model icon, its category default, then the neutral module icon. Unknown
+future icon IDs are preserved and use the normal type fallback. No function is
+guessed from a component's name.
+
+The custom-board builder and inspector offer **Component icon**, with
+**Automatic (component type)** as the default. A custom board with unspecified
+function uses the module icon; choose a sensor, supply or another standard glyph
+when appropriate. The optional `iconId` is saved with the board, retained in My
+Library and JSON import/export, and can be cleared to restore Automatic. This is
+presentation metadata: choosing a supply icon does not turn a module into a power
+source or alter its pins, electrical properties or simulation.
+
 ## See Also
 
 - [Wiring Spec & MCP Reference](./spec-reference.md)

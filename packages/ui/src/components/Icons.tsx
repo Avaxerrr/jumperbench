@@ -1,4 +1,4 @@
-import { getPartDefinition, getBoardDatabaseEntry } from "@jumperbench/core";
+import { getPartIcon, getPartCategoryIcon, getBoardDatabaseEntry, PART_ICONS, type PartIcon, type PartIconSource, type PartCategory } from "@jumperbench/core";
 import type { ComponentChildren, CSSProperties } from "preact";
 
 interface IconProps {
@@ -493,82 +493,31 @@ export function IconLayers(p: IconProps) {
 
 /* Electronic Schematic Part Icons (for Add Part & Inspector modals) */
 export function IconResistor(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <path d="M2 12h3l1.5-4 3 8 3-8 3 8 1.5-4H22" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.resistor} />;
 }
 
 export function IconCapacitor(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <path d="M2 12h7" />
-      <path d="M9 5v14" />
-      <path d="M15 5v14" />
-      <path d="M15 12h7" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.capacitor} />;
 }
 
 export function IconDiode(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <path d="M2 12h6" />
-      <polygon points="8 6 16 12 8 18 8 6" />
-      <path d="M16 6v12" />
-      <path d="M16 12h6" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.diode} />;
 }
 
 export function IconLed(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <path d="M2 14h5" />
-      <polygon points="7 9 14 14 7 19 7 9" />
-      <path d="M14 9v10" />
-      <path d="M14 14h8" />
-      <path d="m14 5 3-3" />
-      <path d="m18 7 3-3" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.led} />;
 }
 
 export function IconBattery(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <rect width="16" height="10" x="2" y="7" rx="2" />
-      <path d="M22 10v4" />
-      <path d="M6 12h4" />
-      <path d="M14 12h2" />
-      <path d="M15 11v2" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.battery} />;
 }
 
 export function IconSwitch(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <circle cx="6" cy="15" r="2" />
-      <circle cx="18" cy="15" r="2" />
-      <path d="M2 15h2" />
-      <path d="M20 15h2" />
-      <path d="M7.5 13.5 16 8" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.switch} />;
 }
 
 export function IconTransistor(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <circle cx="13" cy="12" r="8" opacity="0.45" />
-      <path d="M3 12h6" />
-      <path d="M9 7v10" />
-      <path d="M9 10 16 5" />
-      <path d="M9 14 16 19" />
-    </Svg>
-  );
+  return <PartIconGlyph {...p} icon={PART_ICONS.transistor} />;
 }
 
 export function IconInfo(p: IconProps) {
@@ -631,41 +580,21 @@ export function IconHelpCircle(p: IconProps) {
   );
 }
 
-export function PartKindIcon({ kind, part, size = 16 }: { kind?: string; part?: { kind?: string; template?: string }; size?: number }) {
-  const resolvedKind = part?.kind ?? kind ?? getBoardDatabaseEntry(part?.template)?.spec.kind ?? "module";
-  const icon = getPartDefinition({ kind: resolvedKind, template: part?.template })?.icon;
-  if (icon) return <Svg size={size} viewBox={icon.viewBox}><g data-part-icon={resolvedKind}>
+/** One component-icon size for checklist, catalog, inspector and Quick Add rows. */
+export const COMPONENT_ICON_SIZE = 16;
+export const COMPONENT_DETAIL_ICON_SIZE = 18;
+
+function PartIconGlyph({ icon, iconKind = "glyph", ...props }: IconProps & { icon: PartIcon; iconKind?: string }) {
+  return <Svg {...props} viewBox={icon.viewBox}><g data-part-icon={iconKind}>
     {icon.paths.map((d, index) => <path key={index} d={d} />)}
   </g></Svg>;
-  switch (resolvedKind) {
-    case "resistor":
-    case "potentiometer":
-      return <IconResistor size={size} />;
-    case "capacitor":
-      return <IconCapacitor size={size} />;
-    case "diode":
-      return <IconDiode size={size} />;
-    case "led":
-      return <IconLed size={size} />;
-    case "battery":
-    case "psu":
-    case "regulator":
-      return <IconBattery size={size} />;
-    case "button":
-      return <IconSwitch size={size} />;
-    case "transistor":
-    case "mosfet":
-      return <IconTransistor size={size} />;
-    case "mcu":
-    case "sensor":
-    case "display":
-      return <IconCpu size={size} />;
-    case "rail":
-    case "buzzer":
-    case "servo":
-    case "actuator":
-      return <IconZap size={size} />;
-    default:
-      return <IconBox size={size} />;
-  }
+}
+
+export function PartKindIcon({ kind, part, size = COMPONENT_ICON_SIZE }: { kind?: string; part?: PartIconSource; size?: number }) {
+  const source = { ...part, kind: part?.kind ?? getBoardDatabaseEntry(part?.template)?.spec.kind ?? kind ?? "module" };
+  return <PartIconGlyph size={size} icon={getPartIcon(source)} iconKind={source.kind} />;
+}
+
+export function PartCategoryIcon({ category, size = 12 }: { category: PartCategory; size?: number }) {
+  return <PartIconGlyph size={size} icon={getPartCategoryIcon(category)} />;
 }

@@ -126,7 +126,8 @@
 .jb-wire-group-header:focus-visible { outline: 2px solid var(--jb-accent); outline-offset: -2px; }
 .jb-wire-group-header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jb-wire-group-header small { font-weight: 400; }
-.jb-wire-group-header > span { flex-shrink: 0; }
+.jb-wire-group-header > span:last-child { flex-shrink: 0; }
+.jb-wire-group-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; overflow: hidden; }
 .jb-board-connection-progress { font-size: 11px; color: var(--jb-text-subtle); }
 
 .jb-insp-scroll {

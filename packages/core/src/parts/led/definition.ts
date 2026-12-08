@@ -1,3 +1,4 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { hasNamedPolarityPair } from "../terminals.js";
 import { ledMissingResistorRule, ledCurrentCheckRule } from "./safety.js";
 import { simulation } from "./simulation.js";
@@ -6,6 +7,7 @@ import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { inferLedForwardVoltage } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.led,
     kind: "led", label: "LED", category: "active",
     renderGlyph: renderArtwork,
     terminals: { fixed: true, canSwapPolarity: board => hasNamedPolarityPair(board) && Boolean(true) },

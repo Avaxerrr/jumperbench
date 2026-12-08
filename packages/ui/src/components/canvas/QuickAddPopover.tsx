@@ -7,7 +7,6 @@ import {
   resolvePartCategory,
 } from "@jumperbench/core";
 import {
-  IconBookmark,
   IconMaximize,
   IconPlus,
   IconRotateCcw,
@@ -207,11 +206,7 @@ export function QuickAddPopover({
               onClick={() => selectItem(item)}
             >
               <span class="jb-quickadd-row-main">
-                {item.isLibrary ? (
-                  <IconBookmark size={13} />
-                ) : (
-                  <PartKindIcon kind={item.kind} part={item.spec} size={13} />
-                )}
+                <PartKindIcon kind={item.kind} part={item.spec} />
                 <span class="jb-quickadd-row-title">{item.label}</span>
               </span>
               <span class="jb-quickadd-row-sub">{item.sublabel}</span>

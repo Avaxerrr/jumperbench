@@ -29,5 +29,7 @@ export * from "./parts/power.js";
 export * from "./parts/firmware.js";
 
 export * from "./parts/connectivity.js";
+export * from "./parts/iconCatalog.js";
+export * from "./parts/icons.js";
 
 export * from "./parts/supplyChecks.js";

@@ -171,6 +171,7 @@ export function updateBoardInSpec(
   spec: WiringSpecInput,
   boardId: string,
   patch: {
+    iconId?: string | null;
     name?: string;
     subtitle?: string;
     kind?: BoardKind;
@@ -197,6 +198,7 @@ export function updateBoardInSpec(
   }
 
   if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
+  if (patch.iconId !== undefined) target.iconId = patch.iconId ?? undefined;
   if (patch.subtitle !== undefined) target.subtitle = patch.subtitle.trim() || undefined;
   if (patch.kind !== undefined) target.kind = patch.kind;
   if (patch.visual !== undefined) target.visual = patch.visual;

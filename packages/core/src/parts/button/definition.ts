@@ -1,7 +1,9 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { simulation } from "./simulation.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.button,
     kind: "button", label: "Push Button / Switch", category: "passive",
     renderGlyph: renderArtwork,
     simulation,

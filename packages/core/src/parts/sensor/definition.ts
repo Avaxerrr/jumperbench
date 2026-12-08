@@ -1,5 +1,7 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.sensor,
     kind: "sensor", label: "Sensor Breakout", category: "sensor",
     frameless: false,
     templates: [{

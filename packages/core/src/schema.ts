@@ -117,6 +117,8 @@ export const BoardSpecSchema = z.object({
   id: z.string().min(1, "Board id is required"),
   /** Catalog origin used when restoring model-specific electrical defaults. */
   catalogId: z.string().optional(),
+  /** Optional presentation override. Unknown future icon IDs retain the type's fallback icon. */
+  iconId: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/, "Invalid component icon ID").optional(),
   /** Optional manufacturer-keyed revision template (e.g. "espressif/esp32-s3-devkitc-1-n16r8", "seeed/xiao-esp32c3") */
   template: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
@@ -221,6 +223,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
   return {
     template: board.template,
     catalogId: board.catalogId,
+    iconId: board.iconId,
     name: board.name,
     subtitle: board.subtitle,
     kind: board.kind,
@@ -265,6 +268,7 @@ export interface NormalizedPin {
 
 export interface NormalizedBoard {
   id: string;
+  iconId?: string;
   catalogId?: string;
   template?: string;
   name: string;
@@ -516,6 +520,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     const normalizedBoard: NormalizedBoard = {
       id: rawBoard.id,
       catalogId: rawBoard.catalogId,
+      iconId: rawBoard.iconId,
       template: dbEntry?.id ?? rawBoard.template,
       name: displayName,
       subtitle: resolvedSubtitle,

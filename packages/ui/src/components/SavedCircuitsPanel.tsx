@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JumperBenchBridge, SavedCircuitInfo, SavedCircuitList, SavedCircuitRequest } from "../bridge/types.js";
 import { IconX } from "./Icons.js";
+import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 
 export function formatStorageBytes(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -105,9 +106,9 @@ export function SavedCircuitsPanel({ bridge, openDiagramIds, busyDiagramIds, onC
                 {circuit.historyCount > 0 && button(circuit, "clear-history", "Clear history")}{button(circuit, "delete", "Delete")}</div>
             </article>
           ))}
-          {rename && <form ref={(node) => { actionPanel.current = node; }} class="jb-saved-confirm" onSubmit={(event) => { event.preventDefault(); void run({ diagramId: rename.circuit.diagramId, expectedRevision: rename.circuit.revision, action: "rename", title: rename.title }); }}>
+          {rename && <form ref={(node) => { actionPanel.current = node; }} class="jb-saved-confirm" onKeyDown={handleLocalFormKeyDown} onSubmit={(event) => { event.preventDefault(); void run({ diagramId: rename.circuit.diagramId, expectedRevision: rename.circuit.revision, action: "rename", title: rename.title }); }}>
             <label>New circuit name<input class="jb-input" aria-label="New circuit name" value={rename.title} onInput={(event) => setRename({ ...rename, title: event.currentTarget.value })} /></label>
-            <button type="submit" class="jb-btn" disabled={busy || !rename.title.trim()}>Save name</button><button type="button" class="jb-btn jb-btn-ghost" disabled={busy} onClick={() => setRename(null)}>Cancel</button>
+            <button type="button" data-local-submit class="jb-btn" onClick={event => submitLocalForm(event.currentTarget.form)} disabled={busy || !rename.title.trim()}>Save name</button><button type="button" class="jb-btn jb-btn-ghost" disabled={busy} onClick={() => setRename(null)}>Cancel</button>
           </form>}
           {confirm && <div ref={(node) => { actionPanel.current = node; }} class="jb-saved-confirm" role="group" aria-label="Confirm saved circuit action">
             <strong>{confirm.action === "delete" ? `Delete “${confirm.circuit.title}” from saved storage?` : `Clear undo history for “${confirm.circuit.title}”?`}</strong>

@@ -1,6 +1,8 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { renderInlineArtwork } from "./inlineArtwork.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.actuator,
     kind: "actuator", label: "Actuator / Relay", category: "actuator",
     renderInlineGlyph: renderInlineArtwork,
     frameless: false,

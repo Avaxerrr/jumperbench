@@ -1,9 +1,11 @@
+import { PART_ICONS } from "../iconCatalog.js";
 import { simulation } from "./simulation.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { parseOhmsString, formatOhms } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
+    icon: PART_ICONS.resistor,
     kind: "resistor", label: "Resistor", category: "passive",
     renderGlyph: renderArtwork,
     simulation,
