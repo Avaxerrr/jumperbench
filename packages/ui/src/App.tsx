@@ -66,9 +66,13 @@ export function App() {
     lens,
     setLens,
     buildOrderedWires,
+    buildGroups,
+    buildCurrentBoard,
+    buildCurrentGroup,
     buildStepIndex,
     setBuildStepIndex,
     markCurrentBuildWireAndNext,
+    toggleBuildWireChecked,
     traceMode,
     toggleTraceMode,
     exitTraceMode,
@@ -126,6 +130,7 @@ export function App() {
     hasCustomLayout,
     wiredKeys,
     toggleWireChecked,
+    setWireChecked,
     clearChecklist,
     colorOverrides,
     setWireColorOverride,
@@ -213,6 +218,18 @@ export function App() {
 
   const buildActiveWireId =
     lens === "build" ? buildOrderedWires[buildStepIndex]?.wire.id ?? null : null;
+
+  const selectWire = (wireId: string | null) => {
+    if (lens === "build" && wireId) {
+      const index = buildOrderedWires.findIndex(wire => wire.wire.id === wireId);
+      if (index >= 0) setBuildStepIndex(index);
+    } else setSelectedWireId(wireId);
+  };
+  const checkWire = (key: string, checked?: boolean) => {
+    if (lens === "build") toggleBuildWireChecked(key, checked);
+    else if (checked !== undefined) setWireChecked(key, checked);
+    else toggleWireChecked(key);
+  };
 
   const slug =
     computed.diagram.title
@@ -396,7 +413,7 @@ export function App() {
             activeTab={canvasActiveTab}
             visibleWireIds={canvasVisibleWireIds}
             hoveredWireId={hoveredWireId}
-            selectedWireId={selectedWireId}
+            selectedWireId={lens === "build" ? buildActiveWireId : selectedWireId}
             selectedBoardIds={selectedBoardIds}
             setSelectedBoardIds={setSelectedBoardIds}
             wiredKeys={wiredKeys}
@@ -410,10 +427,10 @@ export function App() {
             theme={theme}
             palette={palette}
             onHoverWire={setHoveredWireId}
-            onSelectWire={setSelectedWireId}
+            onSelectWire={selectWire}
             onSelectSingleBoard={handleSelectSingleBoard}
             onOpenWireActions={setColorPickerWireId}
-            onQuickToggleWired={toggleWireChecked}
+            onQuickToggleWired={checkWire}
             onMoveBoards={moveBoards}
             onDeleteBoards={deleteBoards}
             onFlipBoard={flipBoard}
@@ -473,6 +490,8 @@ export function App() {
           {lens === "build" && (
             <BuildModeBar
               computed={computed}
+              currentBoard={buildCurrentBoard}
+              currentGroup={buildCurrentGroup}
               orderedWires={buildOrderedWires}
               stepIndex={buildStepIndex}
               wiredKeys={wiredKeys}
@@ -491,6 +510,8 @@ export function App() {
         {checklistOpen && (
           <WireChecklist
             computed={computed}
+            orderedWires={buildOrderedWires}
+            wireGroups={buildGroups}
             lens={lens}
             selectedBoard={inspectedBoard}
             selectedCount={selectedBoardIds.size}
@@ -508,15 +529,8 @@ export function App() {
             theme={theme}
             activeTab={sidebarTab}
             onChangeTab={setSidebarTab}
-            onToggleWired={toggleWireChecked}
-            onSelectWire={(wireId) => {
-              if (lens === "build" && wireId) {
-                const idx = buildOrderedWires.findIndex((w) => w.wire.id === wireId);
-                if (idx >= 0) setBuildStepIndex(idx);
-              } else {
-                setSelectedWireId(wireId);
-              }
-            }}
+            onToggleWired={checkWire}
+            onSelectWire={selectWire}
             onHoverWire={setHoveredWireId}
             onOpenColorPicker={setColorPickerWireId}
             onFocusBoard={(boardId) =>
@@ -527,7 +541,7 @@ export function App() {
             }
             onSelectBoard={handleSelectSingleBoard}
             onClearBoardSelection={() => setSelectedBoardIds(new Set())}
-            onClearChecklist={clearChecklist}
+            onClearChecklist={() => { clearChecklist(); if (lens === "build") setBuildStepIndex(0); }}
             onToggleSimSwitch={toggleSimSwitch}
             onSetSimPotPosition={setSimPotPosition}
             onSetSimGpioDrive={setSimGpioDrive}
@@ -572,7 +586,7 @@ export function App() {
             isWired={wiredKeys.has(pickerWire.stableKey)}
             currentOverride={colorOverrides[pickerWire.stableKey]}
             theme={theme}
-            onToggleWired={() => toggleWireChecked(pickerWire.stableKey)}
+            onToggleWired={() => checkWire(pickerWire.stableKey)}
             onSelectColor={(colorVal) =>
               setWireColorOverride(pickerWire.stableKey, colorVal)
             }

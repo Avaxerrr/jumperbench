@@ -1,6 +1,7 @@
-import { useEffect } from "preact/hooks";
-import type { ComputedDiagram, RoutedWire, ThemeMode } from "@jumperbench/core";
+import { useLayoutEffect } from "preact/hooks";
+import type { ComputedDiagram, NormalizedBoard, RoutedWire, ThemeMode } from "@jumperbench/core";
 import { resolveWireColor } from "@jumperbench/core";
+import { getBuildGroupProgress, type BuildWireGroup } from "../state/buildSequence.js";
 import {
   IconCheck,
   IconChevronLeft,
@@ -11,6 +12,8 @@ import {
 
 interface BuildModeBarProps {
   computed: ComputedDiagram;
+  currentBoard?: NormalizedBoard | null;
+  currentGroup?: BuildWireGroup | null;
   orderedWires: RoutedWire[];
   stepIndex: number;
   wiredKeys: Set<string>;
@@ -24,6 +27,8 @@ interface BuildModeBarProps {
 
 export function BuildModeBar({
   computed,
+  currentBoard,
+  currentGroup,
   orderedWires,
   stepIndex,
   wiredKeys,
@@ -37,17 +42,23 @@ export function BuildModeBar({
   const total = orderedWires.length;
   const current = orderedWires[stepIndex] ?? null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
-      ) {
-        return;
-      }
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Mounted overlays own the keyboard even before they move focus off the canvas.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+      const target = e.target;
+      // Keep native keyboard activation and editing inside focused controls.
+      // closest also handles text, icons, and SVG elements nested in a control.
+      if (target instanceof Element && target.closest(
+        'input, textarea, select, summary, dialog, [contenteditable]:not([contenteditable="false"]), '
+        + '[role="dialog"], [role="alertdialog"], [role="menu"], [role="textbox"], [role="combobox"], [role="listbox"], '
+        + '[role="menuitem"], [role="checkbox"], [role="radio"], [role="slider"], [role="spinbutton"], [role="tab"]',
+      )) return;
+      // Escape still exits Build from ordinary buttons and links; their native
+      // Space activation and arrow navigation must not mark or advance wires.
+      if (e.key !== "Escape" && target instanceof Element
+        && target.closest('button, a[href], [role="button"], [role="link"]')) return;
       if (e.code === "Space") {
         e.preventDefault();
         onMarkWiredAndNext();
@@ -69,7 +80,7 @@ export function BuildModeBar({
     return (
       <div class="jb-build-bar" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong>No wires to build yet — click pin holes in Workbench mode to connect parts.</strong>
+          <strong>{computed.wires.length ? "No connections in this view." : "No wires to build yet — click pin holes in Workbench mode to connect parts."}</strong>
           <button type="button" class="jb-btn jb-btn-sm" onClick={onExit}>
             <IconX size={13} />
             <span>Exit Build</span>
@@ -91,6 +102,9 @@ export function BuildModeBar({
   const fromBoard = computed.diagram.boardMap.get(current.wire.fromBoardId);
   const toBoard = computed.diagram.boardMap.get(current.wire.toBoardId);
   const isDone = wiredKeys.has(current.wire.stableKey);
+  const remaining = orderedWires.filter(w => !wiredKeys.has(w.wire.stableKey)).length;
+  const circuitRemaining = computed.wires.filter(w => !wiredKeys.has(w.wire.stableKey)).length;
+  const groupProgress = currentGroup ? getBuildGroupProgress(currentGroup, wiredKeys) : null;
 
   return (
     <div class="jb-build-bar" onClick={(e) => e.stopPropagation()} role="region" aria-label="Guided Build Step">
@@ -99,10 +113,12 @@ export function BuildModeBar({
           <span class="jb-pill" style={{ background: "var(--jb-accent-soft)", color: "var(--jb-accent-text)" }}>
             Step {stepIndex + 1} / {total}
           </span>
+          {currentBoard && <span class="jb-pill">{currentBoard.name}{currentGroup && currentGroup.members.length > 1 ? ` + ${currentGroup.members.length - 1} parts` : ""}</span>}
+          {groupProgress && <span class="jb-pill">{groupProgress.completed}/{groupProgress.total} connections</span>}
           {current.wire.isPower && (
             <span class="jb-pill" style={{ color: "#ef4444" }}>
               <IconZap size={12} />
-              <span>Power First</span>
+              <span>Power connection</span>
             </span>
           )}
           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: 600, fontSize: "12px" }}>
@@ -158,13 +174,10 @@ export function BuildModeBar({
         >
           <IconCheck size={14} />
           <span>
-            {isDone
-              ? stepIndex < total - 1
-                ? "Already Wired · Next (Space)"
-                : "All Done!"
-              : stepIndex < total - 1
-                ? "Mark Wired & Next (Space)"
-                : "Mark Final Wire Done (Space)"}
+            {circuitRemaining === 0 ? "All Done!"
+              : remaining === 0 ? "Shown wires checked"
+              : isDone ? "Already Wired · Next (Space)"
+                : circuitRemaining === 1 ? "Mark Final Wire Done (Space)" : "Mark Wired & Next (Space)"}
           </span>
         </button>
 

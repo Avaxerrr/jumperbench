@@ -1,5 +1,5 @@
 import { useCircuitActions } from "./useCircuitActions.js";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Arrangement, ComputedDiagram, Point, ThemeMode, WiringSpecInput } from "@jumperbench/core";
 import { arrangeBoards, computeDiagram, normalizeWiringSpec, runSafetyChecks, updateBenchMeta } from "@jumperbench/core";
 import { createJumperBenchBridge } from "../bridge/createBridge.js";
@@ -684,6 +684,14 @@ export function useDiagramState() {
     [updateActiveSheet],
   );
 
+  const setWireChecked = useCallback((stableKey: string, checked: boolean) => {
+    updateActiveSheet(sheet => {
+      const next = new Set(sheet.wiredKeys);
+      if (checked) next.add(stableKey); else next.delete(stableKey);
+      return { ...sheet, wiredKeys: Array.from(next) };
+    }, { syncBridge: true });
+  }, [updateActiveSheet]);
+
   const setWireColorOverride = useCallback(
     (stableKey: string, colorValue: string | null) => {
       updateActiveSheet(
@@ -864,17 +872,19 @@ export function useDiagramState() {
 
   const lenses = useBenchLenses({
     computed,
+    visibleWireIds,
     wiredKeys,
-    toggleWireChecked,
+    setWireChecked,
     onClearSelection: clearSelection,
     onResetTabToAll: resetTabToAll,
     onEnterBuild: handleEnterBuild,
     showToast,
   });
 
-  // Reset Build/Trace modes cleanly when switching sheet tabs
+  // Reset before the new sheet accepts input. A passive reset can run after
+  // the user clicks Build on that sheet and overwrite their fresh selection.
   const prevSheetIdRef = useRef<string>(workspace.activeTabId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevSheetIdRef.current !== workspace.activeTabId) {
       prevSheetIdRef.current = workspace.activeTabId;
       lenses.exitTraceMode();
@@ -966,6 +976,7 @@ export function useDiagramState() {
     hasCustomLayout: Object.keys(boardPositions).length > 0,
     wiredKeys,
     toggleWireChecked,
+    setWireChecked,
     clearChecklist,
     colorOverrides,
     setWireColorOverride,

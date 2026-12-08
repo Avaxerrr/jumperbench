@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { ComputedDiagram, FirmwareLanguage } from "@jumperbench/core";
 import { generateFirmwarePinMap } from "@jumperbench/core";
 import { IconCheck, IconDownload, IconFileCode, IconX } from "./Icons.js";
@@ -19,7 +19,7 @@ export function FirmwareModal({ computed, onClose, onCopied }: FirmwareModalProp
   const [lang, setLang] = useState<FirmwareLanguage>("arduino");
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };

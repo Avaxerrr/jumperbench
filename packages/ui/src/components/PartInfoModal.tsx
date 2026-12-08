@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
 import type { ComponentGuide, NormalizedBoard } from "@jumperbench/core";
 import {
   decodeResistorBands,
@@ -21,7 +21,7 @@ export function PartInfoModal({
   onEditBoard,
   onClose,
 }: PartInfoModalProps) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };

@@ -14,6 +14,12 @@ export class DeletedOnServer extends Error {
 export interface Pending { state: PersistedDiagramState; expectedRevision: number }
 interface Callbacks { onDiagram(payload: IncomingDiagramPayload): void; onSyncStatus?(status: SyncStatus): void; onSavedCount?(count: number): void }
 export interface DraftStorage { get(id: string): Pending | null; set(id: string, pending: Pending | null): void }
+interface SnapshotVersion { revision?: number; viewRevision?: number }
+const versionOf = (snapshot: IncomingDiagramPayload): SnapshotVersion => ({ revision: snapshot.revision, viewRevision: snapshot.savedState?.viewRevision });
+function isOlderThan(snapshot: IncomingDiagramPayload, previous?: SnapshotVersion) {
+  return snapshot.revision !== undefined && ((previous?.revision ?? 0) > snapshot.revision
+    || previous?.revision === snapshot.revision && (previous.viewRevision ?? 0) > (snapshot.savedState?.viewRevision ?? 0));
+}
 
 /** Synchronization never calls the model. Unconfirmed edits remain durable local drafts. */
 export class SharedSync {
@@ -67,18 +73,25 @@ export class SharedSync {
       savedState: draft.state, revision: draft.expectedRevision, activate: false });
     this.status(id, "saving", "Restored an unconfirmed local draft.");
   }
+  private isOutdated(id: string, snapshot: IncomingDiagramPayload) {
+    const conflict = this.conflicts.get(id);
+    return isOlderThan(snapshot, this.known.get(id)) || isOlderThan(snapshot, conflict ? versionOf(conflict) : undefined);
+  }
+  private rememberConflict(id: string, snapshot: IncomingDiagramPayload, message: string) {
+    if (this.isOutdated(id, snapshot)) return;
+    this.conflicts.set(id, snapshot); this.status(id, "conflict", message);
+  }
   accept(snapshot: IncomingDiagramPayload, activate = false) {
     const id = snapshot.diagramId ?? snapshot.spec.id;
     if (!id || snapshot.revision === undefined) return;
     if (this.deleted.has(id)) return;
-    const previous = this.known.get(id);
-    if ((previous?.revision ?? 0) > snapshot.revision) return;
+    if (this.isOutdated(id, snapshot)) return;
     const draft = this.pending.get(id) ?? this.drafts.get(id);
     if (draft) {
       if (!this.pending.has(id)) this.restoreDraft(id, draft);
       this.pending.set(id, draft);
       if (draft.state.specOverride && draft.expectedRevision !== snapshot.revision && JSON.stringify(draft.state.specOverride) !== JSON.stringify(snapshot.spec)) {
-        this.conflicts.set(id, snapshot); this.status(id, "conflict", "The shared circuit changed. Your draft is preserved."); return;
+        this.rememberConflict(id, snapshot, "The shared circuit changed. Your draft is preserved."); return;
       }
       if (!this.busy.has(id)) void this.flush(id);
       return;
@@ -129,19 +142,33 @@ export class SharedSync {
       // A deletion observed while this request was in flight wins over an older save response.
       if (this.deleted.has(id)) return;
       if (snapshot.revision === undefined) throw new Error("Server did not acknowledge a revision");
-      this.known.set(id, { revision: snapshot.revision, viewRevision: snapshot.savedState?.viewRevision });
       const newest = this.pending.get(id);
-      if (newest === pending) {
-        this.pending.delete(id); this.drafts.set(id, null);
-        this.callbacks?.onDiagram({ ...snapshot, activate: false }); this.status(id, "saved");
-      } else if (newest) {
-        newest.expectedRevision = snapshot.revision; this.drafts.set(id, newest);
+      // Conflict resolution may have accepted a newer snapshot while this save
+      // was in flight. Its obsolete acknowledgement cannot rebase later edits.
+      const obsolete = !newest || this.conflicts.has(id) || this.isOutdated(id, snapshot);
+      if (this.conflicts.has(id)) this.rememberConflict(id, snapshot, "The shared circuit changed. Your draft is preserved.");
+      if (!obsolete) {
+        this.known.set(id, { revision: snapshot.revision, viewRevision: snapshot.savedState?.viewRevision });
+        if (newest === pending) {
+          this.pending.delete(id); this.drafts.set(id, null);
+          this.callbacks?.onDiagram({ ...snapshot, activate: false }); this.status(id, "saved");
+        } else if (newest) {
+          newest.expectedRevision = snapshot.revision; this.drafts.set(id, newest);
+        }
       }
     } catch (error) {
+      if (this.deleted.has(id)) return;
       if (error instanceof DeletedOnServer) this.markDeleted(id);
       else if (error instanceof SyncConflict) {
-        this.conflicts.set(id, error.snapshot); this.status(id, "conflict", error.message);
-      } else this.status(id, "disconnected", "Save not confirmed. Your draft is kept locally and will retry on reconnect.");
+        const newest = this.pending.get(id), known = this.known.get(id);
+        const reviewed = known?.revision !== undefined && error.snapshot.revision !== undefined
+          && (known.revision > error.snapshot.revision || known.revision === error.snapshot.revision
+            && (known.viewRevision ?? 0) >= (error.snapshot.savedState?.viewRevision ?? 0));
+        if (!newest) this.accept(error.snapshot);
+        else if (!(newest !== pending && reviewed && newest.expectedRevision === known?.revision)) {
+          this.rememberConflict(id, error.snapshot, error.message);
+        }
+      } else if (this.pending.has(id) && !this.conflicts.has(id)) this.status(id, "disconnected", "Save not confirmed. Your draft is kept locally and will retry on reconnect.");
     } finally { this.busy.delete(id); }
     if (this.pending.get(id) !== pending && !this.conflicts.has(id) && !this.deleted.has(id)) void this.flush(id);
   }
@@ -155,12 +182,36 @@ export class SharedSync {
     this.busy.add(id); this.status(id, "saving");
     try {
       const snapshot = await this.transport.history(id, revision, direction, crypto.randomUUID());
-      this.accept(snapshot);
+      if (this.deleted.has(id) || this.isOutdated(id, snapshot)) return;
+      if (snapshot.revision === undefined) throw new Error("Server did not acknowledge a revision");
+      const pending = this.pending.get(id);
+      if (this.conflicts.has(id) || pending?.state.specOverride) {
+        // A semantic edit made during Undo/Redo must be reviewed against the
+        // resulting circuit, rather than silently undoing the history action.
+        this.rememberConflict(id, snapshot, "The circuit changed during shared history. Your draft is preserved.");
+      } else if (pending) {
+        // Our own history acknowledgement can safely rebase view-only edits.
+        // Publish its circuit with the latest queued desk state, keeping the
+        // durable draft until the following save is acknowledged.
+        this.known.set(id, versionOf(snapshot));
+        pending.expectedRevision = snapshot.revision;
+        this.drafts.set(id, pending);
+        this.callbacks?.onDiagram({ ...snapshot, savedState: { ...snapshot.savedState, ...pending.state }, activate: false });
+      } else this.accept(snapshot);
     } catch (error) {
+      if (this.deleted.has(id)) return;
       if (error instanceof DeletedOnServer) this.markDeleted(id);
-      else if (error instanceof SyncConflict) { this.accept(error.snapshot); this.status(id, "saved", "The circuit changed. Review it before undoing."); }
-      else this.status(id, "disconnected", "History response not confirmed. Reconnect before trying again.");
-    } finally { this.busy.delete(id); }
+      else if (error instanceof SyncConflict) {
+        if (this.pending.has(id) || this.conflicts.has(id)) this.rememberConflict(id, error.snapshot, error.message);
+        else if (!this.isOutdated(id, error.snapshot)) {
+          this.accept(error.snapshot);
+          this.status(id, "saved", "The circuit changed. Review it before undoing.");
+        }
+      } else if (!this.conflicts.has(id)) this.status(id, "disconnected", "History response not confirmed. Reconnect before trying again.");
+    } finally {
+      this.busy.delete(id);
+      if (this.pending.has(id) && !this.conflicts.has(id) && !this.deleted.has(id)) void this.flush(id);
+    }
   }
   resolve(id: string) {
     if (this.deleted.has(id)) {

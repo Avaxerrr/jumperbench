@@ -1,0 +1,152 @@
+{
+  "purpose": "Independent broad regression before clickable checklist board navigation",
+  "execution": {
+    "isolatedCheckout": "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-reference-isolation-4aad4e59164942b6b7918d0f661a5508",
+    "buildPerformed": false,
+    "productionFilesChanged": false,
+    "userDataOrHardwareAccessed": false,
+    "limitations": "Core, grouping, reference-driven circuit and MCP protocol regression use the existing isolated baseline UI artifact. They do not validate the new clickable-board browser UI; final candidate UI/browser/type/unit validation is handled separately by root."
+  },
+  "totals": {
+    "suites": 5,
+    "passedSuites": 5,
+    "buildGroupingCases": 71,
+    "componentCatalogCases": 43,
+    "componentGraphCases": 72,
+    "complexCoreCircuits": 35,
+    "referenceDrivenCircuits": 6,
+    "svgRenders": 300,
+    "simulationRuns": 711,
+    "libraryRoundTrips": 150,
+    "buildProgressChecks": 1616,
+    "protocolScenarios": 20
+  },
+  "suites": [
+    {
+      "script": "test-build-sequence-stress.mjs",
+      "exitCode": 0,
+      "milliseconds": 3594,
+      "passed": true,
+      "stats": {
+        "cases": 71,
+        "physicalWiresChecked": 1625,
+        "groupsChecked": 404,
+        "progressChecks": 1616,
+        "groupsWithEarlierConnections": 198,
+        "maxBoards": 97,
+        "maxWires": 144
+      },
+      "protocolScenarios": null,
+      "failures": [],
+      "parseError": null
+    },
+    {
+      "script": "test-component-stress.mjs",
+      "exitCode": 0,
+      "milliseconds": 1777,
+      "passed": true,
+      "stats": {
+        "catalogCases": 43,
+        "graphCases": 72,
+        "renders": 230,
+        "simulationRuns": 488,
+        "resets": 43,
+        "roundTrips": 115
+      },
+      "protocolScenarios": null,
+      "failures": [],
+      "parseError": null
+    },
+    {
+      "script": "test-complex-circuits.mjs",
+      "exitCode": 0,
+      "milliseconds": 5590,
+      "passed": true,
+      "stats": {
+        "cases": 35,
+        "stockCases": 18,
+        "customCases": 17,
+        "renders": 70,
+        "simulationRuns": 223,
+        "roundTrips": 35,
+        "traceChecks": 61,
+        "maxBoards": 145,
+        "maxWires": 290
+      },
+      "protocolScenarios": null,
+      "failures": [],
+      "parseError": null
+    },
+    {
+      "script": "test-reference-circuits.mjs",
+      "exitCode": 0,
+      "milliseconds": 7827,
+      "passed": true,
+      "stats": {
+        "referenceQueries": 26,
+        "complexCircuits": 6,
+        "boards": 217,
+        "wires": 504,
+        "exportedHtml": 6,
+        "exportedSvg": 6,
+        "edits": 6,
+        "historyOperations": 12,
+        "atomicRejections": 6,
+        "targetedReads": 6,
+        "restoredCircuits": 6,
+        "savedLibraryParts": 64,
+        "retainedSafetyErrors": 1,
+        "retainedSafetyDiagnostics": 4
+      },
+      "protocolScenarios": null,
+      "failures": [],
+      "parseError": null
+    },
+    {
+      "script": "test-mcp-protocol.mjs",
+      "exitCode": 0,
+      "milliseconds": 3549,
+      "passed": true,
+      "stats": null,
+      "protocolScenarios": 20,
+      "failures": [],
+      "parseError": null
+    }
+  ],
+  "finalUI": {
+    "unitTests": 405,
+    "testFiles": 46,
+    "allWorkspaceTypeChecksPassed": true,
+    "isolatedProductionBuildPassed": true,
+    "newHeadingRegressions": 5,
+    "behavior": [
+      "Click a board heading to center that board and select its first unchecked visible assigned connection",
+      "Completed headings select their first visible connection for review",
+      "Pointer, Enter and Space do not change checkmarks",
+      "Explicit heading navigation scrolls the selected connection into view even when its identity is unchanged",
+      "Circuit-switch resets complete before a fresh Build click; old trace state is cleared before the new circuit accepts input"
+    ],
+    "nativeBrowserReport": "build-usability-acceptance.json",
+    "sheetTransitionRegressions": 3,
+    "nativeBrowser": {
+      "build": "237ef7d1cf8c",
+      "resourceUri": "ui://jumperbench/viewer-237ef7d1cf8c.html",
+      "cases": 4,
+      "headingChecks": 304,
+      "connections": 222,
+      "sharedIncidentCounterChecks": 4404,
+      "nativePointerRetries": 0,
+      "runtimeExceptions": 0,
+      "appErrors": []
+    }
+  },
+  "preview": {
+    "url": "http://127.0.0.1:58124",
+    "resourceUri": "ui://jumperbench/viewer-237ef7d1cf8c.html",
+    "circuits": 9,
+    "copiedCheckmarksPreserved": true,
+    "originalPreviewUnchanged": true,
+    "sharedMcpAssetsUnchanged": true,
+    "sharedMcpRestartPerformed": false
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "cases": [
+    {
+      "id": "manual-complex-06",
+      "parts": 54,
+      "wires": 123,
+      "groups": 37,
+      "checkboxButtonAndSpaceAgree": true,
+      "activeRowStaysVisible": true,
+      "completionAndSaveConfirmed": true
+    },
+    {
+      "id": "manual-complex-03",
+      "parts": 26,
+      "wires": 50,
+      "groups": 6,
+      "checkboxButtonAndSpaceAgree": true,
+      "activeRowStaysVisible": true,
+      "completionAndSaveConfirmed": true
+    },
+    {
+      "id": "manual-complex-01",
+      "parts": 24,
+      "wires": 40,
+      "groups": 3,
+      "checkboxButtonAndSpaceAgree": true,
+      "activeRowStaysVisible": true,
+      "completionAndSaveConfirmed": true
+    }
+  ],
+  "consoleExceptions": 0,
+  "appErrors": [],
+  "screenshots": [
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-linear-final\\manual-complex-06.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-linear-final\\manual-complex-03.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-linear-final\\manual-complex-01.png"
+  ],
+  "verification": {
+    "unitTests": 397,
+    "testFiles": 45,
+    "allWorkspaceTypeChecksPassed": true,
+    "finalProductionBuildPassed": true,
+    "linearBrowserConnections": 213,
+    "graphStress": {
+      "cases": 71,
+      "physicalWires": 1625,
+      "groups": 404,
+      "progressChecks": 1616
+    },
+    "mcpProtocolGroups": 20,
+    "complexCircuitStress": {
+      "cases": 35,
+      "stock": 18,
+      "custom": 17,
+      "simulations": 223,
+      "maxBoards": 145,
+      "maxWires": 290
+    },
+    "referenceCircuitAcceptance": {
+      "circuits": 6,
+      "boards": 217,
+      "wires": 504,
+      "exportedHtml": 6,
+      "exportedSvg": 6,
+      "historyOperations": 12
+    },
+    "originalSavedCircuitsUnchanged": 9,
+    "sharedMcpBuildAndProcessesUnchanged": true,
+    "finalNativeBrowser": {
+      "build": "2e9bc99a4971",
+      "cases": 4,
+      "connections": 222,
+      "incidentCounterChecks": 4404,
+      "runtimeExceptions": 0,
+      "appErrors": []
+    }
+  },
+  "finalNativeBrowserReport": "build-usability-acceptance.json",
+  "scope": "Guided Build grouping, checklist/canvas/button/keyboard sequencing, accurate incident progress, persistence, save/conflict and history ordering. Simulation tests cover wiring/DC behavior, not firmware/protocol emulation or physical hardware.",
+  "preview": {
+    "url": "http://127.0.0.1:57592",
+    "resourceUri": "ui://jumperbench/viewer-2e9bc99a4971.html",
+    "circuits": 9,
+    "originalProgressPreserved": true,
+    "initialCircuit": "manual-complex-06"
+  },
+  "additionalRegressionsFixed": [
+    "Rapid Mark/Space uses the currently displayed step before the next paint",
+    "Native controls retain keyboard behavior and key repeats do not check extra wires",
+    "Help and other mounted dialogs own Build shortcuts even with canvas focus",
+    "Help, board details, part details and firmware pin-map Escape close handlers work immediately on mount/update",
+    "Older view responses and save/conflict acknowledgements cannot roll back newer progress",
+    "Successful own Undo/Redo rebases and drains queued view edits; semantic drafts remain conflict-reviewed"
+  ]
+}

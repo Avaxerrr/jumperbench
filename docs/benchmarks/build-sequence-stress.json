@@ -1,0 +1,512 @@
+{
+  "scope": "Guided Build task uniqueness, inline-branch membership, authored sequencing, incident-connection counters and deterministic graph coverage",
+  "stats": {
+    "cases": 71,
+    "physicalWiresChecked": 1625,
+    "groupsChecked": 404,
+    "progressChecks": 1616,
+    "groupsWithEarlierConnections": 198,
+    "maxBoards": 97,
+    "maxWires": 144
+  },
+  "cases": [
+    {
+      "label": "empty circuit",
+      "boards": 0,
+      "wires": 0,
+      "groups": 0,
+      "passed": true
+    },
+    {
+      "label": "unconnected boards",
+      "boards": 2,
+      "wires": 0,
+      "groups": 0,
+      "passed": true
+    },
+    {
+      "label": "same-board physical jumpers",
+      "boards": 1,
+      "wires": 2,
+      "groups": 1,
+      "passed": true
+    },
+    {
+      "label": "shared inter-board connections retain both board counters",
+      "boards": 4,
+      "wires": 5,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "authored first connection wins over board order:mcu",
+      "boards": 3,
+      "wires": 4,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "authored first connection wins over board order:module",
+      "boards": 3,
+      "wires": 4,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "controller may legitimately be the first local task",
+      "boards": 3,
+      "wires": 5,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "source may legitimately be the first local task",
+      "boards": 3,
+      "wires": 3,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:1:false",
+      "boards": 5,
+      "wires": 6,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:1:true",
+      "boards": 5,
+      "wires": 6,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:2:false",
+      "boards": 9,
+      "wires": 12,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:2:true",
+      "boards": 9,
+      "wires": 12,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:5:false",
+      "boards": 21,
+      "wires": 30,
+      "groups": 5,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:5:true",
+      "boards": 21,
+      "wires": 30,
+      "groups": 5,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:12:false",
+      "boards": 49,
+      "wires": 72,
+      "groups": 12,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:12:true",
+      "boards": 49,
+      "wires": 72,
+      "groups": 12,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:24:false",
+      "boards": 97,
+      "wires": 144,
+      "groups": 24,
+      "passed": true
+    },
+    {
+      "label": "inline branch attachment:24:true",
+      "boards": 97,
+      "wires": 144,
+      "groups": 24,
+      "passed": true
+    },
+    {
+      "label": "passive-only disconnected islands and closed cycles",
+      "boards": 8,
+      "wires": 6,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "small sources and custom controllers remain anchors:battery",
+      "boards": 3,
+      "wires": 3,
+      "groups": 1,
+      "passed": true
+    },
+    {
+      "label": "small sources and custom controllers remain anchors:build-stress-source",
+      "boards": 3,
+      "wires": 3,
+      "groups": 1,
+      "passed": true
+    },
+    {
+      "label": "small sources and custom controllers remain anchors:build-stress-zero-source",
+      "boards": 3,
+      "wires": 3,
+      "groups": 1,
+      "passed": true
+    },
+    {
+      "label": "small sources and custom controllers remain anchors:build-stress-muted-source",
+      "boards": 3,
+      "wires": 3,
+      "groups": 1,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:0",
+      "boards": 3,
+      "wires": 9,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:1",
+      "boards": 4,
+      "wires": 12,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:2",
+      "boards": 5,
+      "wires": 15,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:3",
+      "boards": 6,
+      "wires": 18,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:4",
+      "boards": 7,
+      "wires": 21,
+      "groups": 5,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:5",
+      "boards": 8,
+      "wires": 24,
+      "groups": 7,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:6",
+      "boards": 9,
+      "wires": 27,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:7",
+      "boards": 10,
+      "wires": 30,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:8",
+      "boards": 11,
+      "wires": 33,
+      "groups": 10,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:9",
+      "boards": 12,
+      "wires": 36,
+      "groups": 10,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:10",
+      "boards": 3,
+      "wires": 9,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:11",
+      "boards": 4,
+      "wires": 12,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:12",
+      "boards": 5,
+      "wires": 15,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:13",
+      "boards": 6,
+      "wires": 18,
+      "groups": 5,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:14",
+      "boards": 7,
+      "wires": 21,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:15",
+      "boards": 8,
+      "wires": 24,
+      "groups": 7,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:16",
+      "boards": 9,
+      "wires": 27,
+      "groups": 7,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:17",
+      "boards": 10,
+      "wires": 30,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:18",
+      "boards": 11,
+      "wires": 33,
+      "groups": 9,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:19",
+      "boards": 12,
+      "wires": 36,
+      "groups": 11,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:20",
+      "boards": 3,
+      "wires": 9,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:21",
+      "boards": 4,
+      "wires": 12,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:22",
+      "boards": 5,
+      "wires": 15,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:23",
+      "boards": 6,
+      "wires": 18,
+      "groups": 5,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:24",
+      "boards": 7,
+      "wires": 21,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:25",
+      "boards": 8,
+      "wires": 24,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:26",
+      "boards": 9,
+      "wires": 27,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:27",
+      "boards": 10,
+      "wires": 30,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:28",
+      "boards": 11,
+      "wires": 33,
+      "groups": 9,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:29",
+      "boards": 12,
+      "wires": 36,
+      "groups": 10,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:30",
+      "boards": 3,
+      "wires": 9,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:31",
+      "boards": 4,
+      "wires": 12,
+      "groups": 3,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:32",
+      "boards": 5,
+      "wires": 15,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:33",
+      "boards": 6,
+      "wires": 18,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:34",
+      "boards": 7,
+      "wires": 21,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:35",
+      "boards": 8,
+      "wires": 24,
+      "groups": 6,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:36",
+      "boards": 9,
+      "wires": 27,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:37",
+      "boards": 10,
+      "wires": 30,
+      "groups": 7,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:38",
+      "boards": 11,
+      "wires": 33,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:39",
+      "boards": 12,
+      "wires": 36,
+      "groups": 11,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:40",
+      "boards": 3,
+      "wires": 9,
+      "groups": 2,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:41",
+      "boards": 4,
+      "wires": 12,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:42",
+      "boards": 5,
+      "wires": 15,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:43",
+      "boards": 6,
+      "wires": 18,
+      "groups": 4,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:44",
+      "boards": 7,
+      "wires": 21,
+      "groups": 7,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:45",
+      "boards": 8,
+      "wires": 24,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:46",
+      "boards": 9,
+      "wires": 27,
+      "groups": 8,
+      "passed": true
+    },
+    {
+      "label": "seeded self/parallel/interboard topology:47",
+      "boards": 10,
+      "wires": 30,
+      "groups": 7,
+      "passed": true
+    }
+  ],
+  "failures": []
+}

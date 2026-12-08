@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { IconHelpCircle, IconX } from "./Icons.js";
 
 interface ShortcutsModalProps {
@@ -42,7 +42,7 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
       },
       {
         title: "Build (Physical Desk Mode)",
-        body: "Step through your wiring checklist one jumper at a time (Power First, Space to advance) with Dupont wire counts and progress tracking while you assemble the real circuit on your desk.",
+        body: "Follow one board and its attached parts at a time. The checklist, canvas highlight, and Space shortcut stay on the same connection, with wire counts and progress tracking as you assemble the real circuit on your desk.",
       },
     ],
   },
@@ -102,7 +102,7 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
 export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
   const [tab, setTab] = useState<"guide" | "shortcuts">("guide");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };

@@ -1,14 +1,16 @@
 import { useSimulationInput } from "./useSimulationInput.js";
-import { useCallback, useMemo, useState } from "preact/hooks";
+import { useCallback, useMemo, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, MultimeterReading, SimulationResult } from "@jumperbench/core";
 import { measureMultimeter, simulateDiagram, traceElectricalNet } from "@jumperbench/core";
+import { groupBuildWires } from "./buildSequence.js";
 
 export type BenchLens = "workbench" | "build";
 
 interface UseBenchLensesOptions {
   computed: ComputedDiagram | null;
+  visibleWireIds: Set<string>;
   wiredKeys: Set<string>;
-  toggleWireChecked: (stableKey: string) => void;
+  setWireChecked: (stableKey: string, checked: boolean) => void;
   onClearSelection: () => void;
   onResetTabToAll: () => void;
   onEnterBuild?: () => void;
@@ -17,15 +19,18 @@ interface UseBenchLensesOptions {
 
 export function useBenchLenses({
   computed,
+  visibleWireIds,
   wiredKeys,
-  toggleWireChecked,
+  setWireChecked,
   onClearSelection,
   onResetTabToAll,
   onEnterBuild,
   showToast,
 }: UseBenchLensesOptions) {
   const [lens, setLensState] = useState<BenchLens>("workbench");
-  const [buildStepIndex, setBuildStepIndex] = useState<number>(0);
+  const [buildStepKey, setBuildStepKey] = useState<string | null>(null);
+  const latestWired = useRef(wiredKeys);
+  latestWired.current = wiredKeys;
 
   // Workbench interactive tools: Power ON/OFF (live sim), Trace Net, and 2-Probe Multimeter
   const [traceMode, setTraceModeState] = useState<boolean>(false);
@@ -36,13 +41,19 @@ export function useBenchLenses({
   const [probeRedPin, setProbeRedPin] = useState<string | null>(null);
   const [probeBlackPin, setProbeBlackPin] = useState<string | null>(null);
 
-  // Ordered wires for Guided Build Mode: Power First wires first, then signals
-  const buildOrderedWires = useMemo(() => {
-    if (!computed) return [];
-    const power = computed.wires.filter((w) => w.wire.isPower);
-    const signal = computed.wires.filter((w) => !w.wire.isPower);
-    return [...power, ...signal];
-  }, [computed]);
+  const allBuildGroups = useMemo(() => computed ? groupBuildWires(computed) : [], [computed]);
+  const buildGroups = useMemo(() => allBuildGroups.map(group => ({ ...group,
+    wires: group.wires.filter(w => visibleWireIds.has(w.wire.id)),
+  })).filter(group => group.wires.length > 0), [allBuildGroups, visibleWireIds]);
+  const buildOrderedWires = useMemo(() => buildGroups.flatMap(group => group.wires), [buildGroups]);
+  const selectedIndex = buildOrderedWires.findIndex(w => w.wire.stableKey === buildStepKey);
+  const firstUnwiredIndex = buildOrderedWires.findIndex(w => !wiredKeys.has(w.wire.stableKey));
+  const buildStepIndex = selectedIndex >= 0 ? selectedIndex : Math.max(0, firstUnwiredIndex);
+  const setBuildStepIndex = useCallback((next: number | ((previous: number) => number)) => {
+    const requested = typeof next === "function" ? next(buildStepIndex) : next;
+    const index = Math.max(0, Math.min(buildOrderedWires.length - 1, requested));
+    setBuildStepKey(buildOrderedWires[index]?.wire.stableKey ?? null);
+  }, [buildOrderedWires, buildStepIndex]);
 
   const setLens = useCallback(
     (nextLens: BenchLens) => {
@@ -54,15 +65,15 @@ export function useBenchLenses({
         setProbeModeState(false);
         setProbeRedPin(null);
         setProbeBlackPin(null);
-        const firstTodo = buildOrderedWires.findIndex(
-          (w) => !wiredKeys.has(w.wire.stableKey),
-        );
-        setBuildStepIndex(firstTodo >= 0 ? firstTodo : 0);
+        // Entering Build clears the filter, so select against the full sequence.
+        const fullSequence = allBuildGroups.flatMap(group => group.wires);
+        const firstTodo = fullSequence.find(w => !wiredKeys.has(w.wire.stableKey));
+        setBuildStepKey(firstTodo?.wire.stableKey ?? fullSequence[0]?.wire.stableKey ?? null);
         onResetTabToAll();
         onEnterBuild?.();
       }
     },
-    [buildOrderedWires, onClearSelection, onEnterBuild, onResetTabToAll, wiredKeys],
+    [allBuildGroups, onClearSelection, onEnterBuild, onResetTabToAll, wiredKeys],
   );
 
   const toggleTraceMode = useCallback(() => {
@@ -84,18 +95,37 @@ export function useBenchLenses({
     setTracedPinRef(null);
   }, []);
 
+  const advanceAfterChecking = useCallback((index: number, completed: Set<string>) => {
+    for (let offset = 1; offset <= buildOrderedWires.length; offset++) {
+      const next = (index + offset) % buildOrderedWires.length;
+      const wire = buildOrderedWires[next]!;
+      if (!completed.has(wire.wire.stableKey)) { setBuildStepKey(wire.wire.stableKey); return; }
+    }
+    if (buildOrderedWires.length) showToast(computed?.wires.some(wire => !completed.has(wire.wire.stableKey))
+      ? "Shown connections are checked. Return to All to continue the circuit."
+      : "All wires built! Double-check power before plugging in USB.");
+  }, [buildOrderedWires, computed, showToast]);
+
+  const toggleBuildWireChecked = useCallback((key: string, checked?: boolean) => {
+    const index = buildOrderedWires.findIndex(w => w.wire.stableKey === key);
+    const nextChecked = checked ?? !latestWired.current.has(key);
+    const completed = new Set(latestWired.current);
+    if (nextChecked) completed.add(key); else completed.delete(key);
+    latestWired.current = completed;
+    setWireChecked(key, nextChecked);
+    if (index < 0) return;
+    if (!nextChecked) setBuildStepKey(key);
+    else advanceAfterChecking(index, completed);
+  }, [advanceAfterChecking, buildOrderedWires, setWireChecked]);
+
   const markCurrentBuildWireAndNext = useCallback(() => {
     const curr = buildOrderedWires[buildStepIndex];
     if (!curr) return;
-    if (!wiredKeys.has(curr.wire.stableKey)) {
-      toggleWireChecked(curr.wire.stableKey);
-    }
-    if (buildStepIndex < buildOrderedWires.length - 1) {
-      setBuildStepIndex((i) => Math.min(buildOrderedWires.length - 1, i + 1));
-    } else {
-      showToast("All wires built! Double-check power before plugging in USB.");
-    }
-  }, [buildOrderedWires, buildStepIndex, showToast, toggleWireChecked, wiredKeys]);
+    const completed = new Set(latestWired.current); completed.add(curr.wire.stableKey);
+    latestWired.current = completed;
+    setWireChecked(curr.wire.stableKey, true);
+    advanceAfterChecking(buildStepIndex, completed);
+  }, [advanceAfterChecking, buildOrderedWires, buildStepIndex, setWireChecked]);
 
   const activeTrace = useMemo(() => {
     if (lens !== "workbench" || !traceMode || !tracedPinRef || !computed) return null;
@@ -172,9 +202,13 @@ export function useBenchLenses({
     lens,
     setLens,
     buildOrderedWires,
+    buildGroups,
+    buildCurrentGroup: buildGroups.find(group => group.wires.includes(buildOrderedWires[buildStepIndex]!)) ?? null,
+    buildCurrentBoard: buildGroups.find(group => group.wires.includes(buildOrderedWires[buildStepIndex]!))?.board ?? null,
     buildStepIndex,
     setBuildStepIndex,
     markCurrentBuildWireAndNext,
+    toggleBuildWireChecked,
     traceMode,
     toggleTraceMode,
     exitTraceMode,

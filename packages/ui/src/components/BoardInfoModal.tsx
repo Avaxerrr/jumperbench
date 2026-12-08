@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type {
   BoardProfile,
   NormalizedBoard,
@@ -46,7 +46,7 @@ export function BoardInfoModal({
   const [selectedCat, setSelectedCat] = useState<PinCapabilityCategory | null>(null);
   const [pinQuery, setPinQuery] = useState("");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };

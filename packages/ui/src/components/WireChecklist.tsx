@@ -1,4 +1,5 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Fragment } from "preact";
 import type {
   BoardKind,
   BoardSizeMode,
@@ -10,12 +11,14 @@ import type {
   NormalizedBoard,
   PinRole,
   PinSide,
+  RoutedWire,
   SimulationInputState,
   SimulationResult,
   ThemeMode,
 } from "@jumperbench/core";
 import { resolveWireColor } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
+import { getBuildGroupProgress, type BuildWireGroup } from "../state/buildSequence.js";
 import {
   IconCheckList,
   IconCpu,
@@ -29,6 +32,8 @@ import { PartInspectorPanel } from "./PartInspectorPanel.js";
 
 interface WireChecklistProps {
   computed: ComputedDiagram;
+  orderedWires?: RoutedWire[];
+  wireGroups?: BuildWireGroup[];
   lens: BenchLens;
   selectedBoard: NormalizedBoard | null;
   selectedCount: number;
@@ -47,7 +52,7 @@ interface WireChecklistProps {
   floating?: boolean;
   activeTab?: "primary" | "bom";
   onChangeTab?: (tab: "primary" | "bom") => void;
-  onToggleWired: (stableKey: string) => void;
+  onToggleWired: (stableKey: string, checked?: boolean) => void;
   onSelectWire: (wireId: string | null) => void;
   onHoverWire: (wireId: string | null) => void;
   onOpenColorPicker: (wireId: string) => void;
@@ -89,6 +94,8 @@ interface WireChecklistProps {
 
 export function WireChecklist({
   computed,
+  orderedWires,
+  wireGroups,
   lens,
   selectedBoard,
   selectedCount,
@@ -138,7 +145,27 @@ export function WireChecklist({
     onChangeTab?.(next);
   };
 
-  const visibleWires = computed.wires.filter((rw) => visibleWireIds.has(rw.wire.id));
+  const visibleWires = (lens === "build" ? orderedWires ?? computed.wires : computed.wires).filter((rw) => visibleWireIds.has(rw.wire.id));
+  const wireIndices = new Map(computed.wires.map((rw, index) => [rw.wire.id, index]));
+  const wireGroupById = new Map((wireGroups ?? []).flatMap(group => group.wires.map(rw => [rw.wire.id, group] as const)));
+  const boardConnections = new Map(computed.diagram.boards.map(board => [board.id, [] as RoutedWire[]]));
+  for (const wire of computed.wires) {
+    boardConnections.get(wire.wire.fromBoardId)!.push(wire);
+    if (wire.wire.fromBoardId !== wire.wire.toBoardId) boardConnections.get(wire.wire.toBoardId)!.push(wire);
+  }
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeCardRef = useRef<HTMLDivElement>(null);
+  const [boardNavigationSeq, setBoardNavigationSeq] = useState(0);
+  useEffect(() => {
+    if (lens !== "build" || sidebarTab !== "primary") return;
+    const list = listRef.current, card = activeCardRef.current;
+    if (!list || !card) return;
+    const bounds = list.getBoundingClientRect(), selected = card.getBoundingClientRect();
+    const previous = card.previousElementSibling;
+    const top = previous?.classList.contains("jb-wire-group-header") ? previous.getBoundingClientRect().top : selected.top;
+    if (top < bounds.top) list.scrollTop += top - bounds.top;
+    else if (selected.bottom > bounds.bottom) list.scrollTop += selected.bottom - bounds.bottom;
+  }, [boardNavigationSeq, lens, orderedWires, selectedWireId, sidebarTab]);
   const wiredVisible = visibleWires.filter((rw) => wiredKeys.has(rw.wire.stableKey)).length;
   const pct =
     visibleWires.length > 0 ? Math.round((wiredVisible / visibleWires.length) * 100) : 0;
@@ -269,15 +296,18 @@ export function WireChecklist({
 
       {sidebarTab === "primary" ? (
         isBuildMode ? (
-          <div class="jb-wire-list">
+          <div class="jb-wire-list" ref={listRef}>
             {visibleWires.map((rw, idx) => {
               const isWired = wiredKeys.has(rw.wire.stableKey);
               const isSelected = selectedWireId === rw.wire.id;
+              const group = wireGroupById.get(rw.wire.id);
+              const startsGroup = group && (idx === 0 || wireGroupById.get(visibleWires[idx - 1]!.wire.id) !== group);
+              const progress = group ? getBuildGroupProgress(group, wiredKeys) : null;
               const resolved = resolveWireColor(
                 colorOverrides[rw.wire.stableKey] ?? rw.wire.color,
                 [rw.wire.inferredPresetId ?? "", rw.wire.fromPinId, rw.wire.toPinId],
                 theme,
-                idx,
+                wireIndices.get(rw.wire.id) ?? idx,
               );
               const fromPin = computed.diagram.pinMap.get(rw.wire.fromRef);
               const toPin = computed.diagram.pinMap.get(rw.wire.toRef);
@@ -288,9 +318,26 @@ export function WireChecklist({
                 ? `${rw.wire.toBoardId}.${toPin.label}`
                 : rw.wire.toRef;
 
-              return (
+              return <Fragment key={rw.wire.id}>
+                {startsGroup && <button type="button" class="jb-wire-group-header" data-board-id={group.board.id}
+                  data-member-ids={JSON.stringify(group.members.map(board => board.id))} data-complete={progress!.complete}
+                  aria-label={`Locate ${group.board.name} and show its wiring, ${progress!.completed} of ${progress!.total} connections wired`}
+                  title={`Show ${group.board.name} on canvas and continue its checklist`}
+                  onClick={() => {
+                    const shown = group.wires.filter(wire => visibleWireIds.has(wire.wire.id));
+                    const next = shown.find(wire => !wiredKeys.has(wire.wire.stableKey)) ?? shown[0];
+                    onFocusBoard(group.board.id);
+                    if (next) onSelectWire(next.wire.id);
+                    setBoardNavigationSeq(previous => previous + 1);
+                  }}>
+                  <strong title={group.members.map(board => board.name).join(", ")}>{group.board.name}{group.members.length > 1 && <small> + {group.members.length - 1} parts</small>}</strong>
+                  <span title="All connections for this board and its attached parts, including connections listed in other groups">{progress!.completed}/{progress!.total}</span>
+                </button>}
                 <div
-                  key={rw.wire.id}
+                  ref={isSelected ? activeCardRef : undefined}
+                  data-wire-id={rw.wire.id}
+                  data-board-id={group?.board.id}
+                  aria-current={isSelected ? "step" : undefined}
                   class={`jb-wire-card ${isSelected ? "jb-wire-card-selected" : ""} ${isWired ? "jb-wire-card-wired" : ""}`}
                   onMouseEnter={() => onHoverWire(rw.wire.id)}
                   onMouseLeave={() => onHoverWire(null)}
@@ -303,7 +350,7 @@ export function WireChecklist({
                       checked={isWired}
                       aria-label={`Mark ${fromDisplay} to ${toDisplay} as wired`}
                       onClick={(e) => e.stopPropagation()}
-                      onChange={() => onToggleWired(rw.wire.stableKey)}
+                      onChange={event => onToggleWired(rw.wire.stableKey, event.currentTarget.checked)}
                     />
                     <button
                       type="button"
@@ -338,7 +385,7 @@ export function WireChecklist({
 
                   {rw.wire.note && <div class="jb-wire-note">{rw.wire.note}</div>}
                 </div>
-              );
+              </Fragment>;
             })}
           </div>
         ) : (
@@ -407,6 +454,9 @@ export function WireChecklist({
                     <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
                       {detail} · {pb.pins.length} pins
                     </div>
+                    {isBuildMode && <div class="jb-board-connection-progress">
+                      Connections: {boardConnections.get(pb.board.id)!.filter(wire => wiredKeys.has(wire.wire.stableKey)).length}/{boardConnections.get(pb.board.id)!.length}
+                    </div>}
                   </div>
                   <IconLocate size={14} style={{ color: "var(--jb-text-subtle)" }} />
                 </button>
