@@ -23,6 +23,17 @@ This document describes the declarative JSON schema accepted by JumperBench's CL
 | `description` | No | Optional short description displayed under the title. |
 | `boards` | Yes | Array of boards, modules, power supplies, or discrete electronic components (may be `[]` for blank scratch sheets). |
 | `wires` | No | Array of point-to-point jumper wires connecting `boardId.pinId` endpoints. |
+| `canvasGroups` | No | Flat visual frames: `{ id, name, boardIds, color? }`. Each board can belong to one frame; `color` is a six-digit hex value. |
+
+Canvas groups organize the drawing without changing electrical connectivity, wire
+filters or guided Build order. Names are required (maximum 80 characters) and
+membership must reference existing boards. Empty frames and duplicate/overlapping
+membership are rejected. Removing boards removes their frame membership and drops
+frames that become empty. Frame bounds follow their members' positions, including
+terminal geometry; SVG exports include the frames.
+
+See [board connections and canvas groups](canvas-connections-and-groups.md) for
+Workbench and Build controls.
 
 ---
 
@@ -171,11 +182,12 @@ Open the app with `render_wiring_diagram`, then read the intended diagram with `
 | `addBoards` | `BoardSpec[]` | Add new boards or discrete parts (`id` optional; `pins` optional for standard parts). |
 | `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`) by `id`. |
 | `removeBoards` | `string[]` | Remove board IDs (automatically cleans up attached wires). |
+| `canvasGroups` | `CanvasGroup[]` | Replace the complete set of visual frames; `[]` ungroups all components without deleting them. |
 | `addWires` | `WireSpec[]` | Connect new wires (`from`, `to`, optional `color`, `groups`, `label`, `note`). |
 | `removeWires` | `(string \| { from, to })[]` | Remove wires by wire ID or by `{ from, to }` pin pair (matches either direction). |
 | `dryRun` | `boolean` | Validate patched circuit & safety rules without mutating stored state or updating the viewer. |
 
-Use `change_diagram_history` with `diagramId`, `expectedRevision`, `direction` (`undo` or `redo`), and a unique `requestId` to reverse one complete AI/manual transaction. Reuse the request ID only when retrying that same history operation after an uncertain response. Each circuit write increments its revision; checklist, colors, placement, pan and zoom do not. Safety warnings do not prevent saving an unfinished circuit.
+Use `change_diagram_history` with `diagramId`, `expectedRevision`, `direction` (`undo` or `redo`), and a unique `requestId` to reverse one complete AI/manual transaction. Reuse the request ID only when retrying that same history operation after an uncertain response. Each circuit write increments its revision. Checklist, colors, pan and zoom do not. App board/group moves opt into revisioned layout history through `save_diagram_state.recordLayoutHistory`; legacy placement saves that omit that flag retain their previous behavior. Undo/redo restores positions while preserving current checkmarks and wire colors. Safety warnings do not prevent saving an unfinished circuit.
 
 ## Physical-device MCP tools
 

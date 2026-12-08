@@ -1,0 +1,186 @@
+{
+  "purpose": "Board direct connections and flat canvas groups",
+  "sourceBaseCommit": "ed111cd",
+  "sourceState": "uncommitted feature implementation",
+  "isolatedValidation": true,
+  "workspaceTypecheck": "passed",
+  "productionBuild": "passed",
+  "automatedTests": {
+    "files": 54,
+    "resourceNote": "One earlier default-parallel run exceeded the existing 5-second large-storage-test timeout while browser suites were active. The complete suite passes with four workers.",
+    "maxWorkers": 4,
+    "passed": 453
+  },
+  "featureBrowser": {
+    "testedResourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
+    "directConnections": 4,
+    "nativeBoardSelection": true,
+    "nativeGroupDrag": true,
+    "exactRelativeSpacing": true,
+    "sharedUndoRedo": true,
+    "editableMembership": true,
+    "buildSelectionAndProgressPreserved": true,
+    "buildFramesReadOnly": true,
+    "escapeKeepsBuildOpen": true,
+    "reloadPreservesGroupsAndPositions": true,
+    "ungroupPreservesCircuit": true,
+    "complexCircuit": {
+      "boards": 54,
+      "wires": 123,
+      "groups": 3,
+      "directConnections": 43,
+      "checklistOrderPreserved": true,
+      "compactViewport": true
+    },
+    "runtimeExceptions": 0,
+    "consoleErrors": [],
+    "screenshots": [
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\connections-workbench.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\canvas-group-workbench.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\connections-build.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\complex-groups-build-compact.png"
+    ]
+  },
+  "guidedBuildBrowser": {
+    "testedViewerBuild": "90d2c917720c",
+    "testedResourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
+    "disposableServer": "http://127.0.0.1:62194",
+    "scope": "full",
+    "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
+    "cases": [
+      {
+        "id": "build-usability-simple",
+        "parts": 7,
+        "wires": 9,
+        "taskGroups": 2,
+        "attachedParts": 5,
+        "headerActivationChecks": 16,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-01",
+        "parts": 24,
+        "wires": 40,
+        "taskGroups": 3,
+        "attachedParts": 21,
+        "headerActivationChecks": 22,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-03",
+        "parts": 26,
+        "wires": 50,
+        "taskGroups": 6,
+        "attachedParts": 20,
+        "headerActivationChecks": 40,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      },
+      {
+        "id": "manual-complex-06",
+        "parts": 54,
+        "wires": 123,
+        "taskGroups": 37,
+        "attachedParts": 16,
+        "headerActivationChecks": 226,
+        "nativeHeadingClickTargetsConfirmed": true,
+        "headingsLocateAndSelectWithoutChangingChecks": true,
+        "sameTargetHeadingRestoresActiveRow": true,
+        "canvasSelectionAndQuickToggle": true,
+        "nativeSpaceAndFocusedControls": true,
+        "repeatAndDuplicateEventsGuarded": true,
+        "helpOwnsKeyboard": true,
+        "fullIncidentCountersAndPartsProgress": true,
+        "scrollAndPersistence": true,
+        "desktopAndCompactVisible": true
+      }
+    ],
+    "nativePointerRetries": 1,
+    "sharedIncidentCounterChecks": 4404,
+    "enteringBuildClearsWorkbenchFilter": true,
+    "filteredCompletionGuard": "Defensive hook behavior covered by unit tests; filters are intentionally hidden in Build UI",
+    "reloadAndSwitchPreserveProgress": true,
+    "consoleExceptions": 0,
+    "appErrors": [],
+    "screenshots": [
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\build-usability-simple-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\build-usability-simple-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-01-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-01-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-03-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-03-compact1100.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-06-desktop1440.png",
+      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-06-compact1100.png"
+    ]
+  },
+  "componentStress": {
+    "stats": {
+      "catalogCases": 43,
+      "graphCases": 72,
+      "renders": 230,
+      "simulationRuns": 488,
+      "resets": 43,
+      "roundTrips": 115
+    },
+    "failures": []
+  },
+  "mcpProtocol": {
+    "transports": [
+      "stdio",
+      "Streamable HTTP"
+    ],
+    "passedScenarios": 20
+  },
+  "sourceVerification": {
+    "originalCompiledAssetsUnchanged": true,
+    "validationDifferences": 0,
+    "browserProductionDifferences": 0,
+    "changedPackageFiles": 31,
+    "browserOnlyExtensionRegistration": "workflowExample and topologyExample registered in isolated preview checkout"
+  },
+  "preview": {
+    "parts": 7,
+    "groups": 4,
+    "resourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
+    "isolatedFixtureCount": 10,
+    "url": "http://127.0.0.1:62187",
+    "initialCircuit": "canvas-connections-demo"
+  },
+  "notes": [
+    "Board connection focus includes direct incident wires only, in either direction, without duplicating same-board wires.",
+    "Explicit wire selection takes focus; hover retains all board connections and keeps wire tooltips.",
+    "Build view leaves queue order, checked state and active step unchanged.",
+    "Group creation, membership transfers, deletion cleanup, movement, local/shared undo/redo, MCP persistence, HTTP persistence, restart and reload are covered.",
+    "Group header backgrounds sit above wires for readable labels; frames remain behind wires.",
+    "New component families use board IDs with no component-specific branching or additional registration requirements.",
+    "Group membership is in the circuit spec; positions use saved desk state. JSON specs carry membership and SVG exports include positioned frames.",
+    "The shared MCP connection and original user preview/data are untouched.",
+    "No physical hardware validation was performed."
+  ]
+}

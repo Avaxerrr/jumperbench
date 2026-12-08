@@ -1,0 +1,39 @@
+import { getBoardConnections, resolveWireColor, type ComputedDiagram, type NormalizedBoard, type ThemeMode } from "@jumperbench/core";
+
+interface Props {
+  computed: ComputedDiagram;
+  board: NormalizedBoard;
+  wiredKeys: Set<string>;
+  selectedWireId: string | null;
+  colorOverrides: Record<string, string>;
+  theme: ThemeMode;
+  onSelectWire: (id: string) => void;
+}
+export function BoardConnections({ computed, board, wiredKeys, selectedWireId, colorOverrides, theme, onSelectWire }: Props) {
+  const wires = getBoardConnections(computed, new Set([board.id]));
+  return <section class="jb-board-connections" aria-label={`Connections for ${board.name}`}>
+    <strong>Connections ({wires.length})</strong>
+    {!wires.length && <p>No wires connected.</p>}
+    <div class="jb-board-connections-list">
+      {wires.map(routed => {
+        const wire = routed.wire;
+        const localRef = wire.fromBoardId === board.id ? wire.fromRef : wire.toRef;
+        const otherRef = localRef === wire.fromRef ? wire.toRef : wire.fromRef;
+        const otherId = localRef === wire.fromRef ? wire.toBoardId : wire.fromBoardId;
+        const local = computed.diagram.pinMap.get(localRef), other = computed.diagram.pinMap.get(otherRef);
+        const destination = computed.diagram.boardMap.get(otherId)?.name ?? otherId;
+        const index = computed.wires.indexOf(routed);
+        const color = resolveWireColor(colorOverrides[wire.stableKey] ?? wire.color,
+          [wire.inferredPresetId ?? "", wire.fromPinId, wire.toPinId], theme, index);
+        const done = wiredKeys.has(wire.stableKey);
+        return <button type="button" key={wire.id} data-connection-wire-id={wire.id}
+          aria-pressed={selectedWireId === wire.id} class={`jb-connection-row ${selectedWireId === wire.id ? "jb-btn-active-soft" : ""}`}
+          onClick={() => onSelectWire(wire.id)}>
+          <span class="jb-dot" style={{ background: color.stroke, borderColor: color.casing }} />
+          <span>{local?.label ?? localRef} → {destination}.{other?.label ?? otherRef}</span>
+          <small>{done ? "Wired" : "To wire"}</small>
+        </button>;
+      })}
+    </div>
+  </section>;
+}

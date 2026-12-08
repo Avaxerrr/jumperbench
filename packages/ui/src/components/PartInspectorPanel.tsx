@@ -28,6 +28,7 @@ import {
 } from "@jumperbench/core";
 import { IconAlertTriangle, IconBookmarkPlus, IconFlipHorizontal, IconHelpCircle, IconLocate, IconPencil, IconPin, IconPlus, IconRotateCcw, IconSliders, IconTrash, IconX, PartKindIcon } from "./Icons.js";
 import { ThemedNumberInput, ThemedSelect } from "./FormControls.js";
+import { BoardConnections } from "./BoardConnections.js";
 import { PartIconPicker } from "./PartIconPicker.js";
 
 function pinRoleDotColor(role: PinRole): string {
@@ -48,6 +49,7 @@ export interface PartInspectorPanelProps {
   computed: ComputedDiagram;
   selectedBoard: NormalizedBoard | null;
   selectedCount: number;
+  connectionsView?: { wiredKeys: Set<string>; selectedWireId: string | null; colorOverrides: Record<string, string>; theme: import("@jumperbench/core").ThemeMode; onSelectWire: (id: string) => void };
   simPowered: boolean;
   simInput: SimulationInputState;
   simulation: SimulationResult | null;
@@ -93,6 +95,7 @@ export function PartInspectorPanel({
   computed,
   selectedBoard,
   selectedCount,
+  connectionsView,
   simPowered,
   simInput,
   simulation,
@@ -297,6 +300,8 @@ export function PartInspectorPanel({
             </button>
           </div>
         </div>
+
+        {connectionsView && <BoardConnections computed={computed} board={board} {...connectionsView} />}
 
         {/* Compact Settings | Pins (N) Sub-Tab Bar */}
         <div class="jb-sidebar-tabs" style={{ marginBottom: 0 }}>

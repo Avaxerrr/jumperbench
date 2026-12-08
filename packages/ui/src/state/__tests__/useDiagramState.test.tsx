@@ -83,3 +83,32 @@ it("clears the previous circuit's trace before the new circuit is presented", ()
     expect(current.tracedPinRef).toBeNull();
   });
 });
+
+it("undoes and redoes group metadata and exact board positions independently without changing checked wires", () => {
+  const original = current.spec;
+  const wireKey = current.computed!.wires[0]!.wire.stableKey;
+  act(() => current.setWireChecked(wireKey, true));
+  act(() => current.saveCanvasGroup({ id: "cluster", name: "Output", boardIds: ["battery", "r"] }));
+  act(() => current.moveBoards({ battery: { x: -117, y: 35 }, r: { x: 623, y: 195 } }));
+  const positions = Object.fromEntries(current.computed!.boards.map(board => [board.board.id, { x: board.rect.x, y: board.rect.y }]));
+  expect(positions).toMatchObject({ battery: { x: -117, y: 35 }, r: { x: 623, y: 195 } });
+  act(() => current.undo());
+  expect(current.spec?.canvasGroups).toHaveLength(1);
+  expect(current.computed!.boards.find(board => board.board.id === "battery")!.rect.x).not.toBe(-117);
+  act(() => current.undo()); expect(current.spec).toEqual(original);
+  act(() => current.redo()); act(() => current.redo());
+  expect(current.spec?.canvasGroups?.[0]?.name).toBe("Output");
+  expect(current.computed!.boards.find(board => board.board.id === "battery")!.rect.x).toBe(-117);
+  expect(current.wiredKeys.has(wireKey)).toBe(true);
+});
+
+it("cleans deleted group membership and restores it with undo", () => {
+  act(() => current.saveCanvasGroup({ id: "g", name: "Power", boardIds: ["battery", "r"] }));
+  act(() => current.deleteBoard("r"));
+  expect(current.spec?.canvasGroups?.[0]?.boardIds).toEqual(["battery"]);
+  act(() => current.undo()); expect(current.spec?.canvasGroups?.[0]?.boardIds).toEqual(["battery", "r"]);
+  act(() => current.removeCanvasGroup("g"));
+  expect(current.spec?.boards).toHaveLength(2); expect(current.spec?.wires).toHaveLength(2);
+  expect(current.spec?.canvasGroups).toEqual([]);
+  act(() => current.undo()); expect(current.spec?.canvasGroups).toHaveLength(1);
+});

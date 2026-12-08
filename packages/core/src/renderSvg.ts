@@ -1,4 +1,4 @@
-import { getDrawingBounds } from "./layout.js";
+import { CANVAS_GROUP_HEADER, getCanvasDrawingBounds, getCanvasGroupBounds } from "./canvasGroups.js";
 import type { ThemeMode } from "./presets.js";
 import { resolveBoardAccent, resolveWireColor } from "./presets.js";
 import type { ComputedDiagram } from "./router.js";
@@ -63,7 +63,7 @@ export function renderDiagramSvg(
     }
   }
 
-  const bounds = getDrawingBounds(computed.boards, computed.wires);
+  const bounds = getCanvasDrawingBounds(computed.boards, computed.wires, computed.diagram.canvasGroups);
   const width = Math.ceil(Math.max(640, bounds.width + 128));
   const height = Math.ceil(Math.max(420, bounds.height + 160));
   const originX = Math.floor(bounds.x - (width - bounds.width) / 2);
@@ -94,6 +94,20 @@ export function renderDiagramSvg(
   lines.push(
     `  <text x="${originX + 20}" y="${originY + 28}" fill="${textPrimary}" font-size="16" font-weight="700">${escapeXml(computed.diagram.title)}</text>`,
   );
+
+  // Visual frames sit behind cables and boards; XML-escape all user content.
+  lines.push('  <g id="jb-canvas-groups">');
+  const groupHeaders: string[] = [];
+  for (const group of computed.diagram.canvasGroups ?? []) {
+    const rect = getCanvasGroupBounds(group, computed.boards);
+    if (!rect) continue;
+    const color = group.color ?? "#3B82F6";
+    const maxLabel = Math.max(5, Math.floor((rect.width - 35) / 7));
+    const label = group.name.length > maxLabel ? group.name.slice(0, maxLabel - 1) + "…" : group.name;
+    lines.push(`<g data-canvas-group-id="${escapeXml(group.id)}"><title>${escapeXml(group.name)}</title><rect x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" rx="12" fill="${color}" fill-opacity="0.045" stroke="${color}" stroke-opacity="0.65" /></g>`);
+    groupHeaders.push(`<g data-canvas-group-header-id="${escapeXml(group.id)}"><rect x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${CANVAS_GROUP_HEADER}" rx="8" fill="${bg}" /><rect x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${CANVAS_GROUP_HEADER}" rx="8" fill="${color}" fill-opacity="0.2" /><text x="${rect.x + 12}" y="${rect.y + 20}" fill="${textPrimary}" font-size="13" font-weight="650">${escapeXml(label)}</text></g>`);
+  }
+  lines.push('  </g>');
 
   // Layer 1: Wires (casing stroke underneath + core stroke on top)
   lines.push('  <g id="jb-wires">');
@@ -159,6 +173,8 @@ export function renderDiagramSvg(
     }
   }
   lines.push("  </g>");
+
+  lines.push(...groupHeaders);
 
   // Layer 2: Boards (Distinct Physical Silhouettes) & Frameless Discrete Components
   lines.push('  <g id="jb-boards">');

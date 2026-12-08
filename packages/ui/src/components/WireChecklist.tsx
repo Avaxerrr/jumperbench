@@ -397,6 +397,7 @@ export function WireChecklist({
             computed={computed}
             selectedBoard={selectedBoard}
             selectedCount={selectedCount}
+            connectionsView={{ wiredKeys, selectedWireId, colorOverrides, theme, onSelectWire }}
             simPowered={simPowered}
             simInput={simInput}
             simulation={simulation}

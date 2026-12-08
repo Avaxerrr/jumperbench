@@ -12,6 +12,7 @@ import { z } from "zod";
 import {
   BoardKindSchema,
   BoardSpecSchema,
+  CanvasGroupSchema,
   BoardVisualSchema,
   DUPONT_PRESETS,
   PersistedDiagramStateSchema,
@@ -333,6 +334,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     const snapshot = await store.getSnapshot(diagramId);
     if (!snapshot) return failedEdit(new Error(`Unknown diagram: ${diagramId}`));
     const spec = boardIds ? { ...snapshot.spec, boards: snapshot.spec.boards.filter((board) => boardIds.includes(board.id)),
+      ...(snapshot.spec.canvasGroups ? { canvasGroups: snapshot.spec.canvasGroups.map(group => ({ ...group, boardIds: group.boardIds.filter(id => boardIds.includes(id)) })).filter(group => group.boardIds.length) } : {}),
       wires: snapshot.spec.wires?.filter((wire) => boardIds.includes(parsePinRef(wire.from).boardId) || boardIds.includes(parsePinRef(wire.to).boardId)) } : snapshot.spec;
     return { content: [{ type: "text", text: `"${snapshot.spec.title}", revision ${snapshot.revision}. Latest change: ${snapshot.change.source}: ${snapshot.change.label}` }],
       structuredContent: { diagramId, revision: snapshot.revision, spec, partial: !!boardIds, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo } };
@@ -443,6 +445,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         expectedRevision: z.number().int().positive(),
         title: z.string().min(1).optional().describe("Optional new diagram title."),
         description: z.string().optional().describe("Optional new diagram description."),
+        canvasGroups: z.array(CanvasGroupSchema).optional().describe("Replace visual canvas frames; [] ungroups all. Does not change electrical connections or Build order."),
         addBoards: z
           .array(AddBoardItemSchema)
           .optional()
@@ -474,6 +477,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       expectedRevision,
       title,
       description,
+      canvasGroups,
       addBoards,
       updateBoards,
       removeBoards,
@@ -517,6 +521,11 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           addedIds.push(res.boardId);
         }
         appliedChanges.push(`added board(s): ${addedIds.join(", ")}`);
+      }
+
+      if (canvasGroups !== undefined) {
+        nextSpec = { ...nextSpec, canvasGroups };
+        appliedChanges.push("updated canvas groups");
       }
 
       if (updateBoards && updateBoards.length > 0) {
@@ -816,13 +825,14 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         },
       },
     },
-    async ({ diagramId, expectedRevision, wiredKeys, colorOverrides, boardPositions, specOverride }) => {
+    async ({ diagramId, expectedRevision, wiredKeys, colorOverrides, boardPositions, specOverride, recordLayoutHistory }) => {
       try {
         const snapshot = await store.saveState(diagramId, {
           wiredKeys,
           colorOverrides,
           boardPositions,
           specOverride,
+          recordLayoutHistory,
         }, expectedRevision);
         options.liveViewer?.notifyDiagram(diagramId);
         return {

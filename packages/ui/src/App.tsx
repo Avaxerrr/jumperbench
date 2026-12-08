@@ -1,6 +1,7 @@
-import { useState } from "preact/hooks";
-import type { Point, SafetyIssue } from "@jumperbench/core";
+import { useLayoutEffect, useState } from "preact/hooks";
+import type { CanvasGroup, Point, SafetyIssue } from "@jumperbench/core";
 import { getBoardProfile, getComponentGuide, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
+import { useConnectionSelection } from "./state/useConnectionSelection.js";
 import { useDiagramState } from "./state/useDiagramState.js";
 import { TopBar } from "./components/TopBar.js";
 import { FilterTabs } from "./components/FilterTabs.js";
@@ -20,6 +21,7 @@ import { SheetTabBar } from "./components/SheetTabBar.js";
 import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
 import { ViewerStatus } from "./components/ViewerStatus.js";
 import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
+import { CanvasGroupModal } from "./components/CanvasGroupModal.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App() {
@@ -33,6 +35,7 @@ export function App() {
   const [firmwareOpen, setFirmwareOpen] = useState(false);
   const [deviceFirmwareOpen, setDeviceFirmwareOpen] = useState(false);
   const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
+  const [groupDraft, setGroupDraft] = useState<{ sheetId: string; group: CanvasGroup } | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeMounted, setCodeMounted] = useState(false);
 
@@ -108,7 +111,7 @@ export function App() {
     selectedWireId,
     setSelectedWireId,
     selectedBoardIds,
-    setSelectedBoardIds,
+    setSelectedBoardIds: setRawSelectedBoardIds,
     colorPickerWireId,
     setColorPickerWireId,
     editingBoardId,
@@ -154,6 +157,8 @@ export function App() {
     breakWires,
     editWireNote,
     moveBoards,
+    saveCanvasGroup,
+    removeCanvasGroup,
     resetLayout,
     importSpecJson,
     caps,
@@ -165,6 +170,11 @@ export function App() {
     deleteLibraryItem,
     importLibraryJson,
   } = useDiagramState();
+
+  const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
+    currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });
+  const setSelectedBoardIds = connectionSelection.selectBoards;
+  useLayoutEffect(() => { setGroupDraft(null); }, [activeSheetId, lens]);
 
   if (parseError) {
     return (
@@ -311,6 +321,7 @@ export function App() {
 
   const handleSelectSingleBoard = (boardId: string) => {
     setSelectedBoardIds(new Set([boardId]));
+    if (lens === "workbench") { setSelectedWireId(null); setHoveredWireId(null); }
     if (lens === "workbench") {
       setSidebarTab("primary");
       setChecklistOpen(true);
@@ -321,6 +332,8 @@ export function App() {
     selectedBoardIds.size === 1
       ? computed.diagram.boardMap.get(Array.from(selectedBoardIds)[0]!) ?? null
       : null;
+
+  const clearConnectionView = () => { connectionSelection.clear(); setSelectedWireId(null); setHoveredWireId(null); };
 
   return (
     <div class="jb-shell">
@@ -403,6 +416,15 @@ export function App() {
             traceMode={traceMode}
             simPowered={simPowered}
             buildActiveWireId={buildActiveWireId}
+            connectionBoardIds={connectionSelection.boardIds}
+            selectedCanvasGroupId={connectionSelection.selectedGroupId}
+            onSelectGroup={connectionSelection.selectGroup}
+            onClearConnections={clearConnectionView}
+            onCreateGroup={boardIds => setGroupDraft({ sheetId: activeSheetId, group: {
+              id: `group-${crypto.randomUUID()}`, name: "New group", boardIds,
+            } })}
+            onEditGroup={group => setGroupDraft({ sheetId: activeSheetId, group })}
+            onUngroup={removeCanvasGroup}
             activeTrace={activeTrace}
             traceThroughPassives={traceThroughPassives}
             simulation={simulation}
@@ -416,6 +438,7 @@ export function App() {
             selectedWireId={lens === "build" ? buildActiveWireId : selectedWireId}
             selectedBoardIds={selectedBoardIds}
             setSelectedBoardIds={setSelectedBoardIds}
+            maintainBoardSelection={connectionSelection.maintainBoards}
             wiredKeys={wiredKeys}
             colorOverrides={colorOverrides}
             layoutLocked={layoutLocked}
@@ -491,6 +514,10 @@ export function App() {
             <BuildModeBar
               computed={computed}
               currentBoard={buildCurrentBoard}
+              connectionTarget={connectionSelection.target}
+              showAllConnections={connectionSelection.showAllConnections}
+              onToggleConnections={connectionSelection.toggle}
+              onClearConnections={clearConnectionView}
               currentGroup={buildCurrentGroup}
               orderedWires={buildOrderedWires}
               stepIndex={buildStepIndex}
@@ -533,12 +560,10 @@ export function App() {
             onSelectWire={selectWire}
             onHoverWire={setHoveredWireId}
             onOpenColorPicker={setColorPickerWireId}
-            onFocusBoard={(boardId) =>
-              setFocusBoardRequest((prev) => ({
-                boardId,
-                seq: (prev?.seq ?? 0) + 1,
-              }))
-            }
+            onFocusBoard={(boardId) => {
+              if (lens === "build") connectionSelection.selectBoards(new Set([boardId]));
+              setFocusBoardRequest(prev => ({ boardId, seq: (prev?.seq ?? 0) + 1 }));
+            }}
             onSelectBoard={handleSelectSingleBoard}
             onClearBoardSelection={() => setSelectedBoardIds(new Set())}
             onClearChecklist={() => { clearChecklist(); if (lens === "build") setBuildStepIndex(0); }}
@@ -573,6 +598,10 @@ export function App() {
         onDuplicateTab={duplicateSheetTab}
         onCloseTab={closeSheetTab}
       />
+
+      {lens === "workbench" && groupDraft?.sheetId === activeSheetId && <CanvasGroupModal key={groupDraft.group.id}
+        initial={groupDraft.group} boards={computed.diagram.boards} groups={computed.diagram.canvasGroups ?? []}
+        onSave={saveCanvasGroup} onRemove={removeCanvasGroup} onClose={() => setGroupDraft(null)} />}
 
       {pickerWire && (() => {
         const fp = computed.diagram.pinMap.get(pickerWire.fromRef);

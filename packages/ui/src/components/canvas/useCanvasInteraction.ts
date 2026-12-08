@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
-import { findWiresCrossedByPolyline, getDrawingBounds } from "@jumperbench/core";
+import { findWiresCrossedByPolyline, getCanvasDrawingBounds } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
 import type { BenchViewport } from "../../state/benchTabs.js";
 
@@ -16,8 +16,10 @@ interface UseCanvasInteractionOptions {
   selectedWireId: string | null;
   selectedBoardIds: Set<string>;
   setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
+  maintainBoardSelection?: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   focusBoardRequest?: { boardId: string; seq: number } | null;
   onSelectSingleBoard?: (boardId: string) => void;
+  onClearConnections?: () => void;
   onMoveBoards: (moves: Record<string, Point>, persistNow?: boolean) => void;
   onDeleteBoards: (boardIds: string[]) => void;
   onFlipBoard: (boardId: string) => void;
@@ -49,8 +51,10 @@ export function useCanvasInteraction({
   selectedWireId,
   selectedBoardIds,
   setSelectedBoardIds,
+  maintainBoardSelection,
   focusBoardRequest,
   onSelectSingleBoard,
+  onClearConnections,
   onMoveBoards,
   onDeleteBoards,
   onFlipBoard,
@@ -139,6 +143,7 @@ export function useCanvasInteraction({
     origins: Record<string, Point>;
     lastMoves: Record<string, Point>;
     moved: boolean;
+    snapTogether?: boolean;
   }>({
     active: false,
     primaryBoardId: "",
@@ -169,7 +174,7 @@ export function useCanvasInteraction({
 
   // Prune any deleted board IDs from selection automatically
   useEffect(() => {
-    setSelectedBoardIds((prev) => {
+    (maintainBoardSelection ?? setSelectedBoardIds)((prev) => {
       if (prev.size === 0) return prev;
       let changed = false;
       const next = new Set<string>();
@@ -179,7 +184,7 @@ export function useCanvasInteraction({
       }
       return changed ? next : prev;
     });
-  }, [computed.diagram.boardMap]);
+  }, [computed.diagram.boardMap, maintainBoardSelection, setSelectedBoardIds]);
 
   const clearBoardSelection = useCallback(() => {
     setSelectedBoardIds((prev) => (prev.size === 0 ? prev : new Set()));
@@ -205,9 +210,9 @@ export function useCanvasInteraction({
     if (computed.boards.length === 0) {
       return { minX: 0, minY: 0, maxX: computed.width, maxY: computed.height };
     }
-    const bounds = getDrawingBounds(computed.boards, computed.wires);
+    const bounds = getCanvasDrawingBounds(computed.boards, computed.wires, computed.diagram.canvasGroups);
     return { minX: bounds.x, minY: bounds.y, maxX: bounds.x + bounds.width, maxY: bounds.y + bounds.height };
-  }, [computed.boards, computed.wires, computed.height, computed.width]);
+  }, [computed.boards, computed.wires, computed.diagram.canvasGroups, computed.height, computed.width]);
 
   const fitToCircuit = useCallback(() => {
     const { visW, visH } = getViewportMetrics();
@@ -306,13 +311,15 @@ export function useCanvasInteraction({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
       if (e.key === "Escape") {
         if (wiringFromRef) {
           setWiringFromRef(null);
           return;
         }
         if (selectedBoardIds.size > 0) {
-          setSelectedBoardIds(new Set());
+          if (onClearConnections) onClearConnections();
+          else setSelectedBoardIds(new Set());
           return;
         }
       }
@@ -422,6 +429,7 @@ export function useCanvasInteraction({
     onOpenAddPart,
     onToggleProbeMode,
     onToggleShortcuts,
+    onClearConnections,
     onToggleSimPower,
     onToggleTraceMode,
     selectedBoardIds,
@@ -607,8 +615,8 @@ export function useCanvasInteraction({
       const moves: Record<string, Point> = {};
       const offsets: Record<string, Point> = {};
       for (const [id, orig] of Object.entries(boardDragRef.current.origins)) {
-        const snappedX = Math.round((orig.x + dx) / 10) * 10;
-        const snappedY = Math.round((orig.y + dy) / 10) * 10;
+        const snappedX = boardDragRef.current.snapTogether ? orig.x + Math.round(dx / 10) * 10 : Math.round((orig.x + dx) / 10) * 10;
+        const snappedY = boardDragRef.current.snapTogether ? orig.y + Math.round(dy / 10) * 10 : Math.round((orig.y + dy) / 10) * 10;
         moves[id] = { x: snappedX, y: snappedY };
         offsets[id] = { x: snappedX - orig.x, y: snappedY - orig.y };
       }
@@ -709,6 +717,18 @@ export function useCanvasInteraction({
     };
   };
 
+  const startGroupDrag = (ids: string[], e: PointerEvent) => {
+    if (e.button !== 0 || lens !== "workbench" || wiringFromRef || spaceHeld) return;
+    e.stopPropagation();
+    const members = computed.boards.filter(board => ids.includes(board.board.id));
+    setSelectedBoardIds(new Set(members.map(board => board.board.id)));
+    if (effectiveDragLocked || !members.length) return;
+    const world = clientToWorld(e.clientX, e.clientY);
+    const origins = Object.fromEntries(members.map(board => [board.board.id, { x: board.rect.x, y: board.rect.y }]));
+    boardDragRef.current = { active: true, primaryBoardId: members[0]!.board.id,
+      startWorldX: world.x, startWorldY: world.y, origins, lastMoves: { ...origins }, moved: false, snapTogether: true };
+  };
+
   const alignSelectedBoards = useCallback(
     (axis: "left" | "top") => {
       if (selectedBoardIds.size < 2) return;
@@ -773,6 +793,7 @@ export function useCanvasInteraction({
     handleCanvasPointerMove,
     handleCanvasPointerUp,
     startBoardDrag,
+    startGroupDrag,
     zoomIn,
     zoomOut,
     fitToCircuit,

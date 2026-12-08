@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { ArrangeMenu } from "./ArrangeMenu.js";
 import type {
   BoardSpec,
+  CanvasGroup,
   Arrangement,
   ComputedDiagram,
   NetTraceResult,
@@ -14,6 +15,7 @@ import type {
 } from "@jumperbench/core";
 import {
   evaluateProposedWire,
+  getBoardConnections,
   renderSvgMaterialDefs,
 } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
@@ -34,6 +36,7 @@ import {
   IconZoomIn,
   IconZoomOut,
 } from "./Icons.js";
+import { CanvasGroupLayer } from "./canvas/CanvasGroupLayer.js";
 import { BoardLayer } from "./canvas/BoardLayer.js";
 import { CanvasTooltip } from "./canvas/CanvasTooltip.js";
 import { QuickAddPopover } from "./canvas/QuickAddPopover.js";
@@ -49,6 +52,13 @@ interface DiagramCanvasProps {
   traceMode: boolean;
   simPowered: boolean;
   buildActiveWireId: string | null;
+  connectionBoardIds?: Set<string>;
+  selectedCanvasGroupId?: string | null;
+  onSelectGroup?: (group: CanvasGroup) => void;
+  onClearConnections?: () => void;
+  onCreateGroup?: (boardIds: string[]) => void;
+  onEditGroup?: (group: CanvasGroup) => void;
+  onUngroup?: (id: string) => void;
   activeTrace: NetTraceResult | null;
   traceThroughPassives: boolean;
   simulation: SimulationResult | null;
@@ -62,6 +72,7 @@ interface DiagramCanvasProps {
   selectedWireId: string | null;
   selectedBoardIds: Set<string>;
   setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
+  maintainBoardSelection?: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   wiredKeys: Set<string>;
   colorOverrides: Record<string, string>;
   layoutLocked: boolean;
@@ -113,6 +124,13 @@ export function DiagramCanvas({
   traceMode,
   simPowered,
   buildActiveWireId,
+  connectionBoardIds,
+  selectedCanvasGroupId,
+  onSelectGroup,
+  onClearConnections,
+  onCreateGroup,
+  onEditGroup,
+  onUngroup,
   activeTrace,
   traceThroughPassives,
   simulation,
@@ -126,6 +144,7 @@ export function DiagramCanvas({
   selectedWireId,
   selectedBoardIds,
   setSelectedBoardIds,
+  maintainBoardSelection,
   wiredKeys,
   colorOverrides,
   layoutLocked,
@@ -200,8 +219,10 @@ export function DiagramCanvas({
     selectedWireId,
     selectedBoardIds,
     setSelectedBoardIds,
+    maintainBoardSelection,
     focusBoardRequest,
     onSelectSingleBoard,
+    onClearConnections,
     onMoveBoards,
     onDeleteBoards,
     onFlipBoard,
@@ -254,16 +275,30 @@ export function DiagramCanvas({
       ? buildActiveWireId
       : traceMode
         ? null
-        : selectedWireId ?? hoveredWireId;
+        : selectedWireId ?? (connectionBoardIds?.size ? null : hoveredWireId);
 
   const focusedWire = focusWireId
     ? computed.wires.find((w) => w.wire.id === focusWireId) ?? null
     : null;
+  const tooltipWire = focusedWire ?? (lens === "workbench" && !traceMode && hoveredWireId
+    ? computed.wires.find(w => w.wire.id === hoveredWireId) ?? null : null);
+
+  const connectionWires = useMemo(() => connectionBoardIds?.size && !traceMode && !probeMode
+    ? getBoardConnections(computed, connectionBoardIds) : null, [computed, connectionBoardIds, traceMode, probeMode]);
+  const connectionWireIds = connectionWires && (lens === "build" || !focusWireId)
+    ? new Set(connectionWires.map(wire => wire.wire.id)) : null;
+  const connectionRelatedBoardIds = connectionWires ? new Set([
+    ...(connectionBoardIds ?? []), ...(connectionWireIds ? connectionWires : focusedWire ? [focusedWire] : []).flatMap(w => [w.wire.fromBoardId, w.wire.toBoardId]),
+    ...(lens === "build" && focusedWire ? [focusedWire.wire.fromBoardId, focusedWire.wire.toBoardId] : []),
+  ]) : null;
 
   const highlightedPins = new Set<string>();
   if (focusedWire) {
     highlightedPins.add(focusedWire.wire.fromRef);
     highlightedPins.add(focusedWire.wire.toRef);
+  }
+  if (connectionWireIds) for (const routed of connectionWires ?? []) {
+    highlightedPins.add(routed.wire.fromRef); highlightedPins.add(routed.wire.toRef);
   }
   if (interaction.wiringFromRef) {
     highlightedPins.add(interaction.wiringFromRef);
@@ -347,6 +382,7 @@ export function DiagramCanvas({
       onClick={() => {
         if (contextMenu) setContextMenu(null);
         if (!interaction.wasDragged()) {
+          onClearConnections?.();
           if (interaction.wiringFromRef) interaction.setWiringFromRef(null);
           else if (interaction.selectedBoardIds.size > 0) interaction.clearBoardSelection();
           else if (traceMode && activeTrace) onTracePin(null);
@@ -450,6 +486,8 @@ export function DiagramCanvas({
           transform={`translate(${interaction.pan.x}, ${interaction.pan.y}) scale(${interaction.zoom})`}
         >
           <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#ui-grid)" />
+          <CanvasGroupLayer layer="background" computed={computed} dragOffsets={interaction.dragOffsets} editable={false}
+            onStartDrag={() => {}} onSelect={() => {}} onEdit={() => {}} />
           <WireLayer
             computed={computed}
             lens={lens}
@@ -458,8 +496,9 @@ export function DiagramCanvas({
             activeTrace={activeTrace}
             simulation={simulation}
             dragOffsets={interaction.dragOffsets}
-            visibleWireIds={visibleWireIds}
+            visibleWireIds={connectionWireIds ?? (connectionWires && focusWireId ? new Set([...visibleWireIds, focusWireId]) : visibleWireIds)}
             focusWireId={focusWireId}
+            connectionWireIds={connectionWireIds}
             selectedWireId={selectedWireId}
             wiredKeys={wiredKeys}
             errorWireIds={errorWireIds}
@@ -479,6 +518,18 @@ export function DiagramCanvas({
             onBreakWire={onBreakWire}
             onTracePin={onTracePin}
           />
+          <CanvasGroupLayer layer="header" background={bg} computed={computed} dragOffsets={interaction.dragOffsets} editable={lens === "workbench"} selectedGroupId={selectedCanvasGroupId}
+            onStartDrag={(group, event) => {
+              if (lens === "workbench" && !interaction.spaceHeld && !interaction.wiringFromRef) { onSelectWire(null); onHoverWire(null); }
+              interaction.startGroupDrag(group.boardIds, event);
+            }}
+            onSelect={group => {
+              if (!interaction.spaceHeld) {
+                onSelectWire(null); onHoverWire(null);
+                if (onSelectGroup) onSelectGroup(group); else setSelectedBoardIds(new Set(group.boardIds));
+              }
+            }}
+            onEdit={group => onEditGroup?.(group)} />
 
           <BoardLayer
             computed={computed}
@@ -492,7 +543,7 @@ export function DiagramCanvas({
             probeRedPin={probeRedPin}
             probeBlackPin={probeBlackPin}
             dragOffsets={interaction.dragOffsets}
-            activeFilterBoardIds={activeFilterBoardIds}
+            activeFilterBoardIds={connectionRelatedBoardIds ?? activeFilterBoardIds}
             selectedBoardIds={interaction.selectedBoardIds}
             highlightedPins={highlightedPins}
             hoveredPinRef={hoveredPin?.ref ?? null}
@@ -507,6 +558,7 @@ export function DiagramCanvas({
             pinRing={pinRing}
             onStartBoardDrag={interaction.startBoardDrag}
             onEditBoard={onEditBoard}
+            onSelectBoard={onSelectSingleBoard}
             onOpenBoardInfo={onOpenBoardInfo}
             onEditPin={onEditPin}
             onHoverPin={setHoveredPin}
@@ -562,7 +614,7 @@ export function DiagramCanvas({
         simulation={simulation}
         simInput={simInput}
         hoveredPin={hoveredPin}
-        focusedWire={focusedWire}
+        focusedWire={tooltipWire}
         proposedWireEval={proposedWireEval}
         colorOverrides={colorOverrides}
         theme={theme}
@@ -595,6 +647,9 @@ export function DiagramCanvas({
             {interaction.selectedBoardIds.size} parts selected
           </span>
           <div class="jb-divider-v" />
+          <button type="button" class="jb-btn jb-btn-sm" onClick={() => onCreateGroup?.([...interaction.selectedBoardIds])}>Create group</button>
+          {(computed.diagram.canvasGroups ?? []).filter(group => group.boardIds.length === interaction.selectedBoardIds.size && group.boardIds.every(id => interaction.selectedBoardIds.has(id))).map(group =>
+            <button type="button" key={group.id} class="jb-btn jb-btn-ghost jb-btn-sm" onClick={() => onUngroup?.(group.id)}>Ungroup {group.name}</button>)}
           <button
             type="button"
             class="jb-btn jb-btn-ghost jb-btn-sm"

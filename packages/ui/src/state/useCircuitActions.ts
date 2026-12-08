@@ -1,5 +1,6 @@
 import { useCallback } from "preact/hooks";
-import type { BoardKind, BoardSizeMode, BoardSpec, BoardVisual, ComputedDiagram, PinRole, PinSide, Point, WiringSpecInput } from "@jumperbench/core";
+import type { BoardKind, BoardSizeMode, BoardSpec, BoardVisual, CanvasGroup, ComputedDiagram, PinRole, PinSide, Point, WiringSpecInput } from "@jumperbench/core";
+import { setCanvasGroupInSpec, removeCanvasGroupFromSpec } from "@jumperbench/core";
 import { addBoardToSpec, addPinToBoardInSpec, addWireToSpec, evaluateProposedWire, canSwapComponentPolarity, canFlipBoardPins, swapComponentPolarityInSpec, flipBoardPinsInSpec, removeBoardFromSpec, removeBoardsFromSpec, removePinFromSpec, removeWireFromSpec, removeWiresFromSpec, reorderPinInSpec, updateBenchMeta, updateBoardInSpec, updatePinInSpec, updateWireInSpec } from "@jumperbench/core";
 
 type Setter<T> = (value: T | ((current: T) => T)) => void;
@@ -246,5 +247,11 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
   );
 
 
-  return { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote };
+  const saveCanvasGroup = useCallback((group: CanvasGroup) => {
+    commitSpec(s => setCanvasGroupInSpec(s, group), { toastMsg: `Saved group "${group.name}"` });
+  }, [commitSpec]);
+  const removeCanvasGroup = useCallback((id: string) => {
+    commitSpec(s => removeCanvasGroupFromSpec(s, id), { toastMsg: "Ungrouped components" });
+  }, [commitSpec]);
+  return { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, saveCanvasGroup, removeCanvasGroup };
 }

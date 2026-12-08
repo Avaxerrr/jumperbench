@@ -276,8 +276,10 @@ export class LiveViewerServer {
           boardPositions?: Record<string, { x: number; y: number }>;
           specOverride?: WiringSpecInput;
           expectedRevision?: number;
+          recordLayoutHistory?: boolean;
         };
         const snapshot = await this.store.saveState(diagramId, {
+          recordLayoutHistory: body.recordLayoutHistory === true,
           wiredKeys: Array.isArray(body.wiredKeys) ? body.wiredKeys : [],
           colorOverrides:
             body.colorOverrides && typeof body.colorOverrides === "object"

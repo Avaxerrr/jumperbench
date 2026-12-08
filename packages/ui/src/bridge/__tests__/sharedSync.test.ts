@@ -25,6 +25,28 @@ function setup(overrides: Partial<SharedTransport> = {}, retained = new Map<stri
   sync.start({ onDiagram: (item) => received.push(item), onSyncStatus: (status) => statuses.push(status) });
   return { sync, transport, received, statuses, retained };
 }
+
+it("retains undoable layout intent when a queued move is followed by a checklist save", async () => {
+  let finish!: (value: IncomingDiagramPayload) => void;
+  const save = vi.fn<SharedTransport["save"]>().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockImplementationOnce(async (_id, state) => ({ ...snapshot(3), savedState: state }));
+  const { sync, received } = setup({ save }); await settle();
+  sync.save("a", draft("330Ω"));
+  sync.save("a", { wiredKeys: [], colorOverrides: {}, recordLayoutHistory: true, boardPositions: { r: { x: -117, y: 35 } } });
+  sync.save("a", { wiredKeys: ["checked"], colorOverrides: {}, boardPositions: { r: { x: -117, y: 35 } } });
+  finish(snapshot(2, "330Ω")); await settle();
+  expect(save.mock.calls[1]?.[1]).toMatchObject({ recordLayoutHistory: true, wiredKeys: ["checked"] });
+  expect(save.mock.calls[1]?.[2]).toBe(2); expect(received.at(-1)?.revision).toBe(3);
+});
+it("keeps a move made during shared undo as a draft instead of rebasing it over the restored layout", async () => {
+  let finish!: (value: IncomingDiagramPayload) => void;
+  const { sync, retained, statuses, transport } = setup({ history: vi.fn(() => new Promise<IncomingDiagramPayload>(resolve => { finish = resolve; })) });
+  await settle(); const pendingHistory = sync.history("a", "undo");
+  sync.save("a", { wiredKeys: [], colorOverrides: {}, recordLayoutHistory: true, boardPositions: { r: { x: 80, y: 50 } } });
+  finish(snapshot(2)); await pendingHistory;
+  expect(statuses.at(-1)?.state).toBe("conflict"); expect(transport.save).not.toHaveBeenCalled();
+  expect(retained.get("a").state.boardPositions.r).toEqual({ x: 80, y: 50 });
+});
 describe("existing canvas synchronization", () => {
   it("keeps acknowledged checkmarks when an older background view response arrives late", async () => {
     const older = { ...snapshot(1), savedState: { wiredKeys: [], colorOverrides: {}, viewRevision: 1 } };

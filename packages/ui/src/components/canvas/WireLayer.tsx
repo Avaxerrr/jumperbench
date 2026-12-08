@@ -19,6 +19,7 @@ interface WireLayerProps {
   dragOffsets: Record<string, Point> | null;
   visibleWireIds: Set<string>;
   focusWireId: string | null;
+  connectionWireIds?: Set<string> | null;
   selectedWireId: string | null;
   wiredKeys: Set<string>;
   errorWireIds: Set<string>;
@@ -49,6 +50,7 @@ export function WireLayer({
   dragOffsets,
   visibleWireIds,
   focusWireId,
+  connectionWireIds = null,
   selectedWireId,
   wiredKeys,
   errorWireIds,
@@ -78,7 +80,7 @@ export function WireLayer({
         const isDimmed =
           traceMode
             ? activeTrace !== null && !isTraced
-            : !inTab || (focusWireId !== null && !isIsolated);
+            : connectionWireIds !== null ? !connectionWireIds.has(rw.wire.id) && !isIsolated : !inTab || (focusWireId !== null && !isIsolated);
 
         const isWired = wiredKeys.has(rw.wire.stableKey);
         const isError = errorWireIds.has(rw.wire.id);
@@ -131,7 +133,9 @@ export function WireLayer({
             ? isDimmed
               ? 0.12
               : 1
-            : !inTab
+            : connectionWireIds !== null
+              ? isIsolated ? 1 : connectionWireIds.has(rw.wire.id) ? (lens === "build" && isWired ? 0.65 : 1) : 0.1
+              : !inTab
               ? 0.08
               : isDimmed
                 ? 0.14
@@ -142,6 +146,8 @@ export function WireLayer({
         return (
           <g
             key={rw.wire.id}
+            data-wire-id={rw.wire.id}
+            data-connection-highlighted={connectionWireIds?.has(rw.wire.id) ?? false}
             style={{
               opacity,
               cursor: "pointer",
@@ -245,7 +251,7 @@ export function WireLayer({
 
       {/* Overlay layer for safety (!) and wired (✓) badges so crossing wires never slice them */}
       {computed.wires.map((rw) => {
-        const inTab = visibleWireIds.has(rw.wire.id);
+        const inTab = connectionWireIds !== null ? connectionWireIds.has(rw.wire.id) || focusWireId === rw.wire.id : visibleWireIds.has(rw.wire.id);
         if (!inTab) return null;
         const isIsolated =
           traceMode
@@ -254,7 +260,7 @@ export function WireLayer({
         const isDimmed =
           traceMode
             ? activeTrace !== null && !isIsolated
-            : focusWireId !== null && !isIsolated;
+            : connectionWireIds !== null ? !connectionWireIds.has(rw.wire.id) && !isIsolated : focusWireId !== null && !isIsolated;
         const isError = errorWireIds.has(rw.wire.id);
         const isWarn = warnWireIds.has(rw.wire.id);
         const isWired = lens === "build" && wiredKeys.has(rw.wire.stableKey);

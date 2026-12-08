@@ -90,7 +90,8 @@ export class SharedSync {
     if (draft) {
       if (!this.pending.has(id)) this.restoreDraft(id, draft);
       this.pending.set(id, draft);
-      if (draft.state.specOverride && draft.expectedRevision !== snapshot.revision && JSON.stringify(draft.state.specOverride) !== JSON.stringify(snapshot.spec)) {
+      if (draft.expectedRevision !== snapshot.revision && (draft.state.recordLayoutHistory
+        || draft.state.specOverride && JSON.stringify(draft.state.specOverride) !== JSON.stringify(snapshot.spec))) {
         this.rememberConflict(id, snapshot, "The shared circuit changed. Your draft is preserved."); return;
       }
       if (!this.busy.has(id)) void this.flush(id);
@@ -127,7 +128,9 @@ export class SharedSync {
   }
   save(id: string, state: PersistedDiagramState) {
     const existing = this.pending.get(id);
-    const pending = { state: structuredClone(state), expectedRevision: existing?.expectedRevision ?? this.known.get(id)?.revision ?? 0 };
+    const nextState = structuredClone(state);
+    if (existing?.state.recordLayoutHistory) nextState.recordLayoutHistory = true;
+    const pending = { state: nextState, expectedRevision: existing?.expectedRevision ?? this.known.get(id)?.revision ?? 0 };
     this.pending.set(id, pending); this.drafts.set(id, pending);
     this.status(id, this.deleted.has(id) ? "deleted" : this.conflicts.has(id) ? "conflict" : "saving");
     void this.flush(id);
@@ -185,7 +188,7 @@ export class SharedSync {
       if (this.deleted.has(id) || this.isOutdated(id, snapshot)) return;
       if (snapshot.revision === undefined) throw new Error("Server did not acknowledge a revision");
       const pending = this.pending.get(id);
-      if (this.conflicts.has(id) || pending?.state.specOverride) {
+      if (this.conflicts.has(id) || pending?.state.specOverride || pending?.state.recordLayoutHistory) {
         // A semantic edit made during Undo/Redo must be reviewed against the
         // resulting circuit, rather than silently undoing the history action.
         this.rememberConflict(id, snapshot, "The circuit changed during shared history. Your draft is preserved.");

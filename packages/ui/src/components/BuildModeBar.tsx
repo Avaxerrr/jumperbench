@@ -2,6 +2,7 @@ import { useLayoutEffect } from "preact/hooks";
 import type { ComputedDiagram, NormalizedBoard, RoutedWire, ThemeMode } from "@jumperbench/core";
 import { resolveWireColor } from "@jumperbench/core";
 import { getBuildGroupProgress, type BuildWireGroup } from "../state/buildSequence.js";
+import type { ConnectionTarget } from "../state/useConnectionSelection.js";
 import {
   IconCheck,
   IconChevronLeft,
@@ -14,6 +15,11 @@ import {
 interface BuildModeBarProps {
   computed: ComputedDiagram;
   currentBoard?: NormalizedBoard | null;
+  connectionBoard?: NormalizedBoard | null;
+  connectionTarget?: ConnectionTarget | null;
+  showAllConnections?: boolean;
+  onToggleConnections?: () => void;
+  onClearConnections?: () => void;
   currentGroup?: BuildWireGroup | null;
   orderedWires: RoutedWire[];
   stepIndex: number;
@@ -29,6 +35,11 @@ interface BuildModeBarProps {
 export function BuildModeBar({
   computed,
   currentBoard,
+  connectionBoard,
+  connectionTarget,
+  showAllConnections = false,
+  onToggleConnections,
+  onClearConnections,
   currentGroup,
   orderedWires,
   stepIndex,
@@ -42,6 +53,7 @@ export function BuildModeBar({
 }: BuildModeBarProps) {
   const total = orderedWires.length;
   const current = orderedWires[stepIndex] ?? null;
+  const connectionName = connectionTarget?.name ?? connectionBoard?.name;
 
   useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,12 +82,13 @@ export function BuildModeBar({
         e.preventDefault();
         onPrev();
       } else if (e.key === "Escape") {
-        onExit();
+        if (showAllConnections) { e.preventDefault(); onClearConnections?.(); }
+        else onExit();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onExit, onMarkWiredAndNext, onNext, onPrev]);
+  }, [onExit, onMarkWiredAndNext, onNext, onPrev, showAllConnections, onClearConnections]);
 
   if (!current || total === 0) {
     return (
@@ -114,6 +127,11 @@ export function BuildModeBar({
           <span class="jb-pill" style={{ background: "var(--jb-accent-soft)", color: "var(--jb-accent-text)" }}>
             Step {stepIndex + 1} / {total}
           </span>
+          {connectionName && onToggleConnections && <button type="button" class="jb-btn jb-btn-sm" aria-pressed={showAllConnections}
+            data-connection-target-type={connectionTarget?.type ?? "board"} data-connection-target-id={connectionTarget?.id ?? connectionBoard?.id}
+            title={`Show every direct wire connected to ${connectionTarget?.type === "group" ? "members of " : ""}${connectionName}`} onClick={onToggleConnections}>
+            {showAllConnections ? "Hide all connections" : "Show all connections"} · {connectionTarget?.type === "group" ? "Group: " : ""}{connectionName}
+          </button>}
           {currentBoard && <span class="jb-pill"><PartKindIcon part={currentBoard} />{currentBoard.name}{currentGroup && currentGroup.members.length > 1 ? ` + ${currentGroup.members.length - 1} parts` : ""}</span>}
           {groupProgress && <span class="jb-pill">{groupProgress.completed}/{groupProgress.total} connections</span>}
           {current.wire.isPower && (

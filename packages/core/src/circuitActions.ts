@@ -155,6 +155,9 @@ export function removeBoardsFromSpec(
   if (toRemove.size === 0) return spec;
   const next = cloneSpec(spec);
   next.boards = next.boards.filter((b) => !toRemove.has(b.id));
+  if (next.canvasGroups) next.canvasGroups = next.canvasGroups
+    .map(group => ({ ...group, boardIds: group.boardIds.filter(id => !toRemove.has(id)) }))
+    .filter(group => group.boardIds.length > 0);
   next.wires = (next.wires ?? []).filter((w) => {
     try {
       const f = parsePinRef(w.from);

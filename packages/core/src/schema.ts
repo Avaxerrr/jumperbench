@@ -166,6 +166,15 @@ export const WireSpecSchema = z.object({
 });
 export type WireSpec = z.input<typeof WireSpecSchema>;
 
+/** Flat visual frames. Membership never changes electrical connectivity or Build order. */
+export const CanvasGroupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  boardIds: z.array(z.string().min(1)).min(1),
+});
+export type CanvasGroup = z.infer<typeof CanvasGroupSchema>;
+
 export const WiringSpecSchema = z.object({
   version: z.string().optional().default("1.0"),
   id: z.string().min(1).optional(),
@@ -173,6 +182,7 @@ export const WiringSpecSchema = z.object({
   description: z.string().optional(),
   boards: z.array(BoardSpecSchema),
   wires: z.array(WireSpecSchema).default([]),
+  canvasGroups: z.array(CanvasGroupSchema).optional(),
 });
 export type WiringSpecInput = z.input<typeof WiringSpecSchema>;
 export type WiringSpec = z.output<typeof WiringSpecSchema>;
@@ -182,6 +192,8 @@ export type WiringSpec = z.output<typeof WiringSpecSchema>;
  * standalone HTML artifacts, and MCP App `save_diagram_state`.
  */
 export const PersistedDiagramStateSchema = z.object({
+  /** Request-only: record a changed layout as an undoable revision. Ordinary checklist saves omit this. */
+  recordLayoutHistory: z.boolean().optional(),
   wiredKeys: z.array(z.string()),
   colorOverrides: z.record(z.string(), z.string()),
   boardPositions: z
@@ -311,6 +323,7 @@ export interface NormalizedDiagram {
   id: string;
   title: string;
   description?: string;
+  canvasGroups?: CanvasGroup[];
   boards: NormalizedBoard[];
   wires: NormalizedWire[];
   boardMap: Map<string, NormalizedBoard>;
@@ -691,11 +704,23 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     parsed.id ??
     `jb_${stableHash(`${parsed.title}|${boards.map((b) => b.id).sort().join(",")}`)}`;
 
+  const groupIds = new Set<string>(), groupedBoards = new Set<string>();
+  for (const group of parsed.canvasGroups ?? []) {
+    if (groupIds.has(group.id)) throw new Error(`Duplicate canvas group: ${group.id}`);
+    groupIds.add(group.id);
+    for (const id of group.boardIds) {
+      if (!boardMap.has(id)) throw new Error(`Canvas group ${group.id}: unknown board ${id}`);
+      if (groupedBoards.has(id)) throw new Error(`Board ${id} belongs to more than one canvas group or is repeated`);
+      groupedBoards.add(id);
+    }
+  }
+
   return {
     version: parsed.version,
     id: diagramId,
     title: parsed.title,
     description: parsed.description,
+    ...(parsed.canvasGroups ? { canvasGroups: parsed.canvasGroups } : {}),
     boards,
     wires,
     boardMap,

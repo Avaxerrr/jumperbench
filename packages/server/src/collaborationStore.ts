@@ -8,7 +8,7 @@ import type { PersistedDiagramState, SavedLibraryItem, WiringSpecInput } from "@
 
 export interface SavedDiagramState extends PersistedDiagramState { updatedAt: string; viewRevision?: number }
 export interface DiagramChange { source: "user" | "ai" | "import"; label: string }
-interface Entry { spec: WiringSpecInput; change: DiagramChange }
+interface Entry { spec: WiringSpecInput; change: DiagramChange; layout?: { boardPositions?: PersistedDiagramState["boardPositions"] } }
 interface RecordState extends Entry {
   revision: number; updatedAt: string; past: Entry[]; future: Entry[]; requests: string[];
 }
@@ -218,8 +218,8 @@ export class DiagramStateStore {
     const data = await this.read();
     return ids.filter((id) => data.deleted?.[id] !== undefined);
   }
-  private commit(record: RecordState, spec: WiringSpecInput, change: DiagramChange) {
-    record.past = [...record.past, { spec: record.spec, change: record.change }].slice(-40);
+  private commit(record: RecordState, spec: WiringSpecInput, change: DiagramChange, boardPositions?: PersistedDiagramState["boardPositions"]) {
+    record.past = [...record.past, { spec: record.spec, change: record.change, layout: { boardPositions: clone(boardPositions) } }].slice(-40);
     record.future = []; record.spec = clone(spec); record.change = change; record.revision++;
     record.updatedAt = new Date().toISOString();
     this.trimHistory(record);
@@ -233,7 +233,7 @@ export class DiagramStateStore {
       if (!existing) data.diagrams[id] = this.record(canonical, { source: "import", label: "Opened diagram" });
       else if (!same(existing.spec, canonical)) {
         if (expectedRevision !== existing.revision) throw new RevisionConflict(this.snapshot(data, id));
-        this.commit(existing, canonical, { source: "ai", label: "Replaced diagram" });
+        this.commit(existing, canonical, { source: "ai", label: "Replaced diagram" }, data.states[id]?.boardPositions);
       }
       data.lastSpec = data.diagrams[id]!.spec;
       return this.snapshot(data, id);
@@ -247,7 +247,7 @@ export class DiagramStateStore {
       if (record.revision !== expectedRevision) throw new RevisionConflict(this.snapshot(data, id));
       const spec = { ...edit(clone(record.spec)), id };
       normalizeWiringSpec(spec);
-      if (!same(record.spec, spec)) this.commit(record, spec, change);
+      if (!same(record.spec, spec)) this.commit(record, spec, change, data.states[id]?.boardPositions);
       if (data.lastSpec && normalizeWiringSpec(data.lastSpec).id === id) data.lastSpec = record.spec;
       return this.snapshot(data, id);
     });
@@ -262,7 +262,12 @@ export class DiagramStateStore {
       const to = direction === "undo" ? record.future : record.past;
       const entry = from.pop();
       if (entry) {
-        to.push({ spec: record.spec, change: record.change }); record.spec = entry.spec; record.change = entry.change;
+        to.push({ spec: record.spec, change: record.change, layout: { boardPositions: clone(data.states[id]?.boardPositions) } }); record.spec = entry.spec; record.change = entry.change;
+        if (entry.layout) {
+          const previous = data.states[id];
+          data.states[id] = { wiredKeys: previous?.wiredKeys ?? [], colorOverrides: previous?.colorOverrides ?? {},
+            boardPositions: clone(entry.layout.boardPositions), updatedAt: new Date().toISOString(), viewRevision: (previous?.viewRevision ?? 0) + 1 };
+        }
         record.revision++; record.updatedAt = new Date().toISOString();
       }
       record.requests = [...record.requests, requestId].slice(-40);
@@ -280,19 +285,21 @@ export class DiagramStateStore {
     return this.transact((data) => {
       if (data.deleted?.[id]) throw new DeletedCircuit(id);
       const record = data.diagrams[id];
-      if (state.specOverride) {
-        const spec = { ...state.specOverride, id };
+      if (state.specOverride || state.recordLayoutHistory && record) {
+        const spec = { ...(state.specOverride ?? record!.spec), id };
         normalizeWiringSpec(spec);
         if (!record) {
           if (expectedRevision !== 0) throw new Error("Read the diagram before saving circuit changes.");
           data.diagrams[id] = this.record(spec, { source: "user", label: "Created bench" });
-        } else if (!same(record.spec, spec)) {
+        } else if (!same(record.spec, spec) || state.recordLayoutHistory && !same(data.states[id]?.boardPositions ?? {}, state.boardPositions ?? {})) {
           if (expectedRevision !== record.revision) throw new RevisionConflict(this.snapshot(data, id));
-          this.commit(record, spec, { source: "user", label: "Manual circuit edit" });
+          this.commit(record, spec, { source: "user", label: same(record.spec, spec) ? "Moved components" : "Manual circuit edit" }, data.states[id]?.boardPositions);
         }
       }
+      const staleViewOnly = !state.recordLayoutHistory && !state.specOverride && expectedRevision !== undefined
+        && data.diagrams[id] && expectedRevision !== data.diagrams[id]!.revision;
       data.states[id] = { wiredKeys: [...new Set(state.wiredKeys)], colorOverrides: { ...state.colorOverrides },
-        boardPositions: clone(state.boardPositions), updatedAt: new Date().toISOString(),
+        boardPositions: clone(staleViewOnly ? data.states[id]?.boardPositions : state.boardPositions), updatedAt: new Date().toISOString(),
         viewRevision: (data.states[id]?.viewRevision ?? 0) + 1 };
       if (data.lastSpec && normalizeWiringSpec(data.lastSpec).id === id) data.lastSpec = data.diagrams[id]?.spec ?? data.lastSpec;
       return data.diagrams[id] ? this.snapshot(data, id) : undefined;
@@ -330,7 +337,7 @@ export class DiagramStateStore {
       }
       if (action === "rename") {
         if (!title?.trim()) throw new Error("Circuit name is required");
-        this.commit(record, { ...record.spec, title: title.trim() }, { source: "user", label: "Renamed saved circuit" });
+        this.commit(record, { ...record.spec, title: title.trim() }, { source: "user", label: "Renamed saved circuit" }, data.states[id]?.boardPositions);
       } else {
         record.past = []; record.future = []; record.revision++;
         record.change = { source: "user", label: "Cleared undo history" };

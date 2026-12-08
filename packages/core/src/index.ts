@@ -10,6 +10,8 @@ export * from "./boardSilhouettes.js";
 export * from "./boardProfiles.js";
 export * from "./boardDatabase.js";
 export * from "./circuitActions.js";
+export * from "./canvasGroups.js";
+export * from "./boardConnections.js";
 export * from "./safety.js";
 export * from "./trace.js";
 export * from "./simulate.js";

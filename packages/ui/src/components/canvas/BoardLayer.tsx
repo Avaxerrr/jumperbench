@@ -60,6 +60,7 @@ interface BoardLayerProps {
   pinRing: string;
   onStartBoardDrag: (boardId: string, rect: { x: number; y: number }, e: PointerEvent) => void;
   onEditBoard: (boardId: string) => void;
+  onSelectBoard?: (boardId: string) => void;
   onOpenBoardInfo: (boardId: string) => void;
   onEditPin: (boardId: string, pinId: string) => void;
   onHoverPin: (pin: NormalizedPin | null) => void;
@@ -99,6 +100,7 @@ export function BoardLayer({
   pinRing,
   onStartBoardDrag,
   onEditBoard,
+  onSelectBoard,
   onOpenBoardInfo,
   onEditPin,
   onHoverPin,
@@ -130,7 +132,6 @@ export function BoardLayer({
         const traceDimmed =
           traceMode && activeTrace !== null && !activeTrace.boardIds.has(board.id);
         const filterDimmed =
-          lens === "workbench" &&
           !traceMode &&
           activeFilterBoardIds !== null &&
           !activeFilterBoardIds.has(board.id);
@@ -149,6 +150,7 @@ export function BoardLayer({
         return (
           <g
             key={board.id}
+            data-board-id={board.id}
             class={isFrameless ? "jb-frameless-part" : undefined}
             transform={dragOff ? `translate(${dragOff.x}, ${dragOff.y})` : undefined}
             style={{
@@ -158,6 +160,7 @@ export function BoardLayer({
             }}
             onClick={(e) => {
               e.stopPropagation();
+              if (lens === "build") onSelectBoard?.(board.id);
             }}
           >
             {isSelected && (

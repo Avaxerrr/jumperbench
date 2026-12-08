@@ -8,6 +8,11 @@ export interface BenchViewport {
   pan: Point;
 }
 
+export type BenchHistoryEntry = Pick<BenchTabRecord, "spec" | "boardPositions">;
+export function captureBenchHistory(sheet: BenchHistoryEntry): BenchHistoryEntry {
+  return { spec: sheet.spec, boardPositions: sheet.boardPositions };
+}
+
 export interface BenchTabRecord {
   revision?: number;
   canUndoShared?: boolean;
@@ -28,8 +33,8 @@ export interface BenchTabRecord {
   viewport: BenchViewport | null;
   filterTab: string;
   /** In-memory undo/redo stacks (excluded from localStorage) */
-  past: WiringSpecInput[];
-  future: WiringSpecInput[];
+  past: BenchHistoryEntry[];
+  future: BenchHistoryEntry[];
 }
 
 interface PersistedBenchTab {

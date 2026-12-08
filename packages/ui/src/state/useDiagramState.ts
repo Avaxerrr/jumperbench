@@ -6,6 +6,7 @@ import { createJumperBenchBridge } from "../bridge/createBridge.js";
 import type { JumperBenchBridge, PersistedDiagramState, SyncStatus } from "../bridge/types.js";
 import {
   MAX_TAB_HISTORY,
+  captureBenchHistory,
   createBlankBenchTab,
   createSheetTabId,
   duplicateBenchTab,
@@ -186,7 +187,7 @@ export function useDiagramState() {
 
   // Sync a single sheet's desk state back to the host bridge (MCP / Live Server / legacy localStorage)
   const syncSheetToBridge = useCallback(
-    (sheet: BenchTabRecord) => {
+    (sheet: BenchTabRecord, recordLayoutHistory = false) => {
       let diagramId = sheet.sourceDiagramId;
       if (!diagramId) {
         try {
@@ -198,6 +199,7 @@ export function useDiagramState() {
       if (!diagramId) return;
 
       const payload: PersistedDiagramState = {
+        ...(recordLayoutHistory ? { recordLayoutHistory: true } : {}),
         wiredKeys: [...sheet.wiredKeys],
         colorOverrides: sheet.colorOverrides,
         boardPositions:
@@ -401,7 +403,7 @@ export function useDiagramState() {
   const updateActiveSheet = useCallback(
     (
       updater: (sheet: BenchTabRecord) => BenchTabRecord | null,
-      options?: { syncBridge?: boolean },
+      options?: { syncBridge?: boolean; recordLayoutHistory?: boolean },
     ) => {
       setWorkspace((prev) => {
         const idx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
@@ -412,7 +414,7 @@ export function useDiagramState() {
         const nextTabs = [...prev.tabs];
         nextTabs[idx] = next;
         if (options?.syncBridge) {
-          syncSheetToBridge(next);
+          syncSheetToBridge(next, options.recordLayoutHistory);
         }
         return { ...prev, tabs: nextTabs };
       });
@@ -471,7 +473,7 @@ export function useDiagramState() {
               ...sheet,
               spec: nextSpec,
               parseError: null,
-              past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), sheet.spec],
+              past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), captureBenchHistory(sheet)],
               future: [],
               boardPositions: options?.positions ?? sheet.boardPositions,
               filterTab: normalized.tabs.includes(sheet.filterTab)
@@ -505,10 +507,11 @@ export function useDiagramState() {
         didUndo = true;
         return {
           ...sheet,
-          spec: previous,
+          spec: previous.spec,
+          boardPositions: previous.boardPositions,
           parseError: null,
           past: sheet.past.slice(0, -1),
-          future: [sheet.spec, ...sheet.future.slice(0, MAX_TAB_HISTORY - 1)],
+          future: [captureBenchHistory(sheet), ...sheet.future.slice(0, MAX_TAB_HISTORY - 1)],
         };
       },
       { syncBridge: true },
@@ -526,9 +529,10 @@ export function useDiagramState() {
         didRedo = true;
         return {
           ...sheet,
-          spec: next,
+          spec: next.spec,
+          boardPositions: next.boardPositions,
           parseError: null,
-          past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), sheet.spec],
+          past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), captureBenchHistory(sheet)],
           future: sheet.future.slice(1),
         };
       },
@@ -604,7 +608,7 @@ export function useDiagramState() {
         const updated: BenchTabRecord = {
           ...curr,
           spec: nextSpec,
-          past: [...curr.past.slice(-(MAX_TAB_HISTORY - 1)), curr.spec],
+          past: [...curr.past.slice(-(MAX_TAB_HISTORY - 1)), captureBenchHistory(curr)],
           future: [],
         };
         const nextTabs = [...prev.tabs];
@@ -711,7 +715,7 @@ export function useDiagramState() {
     updateActiveSheet((sheet) => ({ ...sheet, wiredKeys: [] }), { syncBridge: true });
   }, [updateActiveSheet]);
 
-  const { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote } = useCircuitActions({
+  const { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, saveCanvasGroup, removeCanvasGroup } = useCircuitActions({
     spec, computed, boardPositions, commitSpec, allowUnsafeWiring, showToast,
     setEditingBoardId, setSelectedWireId, setColorPickerWireId, setEditingPinRef,
   });
@@ -740,13 +744,16 @@ export function useDiagramState() {
           const next = { ...sheet.boardPositions };
           for (const [id, pos] of Object.entries(moves)) {
             next[id] = {
-              x: Math.round(pos.x / 10) * 10,
-              y: Math.round(pos.y / 10) * 10,
+              x: pos.x,
+              y: pos.y,
             };
           }
-          return { ...sheet, boardPositions: next };
+          const changed = Object.keys(moves).some(id => next[id]?.x !== sheet.boardPositions[id]?.x || next[id]?.y !== sheet.boardPositions[id]?.y);
+          if (!changed) return null;
+          return { ...sheet, boardPositions: next,
+            past: [...sheet.past.slice(-(MAX_TAB_HISTORY - 1)), captureBenchHistory(sheet)], future: [] };
         },
-        { syncBridge: persistNow },
+        { syncBridge: persistNow, recordLayoutHistory: true },
       );
     },
     [updateActiveSheet],
@@ -788,7 +795,7 @@ export function useDiagramState() {
               colorOverrides: {},
               viewport: null,
               filterTab: "All",
-              past: [...active.past.slice(-(MAX_TAB_HISTORY - 1)), active.spec],
+              past: [...active.past.slice(-(MAX_TAB_HISTORY - 1)), captureBenchHistory(active)],
               future: [],
             };
             const nextTabs = [...prev.tabs];
@@ -1001,6 +1008,8 @@ export function useDiagramState() {
     editWireNote,
     moveBoard,
     moveBoards,
+    saveCanvasGroup,
+    removeCanvasGroup,
     resetLayout,
     importSpecJson,
     caps,
