@@ -1,0 +1,43 @@
+{
+  "testedResourceUri": "ui://jumperbench/viewer-93c621fb855f.html",
+  "directConnections": 4,
+  "nativeBoardSelection": true,
+  "nativeGroupDrag": true,
+  "exactRelativeSpacing": true,
+  "sharedUndoRedo": true,
+  "editableMembership": true,
+  "groupEditorCenteredModal": true,
+  "modalCoversTabBar": true,
+  "modalFitsDesktopAndCompact": true,
+  "buildSelectionAndProgressPreserved": true,
+  "buildFramesReadOnly": true,
+  "escapeKeepsBuildOpen": true,
+  "buildGroupConnections": true,
+  "activeStepOutsideGroupVisible": true,
+  "markAndNextDuringGroupOverview": true,
+  "groupMembershipUpdatesLive": true,
+  "deletedGroupClearsOverview": true,
+  "restoredGroupDoesNotReactivateOverview": true,
+  "reloadPreservesGroupsAndPositions": true,
+  "ungroupPreservesCircuit": true,
+  "complexCircuit": {
+    "boards": 54,
+    "wires": 123,
+    "groups": 3,
+    "directConnections": 43,
+    "checklistOrderPreserved": true,
+    "compactViewport": true
+  },
+  "runtimeExceptions": 0,
+  "consoleErrors": [],
+  "screenshots": [
+    "connections-workbench.png",
+    "group-editor-modal-desktop.png",
+    "group-editor-modal-compact.png",
+    "canvas-group-workbench.png",
+    "connections-build.png",
+    "group-connections-build.png",
+    "complex-groups-build-compact.png"
+  ],
+  "screenshotNote": "Screenshot filenames identify local run artifacts; image files are not included in this repository."
+}

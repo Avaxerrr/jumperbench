@@ -46,15 +46,14 @@
     "runtimeExceptions": 0,
     "consoleErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\custom-icon-picker.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\checklist-icons-dark.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icon-browser-final\\checklist-icons-light.png"
+      "custom-icon-picker.png",
+      "checklist-icons-dark.png",
+      "checklist-icons-light.png"
     ]
   },
   "buildWorkflowBrowser": {
     "testedViewerBuild": "740bac5819ec",
     "testedResourceUri": "ui://jumperbench/viewer-740bac5819ec.html",
-    "disposableServer": "http://127.0.0.1:57071",
     "scope": "full",
     "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
     "cases": [
@@ -139,14 +138,14 @@
     "consoleExceptions": 0,
     "appErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\build-usability-simple-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\build-usability-simple-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-01-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-01-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-03-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-03-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-06-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-icons-build-workflow\\manual-complex-06-compact1100.png"
+      "build-usability-simple-desktop1440.png",
+      "build-usability-simple-compact1100.png",
+      "manual-complex-01-desktop1440.png",
+      "manual-complex-01-compact1100.png",
+      "manual-complex-03-desktop1440.png",
+      "manual-complex-03-compact1100.png",
+      "manual-complex-06-desktop1440.png",
+      "manual-complex-06-compact1100.png"
     ]
   },
   "sourceVerification": {
@@ -159,7 +158,11 @@
     "Curated custom icon IDs persist through circuit edits, library reuse, exports and reload.",
     "The SDK iframe blocked native form submission; local form handlers preserve validation and keyboard submission.",
     "Category glyph path data is not added to MCP reference or catalog responses.",
-    "Browser test uses copies of circuits; existing user previews and shared MCP build are untouched.",
     "No hardware validation was performed."
-  ]
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

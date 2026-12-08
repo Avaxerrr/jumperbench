@@ -1,0 +1,97 @@
+{
+  "sourceCommit": "d4c48a2c5904619a3615a739901f3896cf418250",
+  "modifiedProductionSources": [],
+  "tokenizer": {
+    "package": "js-tiktoken",
+    "version": "1.0.21",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "fixture": {
+    "path": "examples/group-token-benchmark.json",
+    "sha256": "3f319687df412290619561919e3ff65488a56181a16bdd984658b91e895f3c13"
+  },
+  "methodology": "Actual isolated MCP calls on the same checked-in 24-part/28-wire fixture with zero, one, or six groups. Counts visible content/structuredContent/isError; excludes app metadata, viewer resources, transport, host wrappers, caching and billing. No model API calls or user projects modified.",
+  "rows": [
+    {
+      "variant": "none",
+      "parts": 24,
+      "wires": 28,
+      "groups": 0,
+      "renderRequestTokens": {
+        "o200k_base": 1684,
+        "cl100k_base": 1677
+      },
+      "renderResponseTokens": {
+        "o200k_base": 83,
+        "cl100k_base": 84
+      },
+      "fullReadTokens": {
+        "o200k_base": 1730,
+        "cl100k_base": 1725
+      },
+      "targetedReadTokens": {
+        "o200k_base": 212,
+        "cl100k_base": 211
+      },
+      "editResponseTokens": {
+        "o200k_base": 109,
+        "cl100k_base": 109
+      }
+    },
+    {
+      "variant": "one",
+      "parts": 24,
+      "wires": 28,
+      "groups": 1,
+      "renderRequestTokens": {
+        "o200k_base": 1791,
+        "cl100k_base": 1781
+      },
+      "renderResponseTokens": {
+        "o200k_base": 83,
+        "cl100k_base": 84
+      },
+      "fullReadTokens": {
+        "o200k_base": 1838,
+        "cl100k_base": 1829
+      },
+      "targetedReadTokens": {
+        "o200k_base": 244,
+        "cl100k_base": 241
+      },
+      "editResponseTokens": {
+        "o200k_base": 109,
+        "cl100k_base": 109
+      }
+    },
+    {
+      "variant": "six",
+      "parts": 24,
+      "wires": 28,
+      "groups": 6,
+      "renderRequestTokens": {
+        "o200k_base": 1920,
+        "cl100k_base": 1910
+      },
+      "renderResponseTokens": {
+        "o200k_base": 83,
+        "cl100k_base": 84
+      },
+      "fullReadTokens": {
+        "o200k_base": 1967,
+        "cl100k_base": 1958
+      },
+      "targetedReadTokens": {
+        "o200k_base": 245,
+        "cl100k_base": 242
+      },
+      "editResponseTokens": {
+        "o200k_base": 109,
+        "cl100k_base": 109
+      }
+    }
+  ]
+}

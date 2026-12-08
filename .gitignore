@@ -12,3 +12,5 @@ firmware/releases/
 *.local.html
 .DS_Store
 Thumbs.db
+/.local-docs/
+/.local-artifacts/

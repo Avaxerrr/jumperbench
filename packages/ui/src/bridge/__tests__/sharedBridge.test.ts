@@ -7,7 +7,7 @@ vi.mock("@modelcontextprotocol/ext-apps", () => ({
   App: class {
     ontoolresult?: (result: any) => void;
     onhostcontextchanged?: (context: any) => void;
-    constructor() { host.apps.push(this); }
+    constructor(public identity: { name: string; version: string }) { host.apps.push(this); }
     async connect() { await host.connect(); this.ontoolresult?.({ _meta: { snapshot: host.snapshot } }); }
     getHostContext() { return { theme: "dark" }; }
     getHostCapabilities() { return { serverTools: {}, updateModelContext: {}, message: {} }; }
@@ -17,6 +17,7 @@ vi.mock("@modelcontextprotocol/ext-apps", () => ({
   },
 }));
 import { createSharedBridge } from "../sharedBridge.js";
+import { APP_VERSION } from "../../version.js";
 
 let bridge: JumperBenchBridge;
 const settle = async () => { for (let index = 0; index < 15; index++) await Promise.resolve(); };
@@ -30,6 +31,11 @@ beforeEach(() => {
   vi.stubGlobal("window", { localStorage });
   vi.stubGlobal("document", { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
   host.snapshot = { diagramId: "a", revision: 1, spec: { id: "a", title: "A", boards: [{ id: "r", kind: "resistor", value: "220Ω" }], wires: [] } };
+});
+
+it("uses the shared package-derived app version in the MCP Apps handshake", () => {
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState() {}, readLibrary: () => [], writeLibrary() {} });
+  expect(host.apps[0].identity).toEqual({ name: "JumperBench", version: APP_VERSION });
 });
 afterEach(() => { bridge?.stop?.(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 

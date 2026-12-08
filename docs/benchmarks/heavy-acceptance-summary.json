@@ -1,11 +1,6 @@
 {
   "testedOn": "2026-12-08",
   "status": "passed",
-  "sharedRuntime": {
-    "originalBuildArtifactsUnchanged": true,
-    "originalServerProcessesStillRunning": true,
-    "restartedOrActivated": false
-  },
   "verification": {
     "unitTests": 313,
     "unitTestFiles": 42,
@@ -34,7 +29,7 @@
     "savedCustomPartsInParityFixture": 120
   },
   "browser": {
-    "scope": "Desktop embedded MCP App with actual public SDK bridge, production server and custom packages registered in private UI/server builds",
+    "scope": "Desktop embedded MCP App with actual public SDK bridge, production server and custom packages registered in isolated UI/server test builds",
     "stockParts": 13,
     "stockWires": 27,
     "customParts": 11,
@@ -60,10 +55,22 @@
   },
   "referenceTokenResponses": {
     "encoding": "o200k_base",
-    "workflow": { "before": 3333, "current": 305 },
-    "colors": { "before": 3244, "current": 276 },
-    "fullReference": { "before": 5026, "current": 5026 },
-    "focusedUnoIncludingNewPinIds": { "before": 392, "current": 430 }
+    "workflow": {
+      "before": 3333,
+      "current": 305
+    },
+    "colors": {
+      "before": 3244,
+      "current": 276
+    },
+    "fullReference": {
+      "before": 5026,
+      "current": 5026
+    },
+    "focusedUnoIncludingNewPinIds": {
+      "before": 392,
+      "current": 430
+    }
   },
   "reports": [
     "complex-circuit-acceptance.json",
@@ -76,5 +83,10 @@
     "Reference token counts are not host billing measurements.",
     "Circuit checks cover declared steady-state DC and topology models, not peripheral firmware or physical hardware.",
     "Known narrow-screen Inspector space limitation remains; desktop browser acceptance does not claim a mobile redesign."
-  ]
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

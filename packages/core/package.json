@@ -1,6 +1,6 @@
 {
   "name": "@jumperbench/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Schema, color presets, safety linter, auto-layout, orthogonal router, and SVG renderer for JumperBench",
   "author": {

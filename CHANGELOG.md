@@ -1,0 +1,67 @@
+# Changelog
+
+Application release versions are separate from circuit schemas, saved-data
+formats and device firmware. An unreleased entry describes a prepared release
+batch; it does not mean packages or a Git tag have been published.
+
+## [0.2.0] - Unreleased
+
+### Added
+
+- Component-family packages, typed starter examples and registration-based
+  integration for artwork, properties, pins, simulation and safety behavior.
+- Consistent component icons across catalogs, custom parts, the Inspector and
+  Build checklist headings.
+- Named canvas groups, membership editing, whole-group movement, scoped
+  arrangement and component/group connection views in Workbench and Build.
+- Context menus with icons, shortcuts, count badges and arrangement submenus;
+  counted component/group disconnect actions with previews and atomic undo.
+- An explicit wire-cutting tool, centralized shortcut definitions and consistent
+  keyboard ownership across the canvas, dialogs and Build controls.
+- Linked project files and editing, shared circuit persistence/history, viewer
+  update controls, and supported ESP32-S3 runtime/firmware/backup workflows.
+- Reproducible token benchmarks and public documentation of measured efficiency,
+  group metadata overhead and validation boundaries.
+
+### Changed
+
+- Workflow/color references omit unrelated catalog payloads. Focused references
+  retain effective terminal IDs and capabilities; full reads remain available.
+- Guided Build navigation follows the same board-oriented order as the checklist.
+  Checklist headings locate/select components without changing checked progress.
+- A searches components; Shift+A opens the catalog. Right-click opens context
+  actions. K selects cutting; release commits a previewed stroke, Esc cancels it.
+- Application labels and MCP server/app handshakes derive their release version
+  from package metadata. Release preparation synchronizes all workspace packages,
+  internal dependency ranges and the npm lockfile.
+
+### Fixed
+
+- Group selection no longer implicitly selects every component for individual
+  editing; dragging a component can move it independently.
+- Scoped arrangement includes frame headings and spacing around fixed frames.
+- Inspector connection browsing remains visible while a wire is focused, and
+  Delete targets the focused wire.
+- Cutting and Meter/Trace activation exclude each other. Interrupted cuts and
+  concurrent circuit-geometry updates discard pending deletions.
+- Dialog focus, Escape handling, native control activation and undo/redo scopes
+  no longer interfere with ordinary canvas and Build shortcuts.
+
+### Compatibility
+
+- Circuit schema, saved-data and firmware versions are unchanged by this
+  application version bump. Existing circuits without groups/icons retain their
+  default behavior; historical component and terminal identities are preserved.
+- Alt-click and Ctrl+right-drag no longer disconnect wires. Backspace no longer
+  deletes components, and X no longer invokes mixed component flip operations.
+  Use K/Delete and the Inspector's explicit orientation controls instead.
+- Restart an MCP server after installing the new package, then refresh/reopen its
+  viewer to load the updated code and schemas. Use matching client/server builds
+  when editing new group/icon metadata.
+- Physical-device workflows remain limited to their documented supported boards
+  and runtimes; circuit simulation is not firmware emulation or proof of wiring.
+
+## [0.1.0]
+
+Initial development baseline. No publication date is assigned here because the
+repository does not record a tagged release date for that baseline.

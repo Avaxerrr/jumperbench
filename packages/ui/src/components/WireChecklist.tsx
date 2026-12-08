@@ -30,6 +30,7 @@ import {
   PartKindIcon,
 } from "./Icons.js";
 import { PartInspectorPanel } from "./PartInspectorPanel.js";
+import { APP_VERSION } from "../version.js";
 
 interface WireChecklistProps {
   computed: ComputedDiagram;
@@ -499,7 +500,7 @@ export function WireChecklist({
 
       {/* Non-intrusive Developer Attribution Footer */}
       <footer class="jb-sidebar-footer">
-        <span>JumperBench v0.1.0</span>
+        <span>JumperBench v{APP_VERSION}</span>
         <a
           href="https://github.com/Avaxerrr/jumperbench"
           target="_blank"

@@ -2,6 +2,7 @@ import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextp
 import type { IncomingDiagramPayload, JumperBenchBridge, PersistedDiagramState, SavedLibraryItem, SavedCircuitList } from "./types.js";
 import { SharedSync, SyncConflict, DeletedOnServer, type SharedTransport } from "./sharedSync.js";
 import { createDraftStorage } from "./draftStorage.js";
+import { APP_VERSION } from "../version.js";
 
 interface LocalStorageHelpers {
   readState(id: string): PersistedDiagramState | null;
@@ -26,7 +27,7 @@ function dataOf(reply: Reply): Record<string, unknown> {
 }
 
 export function createSharedBridge(mode: "live-server" | "mcp-app", local: LocalStorageHelpers): JumperBenchBridge {
-  const app = mode === "mcp-app" ? new App({ name: "JumperBench", version: "0.1.0" }, {}) : null;
+  const app = mode === "mcp-app" ? new App({ name: "JumperBench", version: APP_VERSION }, {}) : null;
   let hostConnected = false;
   let connecting: Promise<void> | undefined;
   let markStarted!: () => void;

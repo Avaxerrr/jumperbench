@@ -35,16 +35,15 @@
     "runtimeExceptions": 0,
     "consoleErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\connections-workbench.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\canvas-group-workbench.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\connections-build.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-browser-final\\complex-groups-build-compact.png"
+      "connections-workbench.png",
+      "canvas-group-workbench.png",
+      "connections-build.png",
+      "complex-groups-build-compact.png"
     ]
   },
   "guidedBuildBrowser": {
     "testedViewerBuild": "90d2c917720c",
     "testedResourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
-    "disposableServer": "http://127.0.0.1:62194",
     "scope": "full",
     "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
     "cases": [
@@ -129,14 +128,14 @@
     "consoleExceptions": 0,
     "appErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\build-usability-simple-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\build-usability-simple-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-01-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-01-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-03-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-03-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-06-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-connections-build-workflow-final\\manual-complex-06-compact1100.png"
+      "build-usability-simple-desktop1440.png",
+      "build-usability-simple-compact1100.png",
+      "manual-complex-01-desktop1440.png",
+      "manual-complex-01-compact1100.png",
+      "manual-complex-03-desktop1440.png",
+      "manual-complex-03-compact1100.png",
+      "manual-complex-06-desktop1440.png",
+      "manual-complex-06-compact1100.png"
     ]
   },
   "componentStress": {
@@ -164,14 +163,6 @@
     "changedPackageFiles": 31,
     "browserOnlyExtensionRegistration": "workflowExample and topologyExample registered in isolated preview checkout"
   },
-  "preview": {
-    "parts": 7,
-    "groups": 4,
-    "resourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
-    "isolatedFixtureCount": 10,
-    "url": "http://127.0.0.1:62187",
-    "initialCircuit": "canvas-connections-demo"
-  },
   "notes": [
     "Board connection focus includes direct incident wires only, in either direction, without duplicating same-board wires.",
     "Explicit wire selection takes focus; hover retains all board connections and keeps wire tooltips.",
@@ -180,7 +171,12 @@
     "Group header backgrounds sit above wires for readable labels; frames remain behind wires.",
     "New component families use board IDs with no component-specific branching or additional registration requirements.",
     "Group membership is in the circuit spec; positions use saved desk state. JSON specs carry membership and SVG exports include positioned frames.",
-    "The shared MCP connection and original user preview/data are untouched.",
     "No physical hardware validation was performed."
-  ]
+  ],
+  "viewerResourceUri": "ui://jumperbench/viewer-90d2c917720c.html",
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

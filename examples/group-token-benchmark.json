@@ -1,0 +1,523 @@
+{
+  "version": "1.0",
+  "id": "token-group-audit",
+  "title": "Group token audit",
+  "description": "Six small circuit sections for testing canvas groups. Each frame contains four components. The transistor output and driver-controls frames share a base-drive wire and ground; the other sections are independent small circuits.",
+  "boards": [
+    {
+      "id": "red_bat",
+      "name": "3V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "3V",
+      "value": "3V",
+      "position": "auto"
+    },
+    {
+      "id": "red_sw",
+      "name": "Toggle switch",
+      "kind": "switch",
+      "visual": "auto",
+      "position": "auto",
+      "pins": {
+        "left": [
+          {
+            "id": "A",
+            "label": "IN",
+            "role": "gpio"
+          }
+        ],
+        "right": [
+          {
+            "id": "B",
+            "label": "OUT",
+            "role": "gpio"
+          }
+        ]
+      }
+    },
+    {
+      "id": "red_r",
+      "name": "Current limit",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "220Ω",
+      "position": "auto"
+    },
+    {
+      "id": "red_led",
+      "name": "Red LED",
+      "kind": "led",
+      "visual": "auto",
+      "value": "Red",
+      "props": {
+        "color": "Red",
+        "forwardVoltageV": 2,
+        "maxCurrentMa": 20
+      },
+      "position": "auto"
+    },
+    {
+      "id": "green_bat",
+      "name": "3V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "3V",
+      "value": "3V",
+      "position": "auto"
+    },
+    {
+      "id": "green_sw",
+      "name": "Toggle switch",
+      "kind": "switch",
+      "visual": "auto",
+      "position": "auto",
+      "pins": {
+        "left": [
+          {
+            "id": "A",
+            "label": "IN",
+            "role": "gpio"
+          }
+        ],
+        "right": [
+          {
+            "id": "B",
+            "label": "OUT",
+            "role": "gpio"
+          }
+        ]
+      }
+    },
+    {
+      "id": "green_r",
+      "name": "Current limit",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "330Ω",
+      "position": "auto"
+    },
+    {
+      "id": "green_led",
+      "name": "Green LED",
+      "kind": "led",
+      "visual": "auto",
+      "value": "Green",
+      "props": {
+        "color": "Green",
+        "forwardVoltageV": 2.2,
+        "maxCurrentMa": 20
+      },
+      "position": "auto"
+    },
+    {
+      "id": "dim_bat",
+      "name": "5V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "5V",
+      "value": "5V",
+      "position": "auto"
+    },
+    {
+      "id": "dim_pot",
+      "name": "10k adjustment",
+      "kind": "potentiometer",
+      "visual": "auto",
+      "value": "10kΩ",
+      "props": {
+        "resistanceOhms": 10000
+      },
+      "position": "auto"
+    },
+    {
+      "id": "dim_r",
+      "name": "Current limit",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "1kΩ",
+      "position": "auto"
+    },
+    {
+      "id": "dim_led",
+      "name": "Yellow LED",
+      "kind": "led",
+      "visual": "auto",
+      "value": "Yellow",
+      "props": {
+        "color": "Yellow",
+        "forwardVoltageV": 2,
+        "maxCurrentMa": 20
+      },
+      "position": "auto"
+    },
+    {
+      "id": "rc_bat",
+      "name": "5V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "5V",
+      "value": "5V",
+      "position": "auto"
+    },
+    {
+      "id": "rc_cap",
+      "name": "100µF filter",
+      "kind": "capacitor",
+      "visual": "auto",
+      "value": "100µF",
+      "props": {
+        "capacitanceUf": 100,
+        "ratedVoltageV": 16,
+        "capType": "electrolytic"
+      },
+      "polarized": true,
+      "position": "auto"
+    },
+    {
+      "id": "rc_r",
+      "name": "Charge resistor",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "1kΩ",
+      "position": "auto"
+    },
+    {
+      "id": "rc_button",
+      "name": "Discharge button",
+      "kind": "button",
+      "visual": "auto",
+      "position": "auto"
+    },
+    {
+      "id": "driver_bat",
+      "name": "5V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "5V",
+      "value": "5V",
+      "position": "auto"
+    },
+    {
+      "id": "driver_q",
+      "name": "NPN driver",
+      "kind": "transistor",
+      "visual": "auto",
+      "value": "2N2222",
+      "props": {
+        "polarity": "NPN"
+      },
+      "position": "auto"
+    },
+    {
+      "id": "driver_r",
+      "name": "Current limit",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "330Ω",
+      "position": "auto"
+    },
+    {
+      "id": "driver_led",
+      "name": "Red LED",
+      "kind": "led",
+      "visual": "auto",
+      "value": "Red",
+      "props": {
+        "color": "Red",
+        "forwardVoltageV": 2,
+        "maxCurrentMa": 20
+      },
+      "position": "auto"
+    },
+    {
+      "id": "control_bat",
+      "name": "5V supply",
+      "kind": "battery",
+      "visual": "auto",
+      "voltage": "5V",
+      "value": "5V",
+      "position": "auto"
+    },
+    {
+      "id": "control_pot",
+      "name": "10k adjustment",
+      "kind": "potentiometer",
+      "visual": "auto",
+      "value": "10kΩ",
+      "props": {
+        "resistanceOhms": 10000
+      },
+      "position": "auto"
+    },
+    {
+      "id": "control_sw",
+      "name": "Toggle switch",
+      "kind": "switch",
+      "visual": "auto",
+      "position": "auto",
+      "pins": {
+        "left": [
+          {
+            "id": "A",
+            "label": "IN",
+            "role": "gpio"
+          }
+        ],
+        "right": [
+          {
+            "id": "B",
+            "label": "OUT",
+            "role": "gpio"
+          }
+        ]
+      }
+    },
+    {
+      "id": "control_r",
+      "name": "Base resistor",
+      "kind": "resistor",
+      "visual": "auto",
+      "value": "4.7kΩ",
+      "position": "auto"
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "from": "red_bat.POS",
+      "to": "red_sw.A",
+      "color": "red"
+    },
+    {
+      "id": "wire-2",
+      "from": "red_sw.B",
+      "to": "red_r.A",
+      "color": "orange"
+    },
+    {
+      "id": "wire-3",
+      "from": "red_r.B",
+      "to": "red_led.A",
+      "color": "yellow"
+    },
+    {
+      "id": "wire-4",
+      "from": "red_led.K",
+      "to": "red_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-5",
+      "from": "green_bat.POS",
+      "to": "green_sw.A",
+      "color": "red"
+    },
+    {
+      "id": "wire-6",
+      "from": "green_sw.B",
+      "to": "green_r.A",
+      "color": "orange"
+    },
+    {
+      "id": "wire-7",
+      "from": "green_r.B",
+      "to": "green_led.A",
+      "color": "green"
+    },
+    {
+      "id": "wire-8",
+      "from": "green_led.K",
+      "to": "green_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-9",
+      "from": "dim_bat.POS",
+      "to": "dim_pot.VCC",
+      "color": "red"
+    },
+    {
+      "id": "wire-10",
+      "from": "dim_pot.GND",
+      "to": "dim_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-11",
+      "from": "dim_pot.OUT",
+      "to": "dim_r.A",
+      "color": "blue"
+    },
+    {
+      "id": "wire-12",
+      "from": "dim_r.B",
+      "to": "dim_led.A",
+      "color": "yellow"
+    },
+    {
+      "id": "wire-13",
+      "from": "dim_led.K",
+      "to": "dim_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-14",
+      "from": "rc_bat.POS",
+      "to": "rc_r.A",
+      "color": "red"
+    },
+    {
+      "id": "wire-15",
+      "from": "rc_r.B",
+      "to": "rc_cap.POS",
+      "color": "orange"
+    },
+    {
+      "id": "wire-16",
+      "from": "rc_cap.NEG",
+      "to": "rc_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-17",
+      "from": "rc_button.A",
+      "to": "rc_cap.POS",
+      "color": "purple"
+    },
+    {
+      "id": "wire-18",
+      "from": "rc_button.B",
+      "to": "rc_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-19",
+      "from": "driver_bat.POS",
+      "to": "driver_r.A",
+      "color": "red"
+    },
+    {
+      "id": "wire-20",
+      "from": "driver_r.B",
+      "to": "driver_led.A",
+      "color": "orange"
+    },
+    {
+      "id": "wire-21",
+      "from": "driver_led.K",
+      "to": "driver_q.C",
+      "color": "purple"
+    },
+    {
+      "id": "wire-22",
+      "from": "driver_q.E",
+      "to": "driver_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-23",
+      "from": "control_bat.POS",
+      "to": "control_pot.VCC",
+      "color": "red"
+    },
+    {
+      "id": "wire-24",
+      "from": "control_pot.GND",
+      "to": "control_bat.NEG",
+      "color": "gnd"
+    },
+    {
+      "id": "wire-25",
+      "from": "control_pot.OUT",
+      "to": "control_sw.A",
+      "color": "cyan"
+    },
+    {
+      "id": "wire-26",
+      "from": "control_sw.B",
+      "to": "control_r.A",
+      "color": "blue"
+    },
+    {
+      "id": "wire-27",
+      "from": "control_r.B",
+      "to": "driver_q.B",
+      "color": "blue"
+    },
+    {
+      "id": "wire-28",
+      "from": "control_bat.NEG",
+      "to": "driver_bat.NEG",
+      "color": "gnd"
+    }
+  ],
+  "canvasGroups": [
+    {
+      "id": "group-0",
+      "name": "1 - Red indicator",
+      "color": "#EF4444",
+      "boardIds": [
+        "red_bat",
+        "red_sw",
+        "red_r",
+        "red_led",
+        "green_bat"
+      ]
+    },
+    {
+      "id": "group-1",
+      "name": "2 - Green indicator",
+      "color": "#10B981",
+      "boardIds": [
+        "green_sw",
+        "green_r",
+        "green_led"
+      ]
+    },
+    {
+      "id": "group-2",
+      "name": "3 - Adjustable LED",
+      "color": "#F59E0B",
+      "boardIds": [
+        "dim_bat",
+        "dim_pot",
+        "dim_r",
+        "dim_led"
+      ]
+    },
+    {
+      "id": "group-3",
+      "name": "4 - RC filter",
+      "color": "#3B82F6",
+      "boardIds": [
+        "rc_bat",
+        "rc_cap",
+        "rc_r",
+        "rc_button"
+      ]
+    },
+    {
+      "id": "group-4",
+      "name": "5 - Transistor output",
+      "color": "#A855F7",
+      "boardIds": [
+        "driver_bat",
+        "driver_q",
+        "driver_r",
+        "driver_led"
+      ]
+    },
+    {
+      "id": "group-5",
+      "name": "6 - Driver controls",
+      "color": "#06B6D4",
+      "boardIds": [
+        "control_bat",
+        "control_pot",
+        "control_sw",
+        "control_r"
+      ]
+    }
+  ]
+}

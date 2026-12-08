@@ -1,0 +1,41 @@
+# Documentation
+
+Start with the [project overview and setup](../README.md). This index links the
+user guides, development references, performance measurements and validation
+records maintained in this repository.
+
+## Using the workbench
+
+| Guide | What it covers |
+| --- | --- |
+| [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
+| [Connections and groups](canvas-connections-and-groups.md) | Component/group connection views, membership, movement, scoped arrangement, bulk disconnect and undo. |
+| [Workspace and AI collaboration](workspace-and-collaboration.md) | Project files, shared saves, targeted MCP tools, concurrent edits and reconnecting after an update. |
+| [Firmware environments and projects](firmware-environments-and-projects.md) | Supported board environments, stock projects and physical runtime controls. |
+| [Flashing and backups](firmware-flashing-and-backups.md) | Firmware installation, recovery, saved backups and operation history. |
+
+## Developing and extending JumperBench
+
+| Reference | What it covers |
+| --- | --- |
+| [Custom boards and components](custom-boards-and-parts.md) | Per-family component files, starter packages, registration, properties, artwork, simulation, safety and icon choices. |
+| [Wiring spec and MCP reference](spec-reference.md) | Circuit JSON, pins, wires, canvas groups, incremental editing and physical-device tools. |
+| [Contributing](../CONTRIBUTING.md) | Workspace structure, development commands and extension recipes. |
+| [Release notes](../CHANGELOG.md) | Prepared/published release batches, compatibility changes and migration notes. |
+
+## Performance and verification
+
+- [Token efficiency](token-efficiency.md): measured reductions, group overhead,
+  payload boundaries, preservation checks and reproducible benchmark commands.
+- [Validation and test evidence](../CONTRIBUTING.md#validation-and-test-evidence):
+  recorded automated/browser checks, reproduction commands and coverage limits.
+- [Raw benchmark reports](benchmarks/): machine-readable measurements and
+  acceptance evidence, sanitized for publication. Historical reports describe
+  the revision they tested; read their provenance before comparing results.
+
+## Maintainer working notes
+
+Private project instructions, planning and audit notes are kept locally in
+`agents_docs/`, outside the intended commit/publication scope. Its local index references these public guides.
+Those private files are not distributed with this documentation; public
+development and validation instructions are in [Contributing](../CONTRIBUTING.md).

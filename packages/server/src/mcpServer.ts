@@ -38,6 +38,7 @@ import { buildStandaloneHtml, loadViewerHtmlTemplate, getViewerRelease, resolveV
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
+import { APP_VERSION } from "./version.js";
 
 function failedEdit(error: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
@@ -94,7 +95,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   const firmware = new DeviceFirmware(store);
   const server = new McpServer({
     name: "jumperbench",
-    version: "0.1.0",
+    version: APP_VERSION,
   });
 
   // 1. Register the self-contained single-file MCP App UI resource (0 LLM tokens!)

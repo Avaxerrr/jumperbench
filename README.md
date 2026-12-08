@@ -13,6 +13,7 @@ The screenshot shows the shared interface in the local companion view. MCP hosts
 - **Circuit design:** board/component catalog, physical artwork, pin information, manual wiring, automatic routing, guided assembly and parts lists.
 - **AI collaboration:** compact declarative specs, targeted reads/edits, revision checks and shared circuit undo/redo through MCP.
 - **Layout choices:** hover over the grid icon (**Arrange parts**) in the canvas toolbar for a grid/box, horizontal row, vertical column or connected auto-layout. Click or use the keyboard to open it too. Arrangement moves all parts and reroutes attached wires without changing pin assignments. The result is fitted into view automatically.
+- **Canvas organization:** named groups, component/group connection views, scoped arrangement, contextual disconnect actions and a wire-cutting tool with previews and undo.
 - **Code and files:** optional linked-folder browser, lightweight syntax-highlighted editor and formatted Markdown preview. Use the code icon beside the bottom new-tab button.
 - **Persistence:** automatic shared circuit saves, browser draft recovery and **File → Saved Circuits** for opening, exporting and removing saved circuits.
 - **Circuit checks:** wiring warnings, static continuity tracing and simplified DC simulation. Simulated results are separate from physical observations.
@@ -73,10 +74,13 @@ See [firmware environments and projects](docs/firmware-environments-and-projects
 
 ## Documentation
 
+- [Documentation index](docs/README.md)
+- [Canvas controls and shortcuts](docs/canvas-controls.md)
+- [Connections and canvas groups](docs/canvas-connections-and-groups.md)
+- [MCP token efficiency and measured overhead](docs/token-efficiency.md)
 - [Workspace, files, persistence and MCP collaboration](docs/workspace-and-collaboration.md)
 - [Wiring spec and MCP reference](docs/spec-reference.md)
 - [Adding components and starter files](docs/custom-boards-and-parts.md)
-- [Product direction and roadmap](docs/product-direction-and-roadmap.md)
 - [Contributing and development](CONTRIBUTING.md)
 
 ## Development
@@ -91,6 +95,6 @@ npm run build
 
 ## Author and license
 
-Created by [Avaxerrr](https://github.com/Avaxerrr) · Version 0.1.0 · [MIT License](LICENSE).
+Created by [Avaxerrr](https://github.com/Avaxerrr) · [Release notes](CHANGELOG.md) · [MIT License](LICENSE).
 
 Bundled firmware includes third-party software. Preserve the [firmware notices and accompanying licenses](packages/server/firmware/NOTICE.md).

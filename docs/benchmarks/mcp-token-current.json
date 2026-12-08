@@ -1,0 +1,939 @@
+{
+  "sourceCommit": "d4c48a2c5904619a3615a739901f3896cf418250",
+  "modifiedProductionSources": [],
+  "tokenizer": {
+    "package": "js-tiktoken",
+    "version": "1.0.21",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "methodology": {
+    "responseTokens": "JSON serialization of content, structuredContent and isError when present; excludes _meta and UI resources",
+    "requestTokens": "JSON serialization of tool name and arguments; excludes transport and host/model wrappers",
+    "appOnly": "Payload counts shown for diagnostics only; these calls are hidden from the model by tool visibility",
+    "limitations": "Reference encoding counts, not actual billed tokens. Host serialization, caching and tool loading vary. Generated IDs and timestamps can slightly vary counts.",
+    "comparisons": "Actual tool response measurements against the supplied baseline; no projected optimizations. No saved user circuits changed."
+  },
+  "discovery": {
+    "modelToolCount": 7,
+    "appOnlyToolCount": 8,
+    "modelToolDefinitionTokens": {
+      "o200k_base": 4569,
+      "cl100k_base": 4507
+    },
+    "viewerResourceBytes": 1609847
+  },
+  "cases": [
+    {
+      "label": "reference.workflow",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 15,
+        "cl100k_base": 15
+      },
+      "responseTokens": {
+        "o200k_base": 305,
+        "cl100k_base": 311
+      },
+      "textTokens": {
+        "o200k_base": 262,
+        "cl100k_base": 268
+      },
+      "structuredTokens": {
+        "o200k_base": 25,
+        "cl100k_base": 25
+      },
+      "responseCharacters": 1178,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.colors",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 15,
+        "cl100k_base": 15
+      },
+      "responseTokens": {
+        "o200k_base": 276,
+        "cl100k_base": 277
+      },
+      "textTokens": {
+        "o200k_base": 174,
+        "cl100k_base": 176
+      },
+      "structuredTokens": {
+        "o200k_base": 85,
+        "cl100k_base": 84
+      },
+      "responseCharacters": 757,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.all",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 15,
+        "cl100k_base": 15
+      },
+      "responseTokens": {
+        "o200k_base": 5026,
+        "cl100k_base": 4985
+      },
+      "textTokens": {
+        "o200k_base": 1923,
+        "cl100k_base": 1949
+      },
+      "structuredTokens": {
+        "o200k_base": 3053,
+        "cl100k_base": 2986
+      },
+      "responseCharacters": 15883,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.catalog",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 15,
+        "cl100k_base": 15
+      },
+      "responseTokens": {
+        "o200k_base": 4521,
+        "cl100k_base": 4473
+      },
+      "textTokens": {
+        "o200k_base": 1487,
+        "cl100k_base": 1505
+      },
+      "structuredTokens": {
+        "o200k_base": 2993,
+        "cl100k_base": 2927
+      },
+      "responseCharacters": 14274,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.regulator",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 20,
+        "cl100k_base": 20
+      },
+      "responseTokens": {
+        "o200k_base": 168,
+        "cl100k_base": 164
+      },
+      "textTokens": {
+        "o200k_base": 45,
+        "cl100k_base": 45
+      },
+      "structuredTokens": {
+        "o200k_base": 106,
+        "cl100k_base": 102
+      },
+      "responseCharacters": 583,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.uno",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 21,
+        "cl100k_base": 20
+      },
+      "responseTokens": {
+        "o200k_base": 430,
+        "cl100k_base": 420
+      },
+      "textTokens": {
+        "o200k_base": 185,
+        "cl100k_base": 182
+      },
+      "structuredTokens": {
+        "o200k_base": 227,
+        "cl100k_base": 220
+      },
+      "responseCharacters": 1168,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "reference.empty",
+      "tool": "get_jumperbench_reference",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 25,
+        "cl100k_base": 25
+      },
+      "responseTokens": {
+        "o200k_base": 63,
+        "cl100k_base": 63
+      },
+      "textTokens": {
+        "o200k_base": 17,
+        "cl100k_base": 17
+      },
+      "structuredTokens": {
+        "o200k_base": 31,
+        "cl100k_base": 31
+      },
+      "responseCharacters": 273,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.open",
+      "tool": "render_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 106,
+        "cl100k_base": 104
+      },
+      "responseTokens": {
+        "o200k_base": 80,
+        "cl100k_base": 81
+      },
+      "textTokens": {
+        "o200k_base": 29,
+        "cl100k_base": 29
+      },
+      "structuredTokens": {
+        "o200k_base": 36,
+        "cl100k_base": 37
+      },
+      "responseCharacters": 278,
+      "appMetadataBytes": 619
+    },
+    {
+      "label": "small.read",
+      "tool": "read_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 17,
+        "cl100k_base": 18
+      },
+      "responseTokens": {
+        "o200k_base": 179,
+        "cl100k_base": 179
+      },
+      "textTokens": {
+        "o200k_base": 16,
+        "cl100k_base": 16
+      },
+      "structuredTokens": {
+        "o200k_base": 149,
+        "cl100k_base": 150
+      },
+      "responseCharacters": 625,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.targeted-read",
+      "tool": "read_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 23,
+        "cl100k_base": 24
+      },
+      "responseTokens": {
+        "o200k_base": 126,
+        "cl100k_base": 126
+      },
+      "textTokens": {
+        "o200k_base": 16,
+        "cl100k_base": 16
+      },
+      "structuredTokens": {
+        "o200k_base": 96,
+        "cl100k_base": 97
+      },
+      "responseCharacters": 443,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.edit",
+      "tool": "edit_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 38,
+        "cl100k_base": 40
+      },
+      "responseTokens": {
+        "o200k_base": 96,
+        "cl100k_base": 96
+      },
+      "textTokens": {
+        "o200k_base": 34,
+        "cl100k_base": 34
+      },
+      "structuredTokens": {
+        "o200k_base": 47,
+        "cl100k_base": 47
+      },
+      "responseCharacters": 344,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.conflict",
+      "tool": "edit_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 28,
+        "cl100k_base": 29
+      },
+      "responseTokens": {
+        "o200k_base": 48,
+        "cl100k_base": 48
+      },
+      "textTokens": {
+        "o200k_base": 13,
+        "cl100k_base": 13
+      },
+      "structuredTokens": {
+        "o200k_base": 16,
+        "cl100k_base": 17
+      },
+      "responseCharacters": 192,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.undo",
+      "tool": "change_diagram_history",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 32,
+        "cl100k_base": 33
+      },
+      "responseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "textTokens": {
+        "o200k_base": 8,
+        "cl100k_base": 8
+      },
+      "structuredTokens": {
+        "o200k_base": 21,
+        "cl100k_base": 23
+      },
+      "responseCharacters": 168,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "small.redo",
+      "tool": "change_diagram_history",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 32,
+        "cl100k_base": 33
+      },
+      "responseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "textTokens": {
+        "o200k_base": 8,
+        "cl100k_base": 8
+      },
+      "structuredTokens": {
+        "o200k_base": 21,
+        "cl100k_base": 23
+      },
+      "responseCharacters": 168,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "large.open",
+      "tool": "render_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 2273,
+        "cl100k_base": 2349
+      },
+      "responseTokens": {
+        "o200k_base": 82,
+        "cl100k_base": 83
+      },
+      "textTokens": {
+        "o200k_base": 31,
+        "cl100k_base": 31
+      },
+      "structuredTokens": {
+        "o200k_base": 36,
+        "cl100k_base": 37
+      },
+      "responseCharacters": 290,
+      "appMetadataBytes": 9235
+    },
+    {
+      "label": "large.read",
+      "tool": "read_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 17,
+        "cl100k_base": 18
+      },
+      "responseTokens": {
+        "o200k_base": 2964,
+        "cl100k_base": 3042
+      },
+      "textTokens": {
+        "o200k_base": 18,
+        "cl100k_base": 18
+      },
+      "structuredTokens": {
+        "o200k_base": 2932,
+        "cl100k_base": 3011
+      },
+      "responseCharacters": 9171,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "large.targeted-read",
+      "tool": "read_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 24,
+        "cl100k_base": 25
+      },
+      "responseTokens": {
+        "o200k_base": 135,
+        "cl100k_base": 135
+      },
+      "textTokens": {
+        "o200k_base": 18,
+        "cl100k_base": 18
+      },
+      "structuredTokens": {
+        "o200k_base": 103,
+        "cl100k_base": 104
+      },
+      "responseCharacters": 465,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "large.edit",
+      "tool": "edit_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 39,
+        "cl100k_base": 41
+      },
+      "responseTokens": {
+        "o200k_base": 100,
+        "cl100k_base": 100
+      },
+      "textTokens": {
+        "o200k_base": 37,
+        "cl100k_base": 37
+      },
+      "structuredTokens": {
+        "o200k_base": 48,
+        "cl100k_base": 48
+      },
+      "responseCharacters": 360,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "large.synced-poll",
+      "tool": "get_diagram_updates",
+      "channel": "app-only",
+      "requestTokens": {
+        "o200k_base": 30,
+        "cl100k_base": 30
+      },
+      "responseTokens": {
+        "o200k_base": 28,
+        "cl100k_base": 29
+      },
+      "textTokens": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "structuredTokens": {
+        "o200k_base": 22,
+        "cl100k_base": 22
+      },
+      "responseCharacters": 121,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "viewer.release",
+      "tool": "get_viewer_release",
+      "channel": "app-only",
+      "requestTokens": {
+        "o200k_base": 12,
+        "cl100k_base": 11
+      },
+      "responseTokens": {
+        "o200k_base": 24,
+        "cl100k_base": 24
+      },
+      "textTokens": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "structuredTokens": {
+        "o200k_base": 18,
+        "cl100k_base": 18
+      },
+      "responseCharacters": 77,
+      "appMetadataBytes": 0
+    },
+    {
+      "label": "diagnostics.validate",
+      "tool": "render_wiring_diagram",
+      "channel": "model-facing",
+      "requestTokens": {
+        "o200k_base": 772,
+        "cl100k_base": 770
+      },
+      "responseTokens": {
+        "o200k_base": 2780,
+        "cl100k_base": 2839
+      },
+      "textTokens": {
+        "o200k_base": 1008,
+        "cl100k_base": 1048
+      },
+      "structuredTokens": {
+        "o200k_base": 1737,
+        "cl100k_base": 1756
+      },
+      "responseCharacters": 10734,
+      "appMetadataBytes": 0
+    }
+  ],
+  "topicLeakage": [
+    {
+      "label": "reference.workflow",
+      "unrequestedComponentCount": 0,
+      "unrequestedBoardCount": 0
+    },
+    {
+      "label": "reference.colors",
+      "unrequestedComponentCount": 0,
+      "unrequestedBoardCount": 0
+    }
+  ],
+  "baselineSourceCommit": "410c55c4d1883bf46e62f25e48d64e2ba73e6991",
+  "comparisons": [
+    {
+      "label": "reference.workflow",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 305,
+        "cl100k_base": 311
+      },
+      "currentResponseTokens": {
+        "o200k_base": 305,
+        "cl100k_base": 311
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.colors",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 276,
+        "cl100k_base": 277
+      },
+      "currentResponseTokens": {
+        "o200k_base": 276,
+        "cl100k_base": 277
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.all",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 5026,
+        "cl100k_base": 4985
+      },
+      "currentResponseTokens": {
+        "o200k_base": 5026,
+        "cl100k_base": 4985
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.catalog",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 4521,
+        "cl100k_base": 4473
+      },
+      "currentResponseTokens": {
+        "o200k_base": 4521,
+        "cl100k_base": 4473
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.regulator",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 168,
+        "cl100k_base": 164
+      },
+      "currentResponseTokens": {
+        "o200k_base": 168,
+        "cl100k_base": 164
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.uno",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 430,
+        "cl100k_base": 420
+      },
+      "currentResponseTokens": {
+        "o200k_base": 430,
+        "cl100k_base": 420
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "reference.empty",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 63,
+        "cl100k_base": 63
+      },
+      "currentResponseTokens": {
+        "o200k_base": 63,
+        "cl100k_base": 63
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.open",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 80,
+        "cl100k_base": 81
+      },
+      "currentResponseTokens": {
+        "o200k_base": 80,
+        "cl100k_base": 81
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.read",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 179,
+        "cl100k_base": 179
+      },
+      "currentResponseTokens": {
+        "o200k_base": 179,
+        "cl100k_base": 179
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.targeted-read",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 126,
+        "cl100k_base": 126
+      },
+      "currentResponseTokens": {
+        "o200k_base": 126,
+        "cl100k_base": 126
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.edit",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 96,
+        "cl100k_base": 96
+      },
+      "currentResponseTokens": {
+        "o200k_base": 96,
+        "cl100k_base": 96
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.conflict",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 48,
+        "cl100k_base": 48
+      },
+      "currentResponseTokens": {
+        "o200k_base": 48,
+        "cl100k_base": 48
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.undo",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "currentResponseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "small.redo",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "currentResponseTokens": {
+        "o200k_base": 43,
+        "cl100k_base": 44
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "large.open",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 82,
+        "cl100k_base": 83
+      },
+      "currentResponseTokens": {
+        "o200k_base": 82,
+        "cl100k_base": 83
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "large.read",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 2964,
+        "cl100k_base": 3042
+      },
+      "currentResponseTokens": {
+        "o200k_base": 2964,
+        "cl100k_base": 3042
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "large.targeted-read",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 135,
+        "cl100k_base": 135
+      },
+      "currentResponseTokens": {
+        "o200k_base": 135,
+        "cl100k_base": 135
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "large.edit",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 100,
+        "cl100k_base": 100
+      },
+      "currentResponseTokens": {
+        "o200k_base": 100,
+        "cl100k_base": 100
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "large.synced-poll",
+      "channel": "app-only",
+      "beforeResponseTokens": {
+        "o200k_base": 28,
+        "cl100k_base": 29
+      },
+      "currentResponseTokens": {
+        "o200k_base": 28,
+        "cl100k_base": 29
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "viewer.release",
+      "channel": "app-only",
+      "beforeResponseTokens": {
+        "o200k_base": 25,
+        "cl100k_base": 25
+      },
+      "currentResponseTokens": {
+        "o200k_base": 24,
+        "cl100k_base": 24
+      },
+      "reductionPercent": {
+        "o200k_base": 4,
+        "cl100k_base": 4
+      },
+      "readableTextTokenCountUnchanged": true
+    },
+    {
+      "label": "diagnostics.validate",
+      "channel": "model-facing",
+      "beforeResponseTokens": {
+        "o200k_base": 2780,
+        "cl100k_base": 2839
+      },
+      "currentResponseTokens": {
+        "o200k_base": 2780,
+        "cl100k_base": 2839
+      },
+      "reductionPercent": {
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "readableTextTokenCountUnchanged": true
+    }
+  ],
+  "budgets": [
+    {
+      "name": "workflow reference excludes catalog and colors",
+      "passed": true
+    },
+    {
+      "name": "color reference excludes catalog and saved parts",
+      "passed": true
+    },
+    {
+      "name": "workflow reference stays under 400 tokens",
+      "passed": true
+    },
+    {
+      "name": "color reference stays under 400 tokens",
+      "passed": true
+    },
+    {
+      "name": "narrow component reference stays under 180 tokens",
+      "passed": true
+    },
+    {
+      "name": "small edit stays compact",
+      "passed": true
+    },
+    {
+      "name": "large edit stays compact",
+      "passed": true
+    },
+    {
+      "name": "large targeted read is under one quarter of a full read",
+      "passed": true
+    },
+    {
+      "name": "render sends full circuit only through app metadata",
+      "passed": true
+    },
+    {
+      "name": "app polling and release checks stay app-only",
+      "passed": true
+    },
+    {
+      "name": "narrow board search includes exact pin IDs",
+      "passed": true
+    },
+    {
+      "name": "narrow component search preserves capabilities and wireable terminals",
+      "passed": true
+    },
+    {
+      "name": "dry-run preserves every safety diagnostic",
+      "passed": true
+    }
+  ]
+}

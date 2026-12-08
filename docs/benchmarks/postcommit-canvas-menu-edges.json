@@ -1,0 +1,184 @@
+{
+  "extraMenuChecks": [
+    {
+      "edge": "top-left",
+      "allMenusFit": true,
+      "parentLeft": 8,
+      "parentRight": 260,
+      "childLeft": 264,
+      "childRight": 460,
+      "diagonalStayedOpen": true
+    },
+    {
+      "edge": "top-right",
+      "allMenusFit": true,
+      "parentLeft": 825,
+      "parentRight": 1077,
+      "childLeft": 625,
+      "childRight": 821,
+      "diagonalStayedOpen": true
+    },
+    {
+      "edge": "bottom-left",
+      "allMenusFit": true,
+      "parentLeft": 8,
+      "parentRight": 260,
+      "childLeft": 264,
+      "childRight": 460,
+      "diagonalStayedOpen": true
+    },
+    {
+      "edge": "bottom-right",
+      "allMenusFit": true,
+      "parentLeft": 825,
+      "parentRight": 1077,
+      "childLeft": 625,
+      "childRight": 821,
+      "diagonalStayedOpen": true
+    },
+    {
+      "lightThemeMenuBackground": "rgb(255, 255, 255)"
+    },
+    {
+      "idleCuttingContextMenuSafe": true
+    }
+  ],
+  "sourceCommit": "d4c48a2c5904619a3615a739901f3896cf418250",
+  "sourceState": "uncommitted",
+  "testedResourceUri": "ui://jumperbench/viewer-39b186679d72.html",
+  "circuit": {
+    "stockAndCustom": true,
+    "boards": 5,
+    "wires": 6,
+    "groups": 1
+  },
+  "checks": [
+    "A quick search, arrow/Enter placement and undo, Shift+A full catalog, search typing and dialog ownership",
+    "component disconnect counts and disabled zero case, native hover and keyboard preview/activation, multiselection deduplication, settings/membership/positions preserved, single undo",
+    "icon columns, separate shortcut hints and count badges, compact arrangement submenu and keyboard ownership",
+    "group external vs all scopes preserve unrelated circuit and undo atomically",
+    "group selection distinct from component multiselect; independent drag; G/Shift+G/Enter; scoped arrangement with spacing and single undo; V/H; retired X/Backspace",
+    "K preview, Esc cancellation, pointercancel, release-only atomic cut, persistent tool, single undo",
+    "K and Meter/Trace exclude each other via keyboard and toolbar; pending cuts cancel and subsequent probe/trace pin clicks work",
+    "Delete targets selected wire after component selection; retired Alt+click deletion; native wire context actions; right-drag from wire pans without popup; dialogs block destructive shortcuts and history",
+    "Build Space/arrow controls, focused native buttons, no destructive Workbench shortcuts or menus"
+  ],
+  "viewportChecks": [
+    {
+      "label": "component menu desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "component menu compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "group menu desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "group menu compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "arrangement submenu compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "corner top-left",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "corner top-right",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "corner bottom-left",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "corner bottom-right",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "light theme group menu",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "cutting tool desktop",
+      "width": 1425,
+      "height": 1000,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    },
+    {
+      "label": "cutting tool compact",
+      "width": 1085,
+      "height": 850,
+      "menuFits": true,
+      "dockFits": true,
+      "dockOverflow": false
+    }
+  ],
+  "runtimeExceptions": 0,
+  "consoleErrors": [],
+  "ignoredHostFaviconRequests": 1,
+  "screenshots": [
+    "quick-component-search.png",
+    "component-disconnect-preview.png",
+    "component-disconnect-preview-compact.png",
+    "group-context-desktop.png",
+    "group-context-compact.png",
+    "arrange-submenu-compact.png",
+    "corner-top-left.png",
+    "corner-top-right.png",
+    "corner-bottom-left.png",
+    "corner-bottom-right.png",
+    "light-group-menu.png",
+    "wire-cut-preview.png",
+    "wire-cut-preview-compact.png",
+    "build-safe-context.png"
+  ],
+  "screenshotNote": "Screenshot filenames identify local run artifacts; image files are not included in this repository."
+}

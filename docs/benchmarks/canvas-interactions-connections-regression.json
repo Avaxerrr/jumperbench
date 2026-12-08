@@ -31,12 +31,17 @@
   "runtimeExceptions": 0,
   "consoleErrors": [],
   "screenshots": [
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\connections-workbench.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-editor-modal-desktop.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-editor-modal-compact.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\canvas-group-workbench.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\connections-build.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\group-connections-build.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-canvas-regression-1796754124381\\canvas-interactions-connections-results\\complex-groups-build-compact.png"
-  ]
+    "connections-workbench.png",
+    "group-editor-modal-desktop.png",
+    "group-editor-modal-compact.png",
+    "canvas-group-workbench.png",
+    "connections-build.png",
+    "group-connections-build.png",
+    "complex-groups-build-compact.png"
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

@@ -3,7 +3,9 @@
 In **Workbench**, click a board body or select it in Parts to highlight all wires
 directly attached to its pins. Other wires dim. The inspector lists the board's
 connections, destinations and Wired/To wire status. Choose a connection to focus
-that individual wire; click the board again to show all its connections. Hover
+that individual wire. The inspector retains the board's connection list while
+the wire is focused; Delete targets the wire. Click the board again or use
+**Clear wire** to show all its connections. Hover
 tooltips remain available without replacing the board's connection view. Empty
 canvas or Escape clears the selection. Trace Net and the multimeter keep their
 own highlighting behavior.
@@ -40,13 +42,17 @@ Selecting a frame does not select its components for editing. Its action bar
 offers group editing, arrangement, and ungrouping. Click a component to select
 and move that individual component; deliberate Shift/Ctrl multi-selection still
 moves the selected components together. **Arrange contents** lays out members
-with spacing while keeping other components fixed. Align Left/Top are available
+with spacing while keeping other components fixed. Whole-group arrangement
+includes frame headings/padding and other fixed frames in its clearance checks.
+The context menu's **Arrange contents** submenu offers Grid, Horizontal row and
+Vertical column. Align Left/Top are available
 for explicit component selections and are disabled when the proposed placement
 would overlap another component or its terminals.
 
-Right-click a component for **Disconnect all wires**, or a group for
-**Disconnect external wires** (preserves internal wiring) and **Disconnect all
-wires**. Counts show the affected connections; hovering or focusing an action
+Right-click a component for **Disconnect all**, or a group for
+**Disconnect external** (preserves internal wiring) and **Disconnect all**.
+Icons identify actions, shortcuts appear in a separate column, and count badges
+show the affected wires. Hovering or focusing a disconnect action
 previews them. Each disconnect operation supports one-step undo. Group membership,
 component settings, and positions stay intact. Build does not expose disconnect
 or arrangement actions.

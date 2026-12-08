@@ -1,6 +1,6 @@
 {
   "name": "jumperbench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "JumperBench — Vendor-neutral MCP Apps server, CLI, and HTML/SVG generator for interactive wiring diagrams",
   "author": {
@@ -50,7 +50,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@jumperbench/core": "^0.1.0",
+    "@jumperbench/core": "^0.2.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/node": "^2.1.2",

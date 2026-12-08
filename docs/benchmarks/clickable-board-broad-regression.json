@@ -1,11 +1,10 @@
 {
   "purpose": "Independent broad regression before clickable checklist board navigation",
   "execution": {
-    "isolatedCheckout": "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-reference-isolation-4aad4e59164942b6b7918d0f661a5508",
     "buildPerformed": false,
     "productionFilesChanged": false,
     "userDataOrHardwareAccessed": false,
-    "limitations": "Core, grouping, reference-driven circuit and MCP protocol regression use the existing isolated baseline UI artifact. They do not validate the new clickable-board browser UI; final candidate UI/browser/type/unit validation is handled separately by root."
+    "limitations": "Core, grouping, reference-driven circuit and MCP protocol regression use the existing isolated baseline UI artifact. They do not validate the new clickable-board browser UI; final candidate UI/browser/type/unit validation is covered by a separate end-to-end acceptance run."
   },
   "totals": {
     "suites": 5,
@@ -36,9 +35,7 @@
         "maxBoards": 97,
         "maxWires": 144
       },
-      "protocolScenarios": null,
-      "failures": [],
-      "parseError": null
+      "failures": []
     },
     {
       "script": "test-component-stress.mjs",
@@ -53,9 +50,7 @@
         "resets": 43,
         "roundTrips": 115
       },
-      "protocolScenarios": null,
-      "failures": [],
-      "parseError": null
+      "failures": []
     },
     {
       "script": "test-complex-circuits.mjs",
@@ -73,9 +68,7 @@
         "maxBoards": 145,
         "maxWires": 290
       },
-      "protocolScenarios": null,
-      "failures": [],
-      "parseError": null
+      "failures": []
     },
     {
       "script": "test-reference-circuits.mjs",
@@ -98,19 +91,15 @@
         "retainedSafetyErrors": 1,
         "retainedSafetyDiagnostics": 4
       },
-      "protocolScenarios": null,
-      "failures": [],
-      "parseError": null
+      "failures": []
     },
     {
       "script": "test-mcp-protocol.mjs",
       "exitCode": 0,
       "milliseconds": 3549,
       "passed": true,
-      "stats": null,
       "protocolScenarios": 20,
-      "failures": [],
-      "parseError": null
+      "failures": []
     }
   ],
   "finalUI": {
@@ -140,13 +129,10 @@
       "appErrors": []
     }
   },
-  "preview": {
-    "url": "http://127.0.0.1:58124",
-    "resourceUri": "ui://jumperbench/viewer-237ef7d1cf8c.html",
-    "circuits": 9,
-    "copiedCheckmarksPreserved": true,
-    "originalPreviewUnchanged": true,
-    "sharedMcpAssetsUnchanged": true,
-    "sharedMcpRestartPerformed": false
+  "viewerResourceUri": "ui://jumperbench/viewer-237ef7d1cf8c.html",
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
   }
 }

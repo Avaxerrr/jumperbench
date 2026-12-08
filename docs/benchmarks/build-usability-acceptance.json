@@ -1,7 +1,6 @@
 {
   "testedViewerBuild": "237ef7d1cf8c",
   "testedResourceUri": "ui://jumperbench/viewer-237ef7d1cf8c.html",
-  "disposableServer": "http://127.0.0.1:58123",
   "scope": "full",
   "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
   "cases": [
@@ -86,13 +85,18 @@
   "consoleExceptions": 0,
   "appErrors": [],
   "screenshots": [
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\build-usability-simple-desktop1440.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\build-usability-simple-compact1100.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-01-desktop1440.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-01-compact1100.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-03-desktop1440.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-03-compact1100.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-06-desktop1440.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-clickable-sheet-final\\manual-complex-06-compact1100.png"
-  ]
+    "build-usability-simple-desktop1440.png",
+    "build-usability-simple-compact1100.png",
+    "manual-complex-01-desktop1440.png",
+    "manual-complex-01-compact1100.png",
+    "manual-complex-03-desktop1440.png",
+    "manual-complex-03-compact1100.png",
+    "manual-complex-06-desktop1440.png",
+    "manual-complex-06-compact1100.png"
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

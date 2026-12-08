@@ -43,19 +43,18 @@
     "runtimeExceptions": 0,
     "consoleErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\connections-workbench.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\group-editor-modal-desktop.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\group-editor-modal-compact.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\canvas-group-workbench.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\connections-build.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\group-connections-build.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-browser-results\\complex-groups-build-compact.png"
+      "connections-workbench.png",
+      "group-editor-modal-desktop.png",
+      "group-editor-modal-compact.png",
+      "canvas-group-workbench.png",
+      "connections-build.png",
+      "group-connections-build.png",
+      "complex-groups-build-compact.png"
     ]
   },
   "guidedBuildBrowser": {
     "testedViewerBuild": "eeac36d8346d",
     "testedResourceUri": "ui://jumperbench/viewer-eeac36d8346d.html",
-    "disposableServer": "http://127.0.0.1:64431",
     "scope": "full",
     "headingInputMethod": "Real Chromium pointer and keyboard events; actual click target confirmed for pointer, Enter (including generated keypress), and Space. Only misplaced pointer automation is retried; feature failures are not retried.",
     "cases": [
@@ -140,14 +139,14 @@
     "consoleExceptions": 0,
     "appErrors": [],
     "screenshots": [
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\build-usability-simple-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\build-usability-simple-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-01-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-01-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-03-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-03-compact1100.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-06-desktop1440.png",
-      "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-build-group-guided-acceptance\\manual-complex-06-compact1100.png"
+      "build-usability-simple-desktop1440.png",
+      "build-usability-simple-compact1100.png",
+      "manual-complex-01-desktop1440.png",
+      "manual-complex-01-compact1100.png",
+      "manual-complex-03-desktop1440.png",
+      "manual-complex-03-compact1100.png",
+      "manual-complex-06-desktop1440.png",
+      "manual-complex-06-compact1100.png"
     ]
   },
   "sourceVerification": {
@@ -157,14 +156,6 @@
     "changedPackageFiles": 34,
     "originalCompiledAssetsUnchanged": true
   },
-  "preview": {
-    "resourceUri": "ui://jumperbench/viewer-eeac36d8346d.html",
-    "copiedCircuits": 11,
-    "parts": 24,
-    "url": "http://127.0.0.1:64430",
-    "initialCircuit": "multi-group-lab-mxexoicr",
-    "groups": 6
-  },
   "notes": [
     "Explicit group selection is distinct from manual multi-selection.",
     "Internal, boundary and same-board wires are returned once.",
@@ -173,6 +164,12 @@
     "Group names/membership track shared changes. Removing a group clears its overview and restoring it does not reactivate old selection.",
     "Automatic selection pruning preserves the group overview; explicit component selection resets its target.",
     "Canvas shortcuts yield to open dialogs so Escape closes Help before affecting Build. Shortcut bindings are unchanged.",
-    "Original user previews and the shared MCP build are untouched. No physical hardware validation was performed."
-  ]
+    "No physical hardware validation was performed."
+  ],
+  "viewerResourceUri": "ui://jumperbench/viewer-eeac36d8346d.html",
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

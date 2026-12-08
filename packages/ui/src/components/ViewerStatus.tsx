@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JumperBenchBridge, ViewerRelease, SyncStatus } from "../bridge/types.js";
+import { APP_VERSION, UI_BUILD } from "../version.js";
 
-declare const __JUMPERBENCH_BUILD__: string;
-declare const __JUMPERBENCH_VERSION__: string;
 export const loadedViewer = {
-  build: typeof __JUMPERBENCH_BUILD__ === "string" ? __JUMPERBENCH_BUILD__ : "development",
-  version: typeof __JUMPERBENCH_VERSION__ === "string" ? __JUMPERBENCH_VERSION__ : "dev",
+  build: UI_BUILD,
+  version: APP_VERSION,
 };
 
 export function ViewerStatus({ bridge, syncStatus }: { bridge: JumperBenchBridge; syncStatus: SyncStatus }) {

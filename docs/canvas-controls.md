@@ -32,6 +32,12 @@ and Ctrl-right-drag no longer disconnect wires. Backspace no longer deletes
 components, and X no longer invokes different flip operations on different parts.
 Terminal orientation and pin-layout controls remain available in the inspector.
 
+Meter/Trace and canvas tools exclude each other: enabling Meter or Trace through
+its shortcut or toolbar button leaves cutting, while selecting K, V or H exits
+the diagnostic tool. Switching tools discards any unfinished cut. A circuit or
+routing update also cancels a pending gesture so it cannot cut wires that were
+not part of its preview.
+
 Middle drag and right drag pan; a right click without a drag opens the context
 menu. Scroll zooms around the pointer. Click a pin and then another pin to wire.
 Shift-click a component adds or removes it from a manual multi-selection;

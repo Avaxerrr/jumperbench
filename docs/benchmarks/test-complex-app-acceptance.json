@@ -44,7 +44,7 @@
             "level": "warning",
             "text": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
             "timestamp": 1796719867790.418,
-            "url": "http://127.0.0.1:64971/app.html"
+            "url": "<test-host>/app.html"
           }
         },
         "sessionId": "E7A530FCFECEA339BB3182F85736370C"
@@ -57,7 +57,7 @@
             "level": "warning",
             "text": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
             "timestamp": 1796719876276.265,
-            "url": "http://127.0.0.1:64971/app.html"
+            "url": "<test-host>/app.html"
           }
         },
         "sessionId": "E7A530FCFECEA339BB3182F85736370C"
@@ -79,21 +79,21 @@
               {
                 "functionName": "_onAppsInitialize",
                 "scriptId": "3",
-                "url": "http://127.0.0.1:64971/host.js",
+                "url": "<test-host>/host.js",
                 "lineNumber": 18173,
                 "columnNumber": 40
               },
               {
                 "functionName": "",
                 "scriptId": "3",
-                "url": "http://127.0.0.1:64971/host.js",
+                "url": "<test-host>/host.js",
                 "lineNumber": 17973,
                 "columnNumber": 17
               },
               {
                 "functionName": "stored",
                 "scriptId": "3",
-                "url": "http://127.0.0.1:64971/host.js",
+                "url": "<test-host>/host.js",
                 "lineNumber": 13383,
                 "columnNumber": 10
               }
@@ -105,7 +105,12 @@
     ]
   },
   "screenshots": [
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-complex-browser-results\\complex-stock-powered.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-complex-browser-results\\complex-custom-powered.png"
-  ]
+    "complex-stock-powered.png",
+    "complex-custom-powered.png"
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

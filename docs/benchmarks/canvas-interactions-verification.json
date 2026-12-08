@@ -20,15 +20,12 @@
     "headingChecks": 304,
     "sharedCounterChecks": 4404,
     "viewerBuild": "5e5150f313ae",
-    "note": "Private extension-enabled candidate; final stock acceptance additionally covers later menu focus, selected-wire deletion, and hint refinements."
+    "note": "Extension-enabled test candidate; final stock acceptance additionally covers later menu focus, selected-wire deletion, and hint refinements."
   },
-  "sharedMcpBuildUnmodified": true,
   "releaseVersionChanged": false,
-  "manualPreview": {
-    "url": "http://127.0.0.1:54315/",
-    "copiedCircuitId": "multi-group-lab-mxexoicr",
-    "copiedRevision": 5,
-    "parts": 24,
-    "groups": 6
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
   }
 }

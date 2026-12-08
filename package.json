@@ -1,6 +1,6 @@
 {
   "name": "jumperbench-workspace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "JumperBench — Universal, vendor-neutral interactive wiring diagram tool & MCP App for AI agents",
   "author": {
@@ -21,6 +21,8 @@
   ],
   "scripts": {
     "firmware:build": "node firmware/build-stock.mjs",
+    "release:prepare": "node scripts/release-version.mjs",
+    "version:check": "node scripts/release-version.mjs --check",
     "build": "npm run build -w @jumperbench/core && npm run build -w @jumperbench/ui && npm run build -w jumperbench",
     "build:core": "npm run build -w @jumperbench/core",
     "build:ui": "npm run build -w @jumperbench/ui",

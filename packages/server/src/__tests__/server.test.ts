@@ -10,6 +10,7 @@ import {
   buildStandaloneHtml,
   createJumperBenchMcpServer,
 } from "../index.js";
+import { APP_VERSION } from "../version.js";
 
 const SAMPLE_SPEC = {
   title: "Uno + LED Test",
@@ -56,6 +57,7 @@ describe("jumperbench server & MCP Apps integration", () => {
     const client = new Client({ name: "jumperbench-test-client", version: "0.1.0" });
 
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    expect(client.getServerVersion()?.version).toBe(APP_VERSION);
 
     // 1. Verify UI resource serves bundled single-file MCP App HTML
     const resource = await client.readResource({ uri: JUMPERBENCH_UI_RESOURCE_URI });

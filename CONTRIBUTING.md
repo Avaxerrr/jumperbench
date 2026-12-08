@@ -70,10 +70,15 @@ The token benchmark uses isolated circuit data and pinned `js-tiktoken` referenc
 encodings. It measures tool arguments, model-facing response fields and tool
 definitions separately from app-only payloads. It does not contact a model API or
 measure billing. Compare actual responses with the preserved baseline using
-`npm run test:tokens -- --compare docs/benchmarks/mcp-token-baseline.json --output docs/benchmarks/mcp-token-optimized.json`.
+`npm run test:tokens -- --compare docs/benchmarks/mcp-token-optimized.json --output .local-artifacts/mcp-token-local.json`.
 The original baseline includes historical projections; the comparison report
 measures the implemented behavior and enforces response budgets for focused
 lookups, edits and targeted reads. App-only payloads are reported separately.
+Keep historical reports unchanged. After building, run
+`node scripts/benchmark-group-tokens.mjs --output .local-artifacts/mcp-group-token-local.json`
+to measure zero/one/six-group variants of the checked-in 24-component fixture.
+See [token efficiency](docs/token-efficiency.md) for the methodology and measured
+results. Use an isolated checkout when testing alongside a running installation.
 
 Heavy acceptance runners exercise large stock/custom circuits with numerical and
 topology oracles, discover terminal IDs through production MCP references, and
@@ -88,11 +93,96 @@ Preview any example in a live hot-reloading browser window:
 node packages/server/dist/cli.js serve examples/esp32-gy521-tft.json --port 4173 --watch
 ```
 
+## Validation and test evidence
+
+The recorded application verification for `d4c48a2` passed 540 tests across
+62 files, all workspace type checks and the production build. The
+[verification summary](docs/benchmarks/postcommit-verification.json) identifies
+that revision and its supporting reports; later documentation updates do not
+constitute another application acceptance run.
+
+The [browser acceptance](docs/benchmarks/postcommit-canvas-browser.json) covers
+search/catalog, groups, arrangement, connection inspection, cutting, diagnostic
+tool transitions, keyboard ownership and Build protections. Supplemental
+[menu checks](docs/benchmarks/postcommit-canvas-menu-edges.json) cover four viewport
+corners, submenu placement/pointer traversal and light theme. These reported zero
+application runtime or console errors; the harness's missing favicon is tracked
+separately. Some corner setup uses DOM context-menu dispatch before native input.
+
+The [Build regression](docs/benchmarks/postcommit-build-regression.json) passed
+four circuits up to 54 components and 123 wires, with 304 native heading checks
+and 4,404 shared connection-counter checks. The
+[connection/group regression](docs/benchmarks/postcommit-connections-regression.json)
+also covers Inspector browsing, exact group spacing, undo, membership changes,
+live MCP updates and reload. Larger extension tests register the checked-in
+`workflowExample` and `topologyExample` packages in isolated test builds.
+
+To run the checked-in browser acceptance after building, start
+`node scripts/test-mcp-app-harness.mjs`, then in another terminal run:
+
+```bash
+node scripts/test-canvas-interactions-browser.mjs http://127.0.0.1:PORT --test-copy
+```
+
+Use the printed disposable host URL; the runner creates circuits and edits saved
+state. The standard harness does not seed every historical complex fixture, and
+not all supplemental audit runners are checked in. Reports retain their source
+revision, build identifier and test limitations so that coverage is distinguishable.
+Viewer fingerprints can differ with source-byte changes such as checkout line
+endings; compare source revisions and modifications alongside build IDs.
+
+Keep full logs and machine paths in ignored `.local-artifacts/`. Private working
+instructions, planning, status and audit notes belong in local `agents_docs/`;
+its local `README.md` indexes those notes and references the public guides.
+That folder is not included in a normal clone or public documentation.
+Publish sanitized reports with measurements and source provenance in
+`docs/benchmarks/`; screenshot filenames identify run
+artifacts and do not imply the image files are committed. Sanitization does not
+change recorded token counts or test results.
+
+These checks cover software behavior and declared electrical models, not every
+browser/host combination or physical circuit behavior. Hardware acceptance and
+limits are documented in the [firmware guide](docs/firmware-environments-and-projects.md)
+and [backup/recovery guide](docs/firmware-flashing-and-backups.md).
+
+## Preparing a release
+
+Prepare one coordinated version per release batch. Add the release's entry to
+[CHANGELOG.md](CHANGELOG.md), then run the stable-version preparation command:
+
+```bash
+npm run release:prepare -- 0.2.0
+npm run version:check
+```
+
+The command synchronizes the root/workspace package versions, internal dependency
+ranges and lockfile metadata. It is idempotent, rejects downgrades and requires a
+matching changelog heading. It does not publish packages, create tags, build the
+viewer or restart a running MCP process. It accepts stable `X.Y.Z` versions;
+prerelease packaging needs a separate documented workflow.
+
+Before publishing, verify that the intended version has not already been
+published, validate a separate checkout, and review the release notes:
+
+```bash
+npm ci
+npm run version:check
+npm run build
+npm run version:check -- --built
+npm run typecheck
+npm test
+```
+
+Stamp the release date when publishing. Never replace a published version's
+contents. The viewer continues to use its automatic content fingerprint, without
+a manually maintained build number. Circuit, storage and firmware versions have
+their own compatibility rules and are not changed by this command.
+
 ---
 
 ## Extensibility Recipes
 
-Registries live in `@jumperbench/core`. Catalog definitions and artwork can propagate to the UI and SVG renderer; electrical behavior, safety checks and simulation support require their own implementation. See the [component architecture guide](docs/custom-boards-and-parts.md#current-source-organization).
+Registries live in `@jumperbench/core`. Catalog definitions and artwork can propagate to the UI and SVG renderer; electrical behavior, safety checks and simulation support require their own implementation. See the [component architecture guide](docs/custom-boards-and-parts.md#source-organization-and-starter-files).
 
 ### 1. Add a Physical Board Silhouette (`registerBoardSilhouette`)
 

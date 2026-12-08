@@ -1,0 +1,24 @@
+{
+  "sourceCommit": "d4c48a2c5904619a3615a739901f3896cf418250",
+  "workingTreeClean": true,
+  "tests": {
+    "passed": 540,
+    "files": 62,
+    "failed": 0
+  },
+  "typecheck": "passed (core, UI, server)",
+  "productionBuild": "passed",
+  "stockViewerBuild": "39b186679d72",
+  "browserReport": "postcommit-canvas-browser.json",
+  "extraMenuReport": "postcommit-canvas-menu-edges.json",
+  "complexBuildReport": "postcommit-build-regression.json",
+  "complexConnectionsReport": "postcommit-connections-regression.json",
+  "fixedFindings": [
+    "Cutting versus Meter/Trace mutual exclusion",
+    "Inspector context retained while selecting individual connections",
+    "Group frame headings included in arrangement clearance",
+    "Concurrent geometry updates cancel pending cuts"
+  ],
+  "recordedDate": "2026-12-09",
+  "scopeNote": "Application results for d4c48a2. Later documentation and benchmark-only additions are not another application acceptance run."
+}

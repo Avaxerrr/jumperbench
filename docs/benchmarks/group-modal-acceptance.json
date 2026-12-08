@@ -25,11 +25,16 @@
   "runtimeExceptions": 0,
   "consoleErrors": [],
   "screenshots": [
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\connections-workbench.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\group-editor-modal-desktop.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\group-editor-modal-compact.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\canvas-group-workbench.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\connections-build.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-group-modal-browser\\complex-groups-build-compact.png"
-  ]
+    "connections-workbench.png",
+    "group-editor-modal-desktop.png",
+    "group-editor-modal-compact.png",
+    "canvas-group-workbench.png",
+    "connections-build.png",
+    "complex-groups-build-compact.png"
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }

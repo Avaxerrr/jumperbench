@@ -71,13 +71,18 @@
   "consoleErrors": [],
   "ignoredHostFaviconRequests": 1,
   "screenshots": [
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\quick-component-search.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\component-disconnect-preview.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\component-disconnect-preview-compact.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\group-context-desktop.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\group-context-compact.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\wire-cut-preview.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\wire-cut-preview-compact.png",
-    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-interactions-final-verification\\build-safe-context.png"
-  ]
+    "quick-component-search.png",
+    "component-disconnect-preview.png",
+    "component-disconnect-preview-compact.png",
+    "group-context-desktop.png",
+    "group-context-compact.png",
+    "wire-cut-preview.png",
+    "wire-cut-preview-compact.png",
+    "build-safe-context.png"
+  ],
+  "publicationSanitization": {
+    "machinePathsRemoved": true,
+    "sessionMetadataRemoved": true,
+    "measurementsUnchanged": true
+  }
 }
