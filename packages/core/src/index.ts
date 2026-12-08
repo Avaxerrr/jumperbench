@@ -20,3 +20,14 @@ export * from "./router.js";
 export * from "./renderSvg.js";
 export * from "./markdown.js";
 export * from "./deviceFirmware.js";
+
+export * from "./parts/register.js";
+export * from "./parts/validation.js";
+import "./parts/extensions.js";
+
+export * from "./parts/power.js";
+export * from "./parts/firmware.js";
+
+export * from "./parts/connectivity.js";
+
+export * from "./parts/supplyChecks.js";

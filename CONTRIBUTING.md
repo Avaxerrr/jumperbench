@@ -14,8 +14,9 @@ jumperbench/
 │   ├── core/          # @jumperbench/core — schemas, open registries, layout, orthogonal A* router, safety linter, net tracer, SVG/Markdown renderers
 │   │   └── src/
 │   │       ├── silhouettes/   # Physical PCB silhouettes (esp32.ts, arduino.ts, modules.ts, registry.ts)
-│   │       ├── components.ts  # Built-in + registerComponent() registry & default pins
-│   │       ├── componentGlyphs.ts # Frameless discrete SVG graphics
+│   │       ├── parts/         # Per-family definitions, artwork, properties, models and starters
+│   │       ├── components.ts  # Compatibility exports for the part registry
+│   │       ├── componentGlyphs.ts # Shared dispatch to family artwork
 │   │       ├── safety.ts      # Built-in + registerSafetyRule() registry
 │   │       ├── layout.ts      # Auto-sizing & drag overrides
 │   │       └── router.ts      # Orthogonal Manhattan A* wire router
@@ -30,6 +31,19 @@ jumperbench/
 
 ---
 
+## Adding parts
+
+Start with the typechecked examples under `packages/core/src/parts/examples/`.
+Copy the closest starter, export a `PartPackage`, and register it in
+`packages/core/src/parts/extensions.ts`. Board/module records automatically appear
+in every catalog consumer. New families can supply properties, artwork, terminal
+policies, simulation and safety hooks without adding consumer switch cases.
+
+Run `npm run validate:parts` before the normal checks. Preserve historical kind,
+template and terminal IDs; add a new revision for an incompatible pinout.
+See [the complete authoring guide](docs/custom-boards-and-parts.md) for optional
+capabilities, registration examples and physical driver boundaries.
+
 ## Local Development
 
 Requires **Node.js ≥ 20** and **npm ≥ 10**.
@@ -39,7 +53,16 @@ npm install
 npm run build        # Builds core -> ui -> copies viewer.html -> builds server
 npm run typecheck    # Strict TypeScript check across all 3 packages
 npm test             # Runs Vitest core + MCP server E2E test suites
+npm run test:mcp     # Builds production app; tests real stdio and HTTP MCP transports
+npm run test:components # Builds core; stresses catalog, rendering, simulation and persistence
 ```
+
+The MCP integration runner uses isolated temporary storage and server processes.
+It checks app resources, revision conflicts, atomic edits, restart persistence,
+exports and concurrent clients. The component stress runner checks every catalog
+entry and deterministic generated circuit topologies. Both clean up their own
+temporary files. Run these checks separately from the unit suite to avoid
+competing for CPU and disk during time-sensitive storage tests.
 
 Preview any example in a live hot-reloading browser window:
 

@@ -15,26 +15,11 @@ export interface BoardConnector {
 
 /** Physical connector centers shared by artwork, hit targets and wire routing. */
 export function getBoardConnectors(pb: PositionedBoard): BoardConnector[] {
-  const { x, y, width: w, height: h } = pb.rect;
-  const cx = x + w / 2;
-  const connector = (pinId: string, px: number, py: number, width: number, height: number, type: BoardConnector["type"]): BoardConnector =>
-    ({ pinId, x: px, y: py, width, height, type });
-  switch (resolveBoardSilhouette(pb.board)) {
-    case "bench-psu":
-      return pb.pins.filter((p) => ["USB", "DC_OUT", "V5", "GND"].includes(p.pin.id)).map((p) => ({
-        ...connector(p.pin.id, p.x, p.y, p.pin.id === "USB" ? 32 : p.pin.id === "DC_OUT" ? 26 : 20, p.pin.id === "USB" ? 18 : 20,
-          p.pin.id === "USB" ? "usb-a" : p.pin.id === "DC_OUT" ? "barrel" : "binding-post"), side: "right" as const,
-      }));
-    case "arduino-uno":
-      return [connector("DC_IN", x + 28, y - 7, 28, 20, "barrel"), connector("USB", x + w - 34, y - 10, 34, 26, "usb-b")];
-    case "arduino-nano": return [connector("USB", cx, y - 6, 28, 18, "mini-usb")];
-    case "rpi-pico": return [connector("USB", cx, y - 4, 28, 14, "micro-usb")];
-    case "seeed-xiao": return [connector("USB", cx, y - 6, 38, 18, "usb-c")];
-    case "esp32-c3-supermini": return [connector("USB", cx, y - 5, 34, 16, "usb-c")];
-    case "esp32-devkit": return [connector("USB", cx, y + h + 2, 28, 14, "micro-usb")];
-    case "esp32-s3": return [connector("USB", cx - 24, y + h + 2, 26, 14, "micro-usb"), connector("USB_NATIVE", cx + 24, y + h + 2, 26, 14, "micro-usb")];
-    default: return [];
-  }
+  return getBoardSilhouette(resolveBoardSilhouette(pb.board))?.connectors?.(pb) ?? [];
+}
+
+export function boardConnector(pinId: string, x: number, y: number, width: number, height: number, type: BoardConnector["type"]): BoardConnector {
+  return { pinId, x, y, width, height, type };
 }
 
 export interface SilhouetteStyleInfo {
@@ -57,6 +42,8 @@ export interface BoardSilhouetteProportions {
 }
 
 export interface BoardSilhouetteDefinition {
+  /** Shared physical centers for drawing, hit targets and wire routing. */
+  connectors?: (board: PositionedBoard) => BoardConnector[];
   id: string;
   label: string;
   /** Higher priority runs earlier during auto-detection (default: 0) */

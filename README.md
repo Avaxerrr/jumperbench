@@ -75,7 +75,7 @@ See [firmware environments and projects](docs/firmware-environments-and-projects
 
 - [Workspace, files, persistence and MCP collaboration](docs/workspace-and-collaboration.md)
 - [Wiring spec and MCP reference](docs/spec-reference.md)
-- [Adding components; current architecture and planned organization](docs/custom-boards-and-parts.md)
+- [Adding components and starter files](docs/custom-boards-and-parts.md)
 - [Product direction and roadmap](docs/product-direction-and-roadmap.md)
 - [Contributing and development](CONTRIBUTING.md)
 

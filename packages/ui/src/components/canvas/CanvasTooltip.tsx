@@ -1,3 +1,4 @@
+import { isPartGpioPin } from "@jumperbench/core";
 import type {
   ComputedDiagram,
   NormalizedPin,
@@ -134,12 +135,7 @@ export function CanvasTooltip({
 
           {lens === "workbench" && simPowered && simulation && (() => {
             const v = simulation.pinVoltages[hoveredPin.ref];
-            const isMcuGpio =
-              hoveredBoard?.kind === "mcu" &&
-              hoveredPin.role !== "gnd" &&
-              hoveredPin.role !== "power_3v3" &&
-              hoveredPin.role !== "power_5v" &&
-              hoveredPin.role !== "power_vin";
+            const isMcuGpio = hoveredBoard ? isPartGpioPin(hoveredBoard, hoveredPin) : false;
             const drive = simInput.gpioDrive[hoveredPin.ref];
             return (
               <div class="jb-sim-probe-banner">
@@ -170,12 +166,7 @@ export function CanvasTooltip({
                 ? "Multimeter: click pin to place Red (+) / Black (−) probe"
                 : traceMode
                   ? "Trace Net: click pin to highlight connected electrical path"
-                  : simPowered &&
-                      hoveredBoard?.kind === "mcu" &&
-                      hoveredPin.role !== "gnd" &&
-                      hoveredPin.role !== "power_3v3" &&
-                      hoveredPin.role !== "power_5v" &&
-                      hoveredPin.role !== "power_vin"
+                  : simPowered && hoveredBoard && isPartGpioPin(hoveredBoard, hoveredPin)
                     ? "Click to wire · Shift+Click to cycle GPIO HIGH / LOW"
                     : "Click pin to wire · Right-click pin to edit"}
           </div>

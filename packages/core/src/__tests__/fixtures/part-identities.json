@@ -1,0 +1,428 @@
+{
+  "defaults": {
+    "resistor": {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "B"
+      ]
+    },
+    "led": {
+      "bottom": [
+        "A",
+        "K"
+      ]
+    },
+    "capacitor": {
+      "left": [
+        "POS"
+      ],
+      "right": [
+        "NEG"
+      ]
+    },
+    "diode": {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "K"
+      ]
+    },
+    "button": {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "B"
+      ]
+    },
+    "buzzer": {
+      "left": [
+        "POS",
+        "NEG"
+      ]
+    },
+    "transistor": {
+      "left": [
+        "B"
+      ],
+      "right": [
+        "C",
+        "E"
+      ]
+    },
+    "mosfet": {
+      "left": [
+        "G"
+      ],
+      "right": [
+        "D",
+        "S"
+      ]
+    },
+    "potentiometer": {
+      "left": [
+        "VCC",
+        "OUT",
+        "GND"
+      ]
+    },
+    "battery": {
+      "left": [
+        "NEG"
+      ],
+      "right": [
+        "POS"
+      ]
+    },
+    "psu": {
+      "right": [
+        "V5",
+        "GND"
+      ]
+    },
+    "regulator": {
+      "left": [
+        "IN",
+        "GND"
+      ],
+      "right": [
+        "OUT"
+      ]
+    },
+    "servo": {
+      "left": [
+        "VCC",
+        "GND",
+        "SIG"
+      ]
+    }
+  },
+  "templates": [
+    {
+      "id": "battery-9v",
+      "kind": "battery",
+      "template": null,
+      "pins": {
+        "top": [
+          "POS",
+          "NEG"
+        ]
+      }
+    },
+    {
+      "id": "battery-lipo",
+      "kind": "battery",
+      "template": null,
+      "pins": {
+        "left": [
+          "NEG"
+        ],
+        "right": [
+          "POS"
+        ]
+      }
+    },
+    {
+      "id": "battery-18650",
+      "kind": "battery",
+      "template": null,
+      "pins": {
+        "left": [
+          "NEG"
+        ],
+        "right": [
+          "POS"
+        ]
+      }
+    },
+    {
+      "id": "bench-psu",
+      "kind": "psu",
+      "template": null,
+      "pins": {
+        "right": [
+          "USB",
+          "DC_OUT",
+          "V5",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "regulator-3v3",
+      "kind": "regulator",
+      "template": null,
+      "pins": {
+        "left": [
+          "IN",
+          "GND"
+        ],
+        "right": [
+          "OUT"
+        ]
+      }
+    },
+    {
+      "id": "rail-bus",
+      "kind": "rail",
+      "template": null,
+      "pins": {
+        "left": [
+          "V_IN",
+          "G_IN"
+        ],
+        "right": [
+          "V_1",
+          "G_1",
+          "V_2",
+          "G_2"
+        ]
+      }
+    },
+    {
+      "id": "resistor-220",
+      "kind": "resistor",
+      "template": null,
+      "pins": {
+        "left": [
+          "A"
+        ],
+        "right": [
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "resistor-10k",
+      "kind": "resistor",
+      "template": null,
+      "pins": {
+        "left": [
+          "A"
+        ],
+        "right": [
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "capacitor-100uf",
+      "kind": "capacitor",
+      "template": null,
+      "pins": {
+        "left": [
+          "POS"
+        ],
+        "right": [
+          "NEG"
+        ]
+      }
+    },
+    {
+      "id": "diode-1n4007",
+      "kind": "diode",
+      "template": null,
+      "pins": {
+        "left": [
+          "A"
+        ],
+        "right": [
+          "K"
+        ]
+      }
+    },
+    {
+      "id": "led-red",
+      "kind": "led",
+      "template": null,
+      "pins": {
+        "bottom": [
+          "A",
+          "K"
+        ]
+      }
+    },
+    {
+      "id": "button-tactile",
+      "kind": "button",
+      "template": null,
+      "pins": {
+        "left": [
+          "A"
+        ],
+        "right": [
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "transistor-npn",
+      "kind": "transistor",
+      "template": null,
+      "pins": {
+        "left": [
+          "B"
+        ],
+        "right": [
+          "C",
+          "E"
+        ]
+      }
+    },
+    {
+      "id": "mosfet-n",
+      "kind": "mosfet",
+      "template": null,
+      "pins": {
+        "left": [
+          "G"
+        ],
+        "right": [
+          "D",
+          "S"
+        ]
+      }
+    },
+    {
+      "id": "potentiometer-10k",
+      "kind": "potentiometer",
+      "template": null,
+      "pins": {
+        "left": [
+          "VCC",
+          "OUT",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "buzzer",
+      "kind": "buzzer",
+      "template": null,
+      "pins": {
+        "left": [
+          "POS",
+          "NEG"
+        ]
+      }
+    },
+    {
+      "id": "servo-sg90",
+      "kind": "servo",
+      "template": null,
+      "pins": {
+        "left": [
+          "VCC",
+          "GND",
+          "SIG"
+        ]
+      }
+    },
+    {
+      "id": "mcu-esp32-s3",
+      "kind": "mcu",
+      "template": "espressif/esp32-s3-devkitc-1-n16r8",
+      "pins": {}
+    },
+    {
+      "id": "mcu-seeed-xiao-c3",
+      "kind": "mcu",
+      "template": "seeed/xiao-esp32c3",
+      "pins": {}
+    },
+    {
+      "id": "mcu-seeed-xiao",
+      "kind": "mcu",
+      "template": "seeed/xiao-esp32s3",
+      "pins": {}
+    },
+    {
+      "id": "mcu-esp32",
+      "kind": "mcu",
+      "template": "espressif/esp32-devkit-v1",
+      "pins": {}
+    },
+    {
+      "id": "mcu-uno",
+      "kind": "mcu",
+      "template": "arduino/uno-r3",
+      "pins": {}
+    },
+    {
+      "id": "mcu-nano",
+      "kind": "mcu",
+      "template": "arduino/nano-v3",
+      "pins": {}
+    },
+    {
+      "id": "mcu-pico",
+      "kind": "mcu",
+      "template": "raspberrypi/pico",
+      "pins": {}
+    },
+    {
+      "id": "mcu-esp32-c3-supermini",
+      "kind": "mcu",
+      "template": "espressif/esp32-c3-supermini",
+      "pins": {}
+    },
+    {
+      "id": "sensor-gy521",
+      "kind": "sensor",
+      "template": "invensense/mpu6050-gy521",
+      "pins": {}
+    },
+    {
+      "id": "display-ssd1306",
+      "kind": "display",
+      "template": "solomon/ssd1306-oled-096",
+      "pins": {}
+    },
+    {
+      "id": "display-st7789",
+      "kind": "display",
+      "template": "sitronix/st7789-tft-13",
+      "pins": {}
+    },
+    {
+      "id": "sensor-bme280",
+      "kind": "sensor",
+      "template": "bosch/bme280-breakout",
+      "pins": {}
+    },
+    {
+      "id": "sensor-hcsr04",
+      "kind": "sensor",
+      "template": "hc/hc-sr04",
+      "pins": {}
+    },
+    {
+      "id": "driver-l298n",
+      "kind": "actuator",
+      "template": "st/l298n-motor-driver",
+      "pins": {}
+    },
+    {
+      "id": "actuator-relay-1ch",
+      "kind": "actuator",
+      "template": "songle/relay-1ch-5v",
+      "pins": {}
+    },
+    {
+      "id": "sensor-i2c",
+      "kind": "sensor",
+      "template": null,
+      "pins": {
+        "left": [
+          "VCC",
+          "GND",
+          "SCL",
+          "SDA"
+        ]
+      }
+    }
+  ]
+}

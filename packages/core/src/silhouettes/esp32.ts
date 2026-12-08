@@ -1,20 +1,14 @@
-import {
-  castellatedNotches,
-  crystalOsc,
-  mountingHole,
-  qfnChip,
-  rfShieldCan,
-  smdCap,
-  smdResistor,
-  smdRgbLed,
-  smdStatusLed,
-  smdTactileButton,
-} from "./helpers.js";
-import { registerBoardSilhouette } from "./registry.js";
+import { castellatedNotches, mountingHole, qfnChip, rfShieldCan, smdCap, smdResistor, smdRgbLed, smdStatusLed, smdTactileButton } from "./helpers.js";
+import { registerBoardSilhouette, boardConnector as connector } from "./registry.js";
 
 export function registerEsp32Silhouettes(): void {
   registerBoardSilhouette({
     id: "esp32-c3-supermini",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx, y - 5, 34, 16, "usb-c")];
+    },
     label: "ESP32-C3 SuperMini (Compact USB-C + Red Ceramic Antenna)",
     priority: 32,
     proportions: { width: 176, minHeight: 224, pinPitch: 21 },
@@ -51,6 +45,11 @@ export function registerEsp32Silhouettes(): void {
 
   registerBoardSilhouette({
     id: "seeed-xiao",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx, y - 6, 38, 18, "usb-c")];
+    },
     label: "Seeed Studio XIAO (Compact Boxy)",
     priority: 30,
     proportions: { width: 176, minHeight: 168, pinPitch: 21 },
@@ -99,6 +98,11 @@ export function registerEsp32Silhouettes(): void {
 
   registerBoardSilhouette({
     id: "esp32-s3",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx - 24, y + h + 2, 26, 14, "micro-usb"), connector("USB_NATIVE", cx + 24, y + h + 2, 26, 14, "micro-usb")];
+    },
     label: "ESP32-S3 DevKitC (Tall WROOM-1, Dual Micro-USB)",
     priority: 25,
     proportions: { width: 196, minHeight: 332, pinPitch: 24 },
@@ -156,6 +160,11 @@ export function registerEsp32Silhouettes(): void {
 
   registerBoardSilhouette({
     id: "esp32-devkit",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx, y + h + 2, 28, 14, "micro-usb")];
+    },
     label: "ESP32 DevKit (Tall WROOM-32)",
     priority: 20,
     proportions: { width: 190, minHeight: 316, pinPitch: 24 },

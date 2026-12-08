@@ -8,6 +8,7 @@ import type {
 } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
+  searchComponentTemplates,
   getBoardSilhouetteOptions,
   PART_CATEGORIES,
   resolvePartCategory,
@@ -175,13 +176,7 @@ export function AddPartModal({
 
   const q = searchQuery.trim().toLowerCase();
   const filteredTemplates = q
-    ? allTemplates.filter(
-        (t) =>
-          t.label.toLowerCase().includes(q) ||
-          t.shortDesc.toLowerCase().includes(q) ||
-          (t.spec.kind ?? "").toLowerCase().includes(q) ||
-          resolvePartCategory(t.category, t.spec.kind).includes(q),
-      )
+    ? searchComponentTemplates(q)
     : allTemplates.filter((t) => resolvePartCategory(t.category, t.spec.kind) === tab);
 
   const filteredLibrary = q
@@ -344,7 +339,7 @@ export function AddPartModal({
                     <div key={item.id} class="jb-library-row">
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                         <div class="jb-part-icon-box">
-                          <PartKindIcon kind={item.spec.kind} size={15} />
+                          <PartKindIcon kind={item.spec.kind} part={item.spec} size={15} />
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 650, fontSize: "12.5px" }}>{item.label}</div>
@@ -393,7 +388,7 @@ export function AddPartModal({
                       onClick={() => selectTemplate(tpl)}
                     >
                       <div class="jb-part-icon-box">
-                        <PartKindIcon kind={tpl.spec.kind} size={16} />
+                        <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} size={16} />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontWeight: 650, fontSize: "12px" }}>{tpl.label}</div>

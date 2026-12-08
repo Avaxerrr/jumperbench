@@ -1,3 +1,4 @@
+import { getPartDefinition, isPartController } from "./parts/registry.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from "./schema.js";
 import { getBoardConnectors, getBoardSilhouette, resolveBoardSilhouette, type BoardConnector } from "./boardSilhouettes.js";
 import { isFramelessComponentKind } from "./components.js";
@@ -86,7 +87,39 @@ function estimatePinTextWidth(pin: NormalizedPin): number {
   return Math.ceil(full.length * CHAR_WIDTH) + 22;
 }
 
-function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
+/** Use one pitch calculation for both sizing and physical terminal placement. */
+function getTerminalPitch(board: NormalizedBoard): number {
+  return getPartDefinition(board)?.terminals?.pitch ??
+    Math.max(20, Math.max(0, ...board.pins.map(pin => pin.label.length * 6)) + 12);
+}
+
+function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics) {
+  const defaults = measureDefaultBoardSize(board, metrics);
+  const definition = getPartDefinition(board);
+  const measured = definition?.measure?.(board);
+  const size = { ...defaults, ...measured };
+  size.height = Math.max(size.height, definition?.minHeight?.(board) ?? 0);
+  const policy = definition?.terminals;
+  const order = policy?.order?.(board);
+  if (definition?.pinPitch !== undefined && !(order?.length && policy?.layout)) {
+    const pitch = definition.pinPitch;
+    const maxColumns = Math.max(board.pinsBySide.top.length, board.pinsBySide.bottom.length);
+    const maxRows = Math.max(board.pinsBySide.left.length, board.pinsBySide.right.length);
+    size.width = Math.max(size.width, (maxColumns - 1) * pitch + 48);
+    const pads = isFramelessComponentKind(board.kind) ? 48 : defaults.headerHeight +
+      (board.pinsBySide.top.length ? 34 : 16) + (board.pinsBySide.bottom.length ? 34 : 16) + 24;
+    size.height = Math.max(size.height, Math.max(0, maxRows - 1) * pitch + pads);
+  }
+  if (order?.length && policy?.layout) {
+    // Preserve the requested pitch, expanding bounds when necessary to fit the
+    // terminals with a 24px margin. Custom measurements override default sizes.
+    size.width = Math.max(size.width, (order.length - 1) * getTerminalPitch(board) + 48);
+    size.height = Math.max(size.height, policy.layout === "servo-connector" ? 68 : 88);
+  }
+  return size;
+}
+
+function measureDefaultBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
   width: number;
   height: number;
   headerHeight: number;
@@ -110,24 +143,12 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
       return { width: Math.max(180, pitch * 2 + 48), height: 156, headerHeight: 0 };
     }
     if (getTwoLeadTerminalOrder(board)) return { width: 164, height: 156, headerHeight: 0 };
-    // Upright 9V battery block when terminals are on top
-    if (board.kind === "battery" && topCount > 0) {
-      return { width: 92, height: 96, headerHeight: 0 };
-    }
-    // Upright standing 5mm LED with vertical leads dropping down
-    if (board.kind === "led") {
-      if (bottomCount > 0 && leftCount === 0 && rightCount === 0) {
-        return { width: 96, height: 104, headerHeight: 0 };
-      }
-      return { width: 122, height: 92, headerHeight: 0 };
-    }
     const width = Math.max(
       118,
       Math.min(176, Math.ceil(labelLen * 7.2) + 42),
       Math.max(topCount, bottomCount) * 34 + 36,
     );
-    const packageHeight = ["regulator", "transistor", "mosfet"].includes(board.kind) || (board.kind === "capacitor" && board.polarized) ? 122
-      : board.kind === "battery" && /lipo|pouch/i.test(board.name) && !/18650/i.test(board.name) ? 120 : 70;
+    const packageHeight = getPartDefinition(board)?.minHeight?.(board) ?? 70;
     const height = Math.max(packageHeight, 40 + (maxSide - 1) * 26 + 24);
     return { width, height, headerHeight: 0 };
   }
@@ -151,7 +172,7 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
 
   const topBottomCount = Math.max(topPins.length, bottomPins.length);
   const topBottomWidth =
-    topBottomCount > 0 ? topBottomCount * metrics.topBottomPitch + 32 : 0;
+    topBottomCount > 0 ? topBottomCount * (getPartDefinition(board)?.pinPitch ?? metrics.topBottomPitch) + 32 : 0;
 
   const badgeText = board.value ?? board.voltage?.raw;
   const titleWidth =
@@ -173,8 +194,8 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
   const sideRows = Math.max(leftPins.length, rightPins.length, 1);
   const topPad = topPins.length > 0 ? 34 : 16;
   const bottomPad = bottomPins.length > 0 ? 34 : 16;
-  const effectivePitch =
-    effectiveMode === "silhouette" && props?.pinPitch ? props.pinPitch : metrics.pinPitch;
+  const effectivePitch = getPartDefinition(board)?.pinPitch ??
+    (effectiveMode === "silhouette" && props?.pinPitch ? props.pinPitch : metrics.pinPitch);
   const autoBodyHeight = Math.max(
     44,
     topPad + bottomPad + (sideRows - 1) * effectivePitch + 24,
@@ -202,7 +223,7 @@ function measureBoardSize(board: NormalizedBoard, metrics: LayoutMetrics): {
 }
 
 function selectAnchorBoard(diagram: NormalizedDiagram): NormalizedBoard {
-  const mcu = diagram.boards.find((b) => b.kind === "mcu");
+  const mcu = diagram.boards.find(isPartController);
   if (mcu) return mcu;
 
   const degree = new Map<string, number>();
@@ -289,7 +310,7 @@ function buildPositionedBoard(
 
   const isFrameless = isFramelessComponentKind(board.kind);
   const topPad = topPins.length > 0 ? 34 : 16;
-  const rowPitch = isFrameless ? 26 : board.props?.benchPsu === true ? 54 : metrics.pinPitch;
+  const rowPitch = getPartDefinition(board)?.pinPitch ?? (isFrameless ? 26 : board.props?.benchPsu === true ? 54 : metrics.pinPitch);
 
   const placeSidePins = (sideList: NormalizedPin[], edgeX: number, dx: number) => {
     if (sideList.length === 0) return;
@@ -299,7 +320,7 @@ function buildPositionedBoard(
       const totalSpan = (sideList.length - 1) * rowPitch;
       const startY = symbolCenterY - totalSpan / 2;
       sideList.forEach((pin, idx) => {
-        const py = Math.round(startY + idx * rowPitch);
+        const py = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startY + idx * rowPitch) : startY + idx * rowPitch;
         pins.push({
           pin,
           x: edgeX,
@@ -319,7 +340,9 @@ function buildPositionedBoard(
       let startY = railTop;
       let actualPitch = rowPitch;
 
-      if (sideList.length > 1) {
+      if (getPartDefinition(board)?.pinPitch !== undefined) {
+        startY = railTop + Math.max(0, (availSpan - naturalSpan) / 2);
+      } else if (sideList.length > 1) {
         if (naturalSpan > availSpan && availSpan > 0) {
           // Compress pitch neatly to fit inside a custom-sized board without overflowing
           actualPitch = Math.max(14, availSpan / (sideList.length - 1));
@@ -334,7 +357,7 @@ function buildPositionedBoard(
       }
 
       sideList.forEach((pin, idx) => {
-        const py = Math.round(startY + idx * actualPitch);
+        const py = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startY + idx * actualPitch) : startY + idx * actualPitch;
         pins.push({
           pin,
           x: edgeX,
@@ -352,11 +375,11 @@ function buildPositionedBoard(
   placeSidePins(rightPins, x + size.width, 1);
 
   if (topPins.length > 0) {
-    const pitch = isFrameless ? 28 : metrics.topBottomPitch;
+    const pitch = getPartDefinition(board)?.pinPitch ?? (isFrameless ? 28 : metrics.topBottomPitch);
     const span = (topPins.length - 1) * pitch;
     const startX = x + (size.width - span) / 2;
     topPins.forEach((pin, idx) => {
-      const px = Math.round(startX + idx * pitch);
+      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + idx * pitch) : startX + idx * pitch;
       pins.push({
         pin,
         x: px,
@@ -370,11 +393,11 @@ function buildPositionedBoard(
   }
 
   if (bottomPins.length > 0) {
-    const pitch = isFrameless ? (board.kind === "led" ? 20 : 28) : metrics.topBottomPitch;
+    const pitch = getPartDefinition(board)?.pinPitch ?? (isFrameless ? 28 : metrics.topBottomPitch);
     const span = (bottomPins.length - 1) * pitch;
     const startX = x + (size.width - span) / 2;
     bottomPins.forEach((pin, idx) => {
-      const px = Math.round(startX + idx * pitch);
+      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + idx * pitch) : startX + idx * pitch;
       pins.push({
         pin,
         x: px,
@@ -388,38 +411,18 @@ function buildPositionedBoard(
   }
 
   const positioned: PositionedBoard = { board, rect, headerHeight: size.headerHeight, pins };
-  const terminalOrder = getThreeLeadTerminalOrder(board);
-  if (terminalOrder) {
-    positioned.terminalLayout = "three-lead";
-    const labelWidth = Math.max(...board.pins.map((pin) => pin.label.length * 6));
-    const pitch = Math.max(20, labelWidth + 12);
-    const terminalY = y + size.height / 2 + 34;
-    positioned.pins = terminalOrder.map((id, index) => {
-      const pin = pins.find((p) => p.pin.id === id)!;
-      const px = x + size.width / 2 + (index - 1) * pitch;
-      return { ...pin, pin: { ...pin.pin, side: "bottom" }, x: px, y: terminalY,
-        dx: 0, dy: 1, stubX: px, stubY: terminalY + metrics.stubLength };
-    });
-  }
-  const pairOrder = getTwoLeadTerminalOrder(board);
-  if (pairOrder) {
-    positioned.terminalLayout = "two-lead";
-    const pitch = board.kind === "capacitor" ? 28 : 44;
-    const terminalY = y + size.height / 2 + 34;
-    positioned.pins = pairOrder.map((id, index) => {
-      const pin = pins.find((p) => p.pin.id === id)!;
-      const px = x + size.width / 2 + (index - 0.5) * pitch;
-      return { ...pin, pin: { ...pin.pin, side: "bottom" }, x: px, y: terminalY,
-        dx: 0, dy: 1, stubX: px, stubY: terminalY + metrics.stubLength };
-    });
-  }
-  if (board.kind === "servo" && pins.length === 3 && ["GND", "VCC", "SIG"].every((id) => pins.some((p) => p.pin.id === id))) {
-    positioned.terminalLayout = "servo-connector";
-    positioned.pins = ["GND", "VCC", "SIG"].map((id, index) => {
-      const pin = pins.find((p) => p.pin.id === id)!;
-      const px = x + size.width / 2 + (index - 1) * 56, py = y + size.height - 34;
-      return { ...pin, pin: { ...pin.pin, side: "bottom", label: id === "SIG" ? "PWM" : id }, x: px, y: py,
-        dx: 0, dy: 1, stubX: px, stubY: py + metrics.stubLength };
+  const policy = getPartDefinition(board)?.terminals;
+  const order = policy?.order?.(board);
+  if (order && policy?.layout) {
+    positioned.terminalLayout = policy.layout;
+    const pitch = getTerminalPitch(board);
+    const terminalY = policy.layout === "servo-connector" ? y + size.height - 34 : y + size.height / 2 + 34;
+    positioned.pins = order.map((id, index) => {
+      const pin = pins.find(p => p.pin.id === id);
+      if (!pin) throw new Error(`Terminal policy for ${board.kind} references missing pin ${id}`);
+      const px = x + size.width / 2 + (index - (order.length - 1) / 2) * pitch;
+      return { ...pin, pin: { ...pin.pin, side: "bottom" as const, label: policy.label?.(id) ?? pin.pin.label },
+        x: px, y: terminalY, dx: 0, dy: 1, stubX: px, stubY: terminalY + metrics.stubLength };
     });
   }
   for (const connector of getBoardConnectors(positioned)) {

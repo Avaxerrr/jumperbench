@@ -23,6 +23,8 @@ import {
   addWireToSpec,
   computeDiagram,
   getAllComponentTemplates,
+  searchComponentTemplates,
+  getPartCapabilities,
   listBoardDatabaseEntries,
   normalizeWiringSpec,
   parsePinRef,
@@ -710,13 +712,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           )
         : boardDb;
 
-      const filteredTemplates = q
-        ? allTemplates.filter((t) =>
-            `${t.templateId} ${t.category} ${t.label} ${t.spec.kind ?? ""} ${t.shortDesc}`
-              .toLowerCase()
-              .includes(q),
-          )
-        : allTemplates;
+      const filteredTemplates = searchComponentTemplates(q);
 
       const filteredLibrary = q
         ? userLibrary.filter((item) =>
@@ -791,6 +787,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             kind: t.spec.kind,
             label: t.label,
             defaultValue: t.defaultValue ?? null,
+            capabilities: getPartCapabilities({ kind: t.spec.kind ?? "module", template: t.spec.template }),
           })),
           userLibrary: filteredLibrary,
         },

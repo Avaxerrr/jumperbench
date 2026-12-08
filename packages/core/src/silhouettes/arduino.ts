@@ -8,11 +8,16 @@ import {
   smdStatusLed,
   smdTactileButton,
 } from "./helpers.js";
-import { registerBoardSilhouette } from "./registry.js";
+import { registerBoardSilhouette, boardConnector as connector } from "./registry.js";
 
 export function registerArduinoAndPicoSilhouettes(): void {
   registerBoardSilhouette({
     id: "arduino-nano",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx, y - 6, 28, 18, "mini-usb")];
+    },
     label: "Arduino Nano (Slim Tall Strip)",
     priority: 22,
     proportions: { width: 162, minHeight: 300, pinPitch: 22 },
@@ -58,6 +63,11 @@ export function registerArduinoAndPicoSilhouettes(): void {
 
   registerBoardSilhouette({
     id: "arduino-uno",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("DC_IN", x + 28, y - 7, 28, 20, "barrel"), connector("USB", x + w - 34, y - 10, 34, 26, "usb-b")];
+    },
     label: "Arduino Uno (Wide Teal PCB, USB-B + Barrel)",
     priority: 18,
     proportions: { width: 256, minHeight: 224, pinPitch: 26 },
@@ -124,6 +134,11 @@ export function registerArduinoAndPicoSilhouettes(): void {
 
   registerBoardSilhouette({
     id: "rpi-pico",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return [connector("USB", cx, y - 4, 28, 14, "micro-usb")];
+    },
     label: "Raspberry Pi Pico (Tall Green + Castellated)",
     priority: 20,
     proportions: { width: 176, minHeight: 320, pinPitch: 22 },

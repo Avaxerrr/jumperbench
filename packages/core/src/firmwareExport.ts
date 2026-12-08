@@ -1,3 +1,5 @@
+import { buildFirmwareGraph } from "./parts/connectivity.js";
+import { getPartDefinition, isPartController } from "./parts/registry.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin } from "./schema.js";
 import { isPowerRole } from "./schema.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -38,8 +40,12 @@ function extractGpioToken(mcuBoard: NormalizedBoard, pin: NormalizedPin): {
   micropython: string;
   circuitpy: string;
 } {
-  const isPico = (mcuBoard.template ?? "").includes("pico") || /pico|rp2040/i.test(mcuBoard.name);
-  const isArduino = (mcuBoard.template ?? "").includes("arduino") || /arduino|uno|nano/i.test(mcuBoard.name);
+  const mapping = getBoardDatabaseEntry(mcuBoard.template)?.firmware;
+  const exact = mapping?.pins?.[pin.id];
+  if (exact) return { arduino: exact.arduino, micropython: exact.micropython, circuitpy: exact.circuitpython };
+  // Name inference only preserves custom/legacy boards without explicit metadata.
+  const isPico = mapping ? mapping.family === "rp2040" : (mcuBoard.template ?? "").includes("pico") || /pico|rp2040/i.test(mcuBoard.name);
+  const isArduino = mapping ? mapping.family === "arduino" : (mcuBoard.template ?? "").includes("arduino") || /arduino|uno|nano/i.test(mcuBoard.name);
 
   // Look for explicit GPIO/GP number across id, label, and aliases (crucial for Seeed XIAO where D4 = GPIO6)
   const tokens = [pin.id, pin.label, ...pin.aliases];
@@ -100,15 +106,35 @@ function extractGpioToken(mcuBoard: NormalizedBoard, pin: NormalizedPin): {
   };
 }
 
+/** Build terminal-level paths once so channels, branches, chains and cycles stay independent. */
+function firmwareTargets(diagram: NormalizedDiagram) {
+  const graph = buildFirmwareGraph(diagram);
+  return (start: string, mcuId: string) => {
+    const targets = new Map<string, { board: NormalizedBoard; pin: NormalizedPin }>();
+    const { refs } = graph.walk([start], ref => {
+      const pin = diagram.pinMap.get(ref)!;
+      return pin.boardId !== mcuId && pin.role !== "gnd" && !isPowerRole(pin.role);
+    });
+    for (const ref of refs) {
+      const pin = diagram.pinMap.get(ref)!;
+      const board = diagram.boardMap.get(pin.boardId)!;
+      if (!getPartDefinition(board)?.firmwarePassThrough) targets.set(ref, { board, pin });
+    }
+    return [...targets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, target]) => target);
+  };
+}
+
 /**
  * Extracts all MCU-to-peripheral signal mappings from the diagram, automatically following
- * through a single series current-limiting resistor (e.g. MCU -> 220Ω -> LED).
+ * through declared terminal-specific pass-through paths.
  */
 export function extractFirmwarePinMap(diagram: NormalizedDiagram): PinMapEntry[] {
   const entries: PinMapEntry[] = [];
   const usedNames = new Set<string>();
+  const seenTargets = new Set<string>();
+  const targetsFor = firmwareTargets(diagram);
 
-  const mcuBoards = diagram.boards.filter((b) => b.kind === "mcu");
+  const mcuBoards = diagram.boards.filter(isPartController);
   for (const mcu of mcuBoards) {
     // Group I2C shared pins so SDA/SCL emit clean shared bus constants once per bus
     const seenMcuPinRole = new Set<string>();
@@ -131,69 +157,58 @@ export function extractFirmwarePinMap(diagram: NormalizedDiagram): PinMapEntry[]
       if (isPowerRole(mcuPin.role) || mcuPin.role === "gnd") continue;
       if (otherPin.role === "gnd" || isPowerRole(otherPin.role)) continue;
 
-      // Follow through a single series resistor to name the actual target (e.g. LED or MOSFET)
-      if (otherBoard.kind === "resistor") {
-        const nextWire = diagram.wires.find(
-          (rw) =>
-            rw.id !== w.id &&
-            (rw.fromBoardId === otherBoard!.id || rw.toBoardId === otherBoard!.id),
-        );
-        if (nextWire) {
-          const nextBoardId =
-            nextWire.fromBoardId === otherBoard.id ? nextWire.toBoardId : nextWire.fromBoardId;
-          const nextPinRef =
-            nextWire.fromBoardId === otherBoard.id ? nextWire.toRef : nextWire.fromRef;
-          const nextB = diagram.boardMap.get(nextBoardId);
-          const nextP = diagram.pinMap.get(nextPinRef);
-          if (nextB && nextP && nextB.id !== mcu.id && nextP.role !== "gnd") {
-            otherBoard = nextB;
-            otherPin = nextP;
-          }
+      const targets = targetsFor(otherPin.ref, mcu.id);
+      if (targets.length === 0) targets.push({ board: otherBoard, pin: otherPin });
+      for (const target of targets) {
+        otherBoard = target.board;
+        otherPin = target.pin;
+        const targetKey = JSON.stringify([mcuPin.ref, otherPin.ref]);
+        if (seenTargets.has(targetKey)) continue;
+        seenTargets.add(targetKey);
+
+        const pinTokens = extractGpioToken(mcu, mcuPin);
+        const db = getBoardDatabaseEntry(otherBoard.template);
+        const i2cAddress = db?.electrical?.defaultI2cAddress;
+
+        // Collapse shared I2C SDA / SCL lines into clean PIN_I2C_SDA / PIN_I2C_SCL entries
+        const isSda = otherPin.role === "i2c_sda" || /^sda$/i.test(otherPin.id);
+        const isSplScl = otherPin.role === "i2c_scl" || /^scl$/i.test(otherPin.id);
+        if (isSda || isSplScl) {
+          const busKey = `${mcu.id}:${mcuPin.ref}:${isSda ? "SDA" : "SCL"}`;
+          if (seenMcuPinRole.has(busKey)) continue;
+          seenMcuPinRole.add(busKey);
         }
+
+        const rawTarget =
+          isSda
+            ? "I2C_SDA"
+            : isSplScl
+              ? "I2C_SCL"
+              : getPartDefinition(otherBoard)?.firmwareTarget
+                ? toUpperSnake(otherBoard.name)
+                : `${toUpperSnake(otherBoard.name)}_${toUpperSnake(otherPin.id)}`;
+
+        const prefix = mcuBoards.length > 1 ? `${toUpperSnake(mcu.id)}_PIN_` : "PIN_";
+        let constantName = `${prefix}${rawTarget}`;
+        let suffix = 2;
+        while (usedNames.has(constantName)) {
+          constantName = `${prefix}${rawTarget}_${suffix++}`;
+        }
+        usedNames.add(constantName);
+
+        entries.push({
+          mcuBoardId: mcu.id,
+          mcuName: mcu.name,
+          constantName,
+          pinCode: pinTokens.arduino,
+          circuitPyPin: pinTokens.circuitpy,
+          mcuPinLabel: mcuPin.id,
+          targetName: otherBoard.name,
+          targetPinLabel: otherPin.label,
+          role: isSda ? "i2c_sda" : isSplScl ? "i2c_scl" : otherPin.role,
+          i2cAddress,
+        });
       }
-
-      const pinTokens = extractGpioToken(mcu, mcuPin);
-      const db = getBoardDatabaseEntry(otherBoard.template);
-      const i2cAddress = db?.electrical?.defaultI2cAddress;
-
-      // Collapse shared I2C SDA / SCL lines into clean PIN_I2C_SDA / PIN_I2C_SCL entries
-      const isSda = otherPin.role === "i2c_sda" || /^sda$/i.test(otherPin.id);
-      const isSplScl = otherPin.role === "i2c_scl" || /^scl$/i.test(otherPin.id);
-      if (isSda || isSplScl) {
-        const busKey = `${mcu.id}:${mcuPin.ref}:${isSda ? "SDA" : "SCL"}`;
-        if (seenMcuPinRole.has(busKey)) continue;
-        seenMcuPinRole.add(busKey);
-      }
-
-      const rawTarget =
-        isSda
-          ? "I2C_SDA"
-          : isSplScl
-            ? "I2C_SCL"
-            : otherBoard.kind === "led" || otherBoard.kind === "button" || otherBoard.kind === "buzzer" || otherBoard.kind === "servo"
-              ? toUpperSnake(otherBoard.name)
-              : `${toUpperSnake(otherBoard.name)}_${toUpperSnake(otherPin.id)}`;
-
-      const prefix = mcuBoards.length > 1 ? `${toUpperSnake(mcu.id)}_PIN_` : "PIN_";
-      let constantName = `${prefix}${rawTarget}`;
-      let suffix = 2;
-      while (usedNames.has(constantName)) {
-        constantName = `${prefix}${rawTarget}_${suffix++}`;
-      }
-      usedNames.add(constantName);
-
-      entries.push({
-        mcuBoardId: mcu.id,
-        mcuName: mcu.name,
-        constantName,
-        pinCode: pinTokens.arduino,
-        circuitPyPin: pinTokens.circuitpy,
-        mcuPinLabel: mcuPin.id,
-        targetName: otherBoard.name,
-        targetPinLabel: otherPin.label,
-        role: isSda ? "i2c_sda" : isSplScl ? "i2c_scl" : otherPin.role,
-        i2cAddress,
-      });
     }
   }
 

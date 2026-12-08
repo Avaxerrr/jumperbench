@@ -1,0 +1,145 @@
+import type { BoardKind, BoardSpec, NormalizedBoard, NormalizedDiagram, NormalizedPin } from "../schema.js";
+import type { PositionedBoard } from "../layout.js";
+import type { ThemeMode } from "../presets.js";
+import type { ComponentGuide, ComponentPropsMap } from "./propertyUtils.js";
+import type { SafetyIssue, SafetyRule } from "../safety.js";
+import type { SimulationInputState, SimulatedBoardState, SimulationAlert } from "../simulate.js";
+export type PartCategory = "mcu" | "sensor" | "display" | "actuator" | "module" | "passive" | "active" | "power" | "connector";
+export interface ComponentTemplate {
+    templateId: string;
+    category: PartCategory | "board";
+    label: string;
+    shortDesc: string;
+    defaultValue?: string;
+    spec: Omit<BoardSpec, "id">;
+}
+export type PropertySource = Pick<NormalizedBoard, "kind" | "value" | "voltage" | "props"> & {
+    template?: string;
+};
+export type PartConnections = ReadonlyArray<readonly [string, string]>;
+export interface PartIcon { viewBox?: string; paths: readonly string[] }
+export interface PartSourceOptions {
+    /** Dependent sources (regulators/drivers) must set primary: false to avoid counting upstream power twice. */
+    primary?: boolean;
+    driving?: boolean;
+    shortCircuitMa?: number;
+}
+export interface PartPowerRail {
+    pinId: string;
+    voltageV: number;
+    maxCurrentMa: number;
+    label?: string;
+    enabled?: boolean;
+    /** Outputs are independent by default. Set the same ID only for electrically shared outputs. */
+    railId?: string;
+}
+export interface PartPowerLoad { pinId: string; typicalMa: number; peakMa: number }
+export interface PartPower {
+    draw?: (board: NormalizedBoard) => { typicalMa: number; peakMa: number };
+    /** Optional per-input ratings for parts using multiple independent supply rails. Replaces draw. */
+    loads?: (board: NormalizedBoard) => readonly PartPowerLoad[];
+    sources?: (board: NormalizedBoard) => readonly PartPowerRail[];
+    /** Conductive supply paths for static budgets; independent of visual trace and structural simulation. */
+    connections?: (board: NormalizedBoard, input: SimulationInputState) => PartConnections;
+    /** Reference return for any terminal (signals and bundled power ports).
+     * Defaults to the first ground. Return null for a signal requiring no common ground.
+     */
+    returnPin?: (board: NormalizedBoard, portId: string) => string | null;
+}
+export interface TerminalPolicy {
+    canSwapPolarity?: (board: Pick<NormalizedBoard, "kind" | "polarized" | "props" | "pins"> & { template?: string }) => boolean;
+    fixed?: boolean;
+    order?: (board: NormalizedBoard) => string[] | null;
+    layout?: "three-lead" | "two-lead" | "servo-connector";
+    pitch?: number;
+    label?: (pinId: string) => string;
+}
+export interface PartSimulationContext {
+    board: NormalizedBoard;
+    /** Per-simulation scratch state, never persisted into saved circuits. */
+    state: ComponentPropsMap;
+    input: SimulationInputState;
+    iteration: number;
+    voltage: (pinId: string) => number;
+    findPin: (pattern: RegExp, fallbackIndex?: number) => NormalizedPin | undefined;
+    numberProp: (key: string, fallback: number) => number;
+    stringProp: (key: string, fallback: string) => string;
+    resistor: (a: string, b: string, ohms: number, conducting?: boolean) => void;
+    diode: (a: string, b: string, forwardV: number, ohms: number) => void;
+    source: (positive: string, negative: string, volts: number, ohms?: number, options?: boolean | PartSourceOptions) => void;
+}
+export interface PartReadoutContext {
+    board: NormalizedBoard;
+    /** Per-simulation scratch state, never persisted into saved circuits. */
+    state: ComponentPropsMap;
+    input: SimulationInputState;
+    voltage: (pinId: string) => number | null;
+    /** Live primary output current, including loads behind a bundled MCU cable. */
+    sourceCurrentMa: (pinId: string) => number;
+    numberProp: (key: string, fallback: number) => number;
+    alerts: SimulationAlert[];
+    driven: (pinId: string) => boolean;
+    findPin: PartSimulationContext["findPin"];
+    stringProp: PartSimulationContext["stringProp"];
+}
+/** An explicit model replaces shared kind behavior, including automatic ground/rail ties.
+ * Declare common grounds in connections, stamp and continuity when required.
+ * Source stamps are primary unless marked dependent.
+ */
+export interface PartSimulationModel {
+    /** Pairs join circuit islands, independently of whether current can flow. */
+    connections: (board: NormalizedBoard, input: SimulationInputState) => ReadonlyArray<readonly [
+        string,
+        string
+    ]>;
+    stamp: (context: PartSimulationContext) => void;
+    readout?: (context: PartReadoutContext) => SimulatedBoardState;
+    continuity?: (board: NormalizedBoard, input: SimulationInputState) => ReadonlyArray<readonly [
+        string,
+        string
+    ]>;
+}
+export interface ComponentDefinition {
+    kind: BoardKind;
+    label: string;
+    category?: PartCategory;
+    /** Controller identity for discovery, firmware, bus checks and layout; independent of the DC model. */
+    controller?: boolean;
+    icon?: PartIcon;
+    power?: PartPower;
+    frameless?: boolean;
+    defaultPins?: BoardSpec["pins"];
+    renderInlineGlyph?: (board: NormalizedBoard, cx: number, cy: number, theme: ThemeMode) => string | null;
+    /** Existing source models are implemented by the shared DC engine. */
+    sharedSimulation?: boolean;
+    voltagePins?: (board: BoardSpec) => readonly string[];
+    renderGlyph?: (board: PositionedBoard, theme: ThemeMode) => string;
+    templates?: readonly ComponentTemplate[];
+    guide?: ComponentGuide;
+    hydrateProps?: (board: PropertySource) => ComponentPropsMap;
+    formatValue?: (props: ComponentPropsMap, fallback: string) => string;
+    propertyPatch?: (props: ComponentPropsMap) => Partial<Pick<BoardSpec, "voltage" | "polarized">>;
+    terminals?: TerminalPolicy;
+    /** Overrides default dimensions for any family or board; physical terminal bounds are a minimum. */
+    measure?: (board: NormalizedBoard) => {
+        width: number;
+        height: number;
+    } | null;
+    minHeight?: (board: NormalizedBoard) => number;
+    pinPitch?: number;
+    /** Visual path walking is separate from DC and meter continuity. */
+    trace?: "pair" | "role-bus" | ((board: NormalizedBoard) => PartConnections);
+    /** true connects exactly two terminals; multi-channel parts declare their actual local pairs. */
+    firmwarePassThrough?: boolean | ((board: NormalizedBoard) => PartConnections);
+    firmwareTarget?: boolean;
+    controls?: {
+        switch?: boolean;
+        potentiometer?: boolean;
+        gpio?: boolean;
+        usbPower?: boolean;
+        ledColor?: boolean;
+    };
+    simulation?: PartSimulationModel;
+    safetyRules?: readonly SafetyRule[];
+    safety?: (board: NormalizedBoard, diagram: NormalizedDiagram) => SafetyIssue[];
+}

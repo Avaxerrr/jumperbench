@@ -21,33 +21,200 @@ JumperBench supports adding custom boards and parts at **three different levels*
 
 ---
 
-## Current source organization
+## Source organization and starter files
 
-Built-in parts do **not** each have a separate file. Responsibilities are shared:
+Each built-in component family now lives under `packages/core/src/parts/<kind>/`.
+Its `definition.ts` owns catalog variants, default pins, editable properties/help,
+value formatting, terminal policy and supported controls. Artwork, simulation and
+component-specific safety checks are separate files beside it when needed.
+Manufacturer boards and modules have individual records under `parts/boards/`.
 
-| Responsibility | Source |
+The old `components.ts`, `componentSpecs.ts`, `physicalComponents.ts` and database
+category files remain compatibility exports. Existing kind names, catalog IDs,
+manufacturer template IDs and terminal IDs are preserved.
+
+| Start with | Use it for |
 | --- | --- |
-| Catalog templates, defaults and terminals | `packages/core/src/components.ts` |
-| Manufacturer pinouts and references | `packages/core/src/database/mcus.ts`, `modules.ts` |
-| Discrete artwork | `packages/core/src/componentGlyphs.ts`, `physicalComponents.ts` |
-| Board/module artwork | Grouped files under `packages/core/src/silhouettes/` |
-| Properties and guides | `packages/core/src/componentSpecs.ts` |
-| Terminal editing/swap policy | `packages/core/src/componentSettings.ts`, `circuitActions.ts` |
-| Electrical behavior and warnings | `packages/core/src/simulate.ts`, `safety.ts` |
+| [variant.example.ts](../packages/core/src/parts/examples/variant.example.ts) | Another value/color of an existing family |
+| [module.example.ts](../packages/core/src/parts/examples/module.example.ts) | A sensor/display/module using existing artwork |
+| [board.example.ts](../packages/core/src/parts/examples/board.example.ts) | An MCU board, exact firmware pin mapping and custom connector artwork |
+| [component.example.ts](../packages/core/src/parts/examples/component.example.ts) | A new discrete family with properties and custom artwork |
+| [simulation.example.ts](../packages/core/src/parts/examples/simulation.example.ts) | An optional steady-state DC model |
+| [source.example.ts](../packages/core/src/parts/examples/source.example.ts) | A primary supply with a DC model, catalog icon and power ratings |
+| [topology.example.ts](../packages/core/src/parts/examples/topology.example.ts) | Independent supply outputs and multi-channel power/firmware paths |
+| [workflow.example.ts](../packages/core/src/parts/examples/workflow.example.ts) | A controller family, configurable peripheral, and isolated signal references |
 
-A variant using an existing kind/artwork can mostly be data. A new kind may need changes in several files. Registering artwork does not automatically provide simulation, hardware drivers or verified electrical behavior.
+The examples are typechecked and exercised by tests, but are **not registered in
+the shipped catalog**. Their fictional board ratings are teaching data.
 
-### Planned organization
+### Add a part
 
-Group each component family's definition, artwork, properties and terminal policy into a module and register it through the existing interfaces. Simulation and hardware support should remain optional. Migrate incrementally while preserving saved kind names, terminal IDs and existing circuits. This refactor is proposed; the source has not been reorganized yet.
+1. Copy the closest example into a new family folder or a board record. Rename its
+   identifiers and replace example data with verified pinouts and ratings.
+2. For a new family, define its pins, artwork and properties. Reuse an existing kind
+   for a variant or ordinary breakout; a new kind is unnecessary for every model.
+3. Export a `PartPackage`, then import and register it in
+   [`parts/extensions.ts`](../packages/core/src/parts/extensions.ts):
 
-### Adding a component today
+   ```ts
+   import { registerPartPackage } from "./register.js";
+   import { myPart } from "./my-part/definition.js";
 
-1. For a custom board with existing artwork, use declarative JSON or the UI; no source change is required.
-2. For a built-in board/module variant, add its database record and verify its physical pinout and power connectors.
-3. For a new discrete kind, define its catalog/default terminals and artwork. Add properties/help where needed.
-4. Define pin rearrangement rules. Fixed headers must not inherit arbitrary logical mirroring; polarity swaps must preserve terminal IDs and update markings.
-5. Add simulation and safety behavior where supported. Verify terminal alignment, labels, saved-circuit compatibility and relevant electrical behavior.
+   registerPartPackage(myPart);
+   ```
+
+4. Run `npm run validate:parts`, `npm run typecheck`, `npm test` and `npm run build`.
+   Restart an existing MCP server and refresh its viewer to load the new bundle.
+
+This shared startup file runs in the browser, server and generated standalone
+viewer. A package can contain `components`, `templates`, `boards` and `silhouettes`.
+A board database record generates its catalog entry automatically; no second
+catalog record or UI/MCP edit is needed. Explicit historical catalog aliases remain
+supported. Add Part, Quick Add and MCP share catalog discovery/search.
+
+### Optional behavior
+
+- `guide.properties` describes number/select/text controls, defaults, optional
+  presets, hints and advanced fields. The inspector renders these automatically.
+- `hydrateProps`, `formatValue` and `propertyPatch` keep old string values, typed
+  settings, voltage and polarity consistent. Core edits apply the same rules as UI
+  edits. A board record can override properties through `definition` without
+  introducing a new kind. Reset uses these same policies; family-specific defaults
+  live with the part definition rather than in the shared reset action.
+- `terminals` declares fixed pinouts, optional physical ordering/pitch and polarity
+  controls. Keep terminal IDs stable when moving physical slots. `measure` overrides
+  default dimensions for both frameless components and boards, including physical
+  terminal layouts. Bounds expand when needed to fit the declared terminal pitch.
+- A silhouette's `connectors` supplies the centers used by artwork, hit targets and
+  routing. Draw the receptacle through this hook, rather than drawing a second
+  unconnected connector in the SVG body.
+- `icon` supplies SVG path data (and an optional viewBox) for catalog/search/info
+  icons. Family defaults and model-specific overrides use the same UI renderer.
+- `trace` describes visual path traversal. Use `"pair"`, `"role-bus"`, or a function
+  returning local terminal pairs such as `[["A_IN", "A_OUT"], ["B_IN", "B_OUT"]]`.
+  Separate channels remain separate. It is independent of DC conduction and the
+  multimeter's continuity policy.
+- `simulation` supplies structural connections, per-iteration stamps, optional
+  readouts and optional continuity pairs. A declared model replaces shared behavior
+  for every kind, including MCUs, batteries and PSUs. Explicit models also replace
+  automatic ground and rail ties: ground roles do not connect isolated domains.
+  For common grounds, declare the pair in `connections`, stamp a low resistance,
+  and include the pair in `continuity` if the meter should beep. Hooks use local pin IDs and can
+  keep scratch state for one simulation run. `source(a, b, voltage, resistance)`
+  registers a primary supply for current totals and short detection. For a regulator
+  or driver powered by another source, pass `{ primary: false }` as the fifth
+  argument to avoid counting upstream power twice. `driving: false` suppresses active
+  drive propagation; `shortCircuitMa` can override the default 2000 mA short threshold.
+  Readout `detail` controls whether a status badge is displayed, including idle states.
+  `sourceCurrentMa(pinId)` reports primary output current, including loads behind
+  bundled MCU power cables, without counting that current twice in bench totals.
+  Capacitors remain open in steady-state DC;
+  this engine does not provide transient or CPU simulation.
+- `controller: true` identifies a controller family without a special kind name.
+  A board firmware declaration also identifies a controller; a model-specific
+  `controller: false` can opt out. Discovery, layout, firmware and bus safety use
+  the same identity policy. The shared MCU electrical model remains a legacy
+  default; new families provide their own simulation model.
+- `power.draw` supplies typical/peak current estimates, and `power.sources` supplies
+  output pin IDs, voltages, maximum currents and optional enable flags for static
+  power budgets. These ratings are separate from live simulated currents. They also
+  supply normalized output pin voltages, so generic voltage checks work for new
+  source kinds. USB and barrel cables discover enabled, compatible outputs through
+  this metadata, including supplies with new kinds. Outputs are independent by
+  default; set the same `railId` only for terminals sharing one electrical output
+  and current limit. Labels are display text and never join rails.
+- `power.connections(board, input)` describes conductive supply paths for static
+  budgets, such as fuses, connectors and switches. Return local terminal pairs;
+  keep independent channels separate, and return no pairs for an open switch.
+  This is separate from visual trace, simulation island connections and meter
+  continuity. Chains can use generic terminal roles without losing budget or
+  voltage checks. Completed circuits and proposed wires share voltage validation.
+- `power.loads` optionally declares per-input `{ pinId, typicalMa, peakMa }` ratings
+  for components using independent supply rails. It replaces the whole-board
+  `power.draw` estimate so each rail is charged only for its connected inputs.
+- `power.returnPin(board, pinId)` selects the reference for power ports and signals
+  when a part has multiple ground domains. Return `null` for an isolated signal
+  that requires no common ground. Common-ground safety and the meter share
+  terminal-level continuity; explicit models declare ground bonds in `continuity`.
+  Generic connectors used for ground paths should also declare their continuity.
+  See the topology and workflow starters for complete examples.
+- `controls` opts into switches, potentiometers, GPIO, USB power and LED color.
+  GPIO flags apply to both the inspector and canvas shortcuts. USB controls update
+  `input.mcuUsbPower[board.id]`; a custom model decides how that state affects its
+  circuit. Setting a flag to `false` disables its UI, and unspecified override flags
+  inherit the family setting.
+- `safety` supplies scoped checks for one part; `safetyRules` supplies circuit-wide
+  checks. Generic voltage, power-budget and bus rules still use electrical metadata.
+- `firmware` in a board record declares its family and optional exact language pin
+  names. A firmware declaration identifies a controller even when it uses a new
+  kind. Legacy custom boards retain name/alias inference as a fallback.
+- `firmwarePassThrough: true` connects a two-terminal series part for firmware pin
+  mapping. For multi-channel parts, provide a function returning exact local
+  terminal pairs. Traversal supports chains, branches and cycles without crossing
+  unrelated channels. `firmwareTarget` uses the part's name for generated constants.
+  Both hooks can be overridden in a board record's `definition`.
+- Board records can also override `measure`, `minHeight` and `pinPitch`; these
+  hooks are checked by the public TypeScript API and applied by layout. An explicit
+  `pinPitch` is preserved on all four edges; bounds expand to fit it rather than
+  silently compressing or stretching the pitch.
+
+Support is explicit: registering a picture does not supply an electrical model or
+physical driver. MCP reports component capabilities separately. Existing primary
+source/MCU power handling remains the default in the shared solver and can be
+replaced with a model; per-family discrete, regulator, relay and motor-driver models
+live with their definitions.
+
+Physical device implementations stay server-side, under `packages/server/src/devices/`.
+The existing ESP32-S3 runtime adapter retains its protocol and pin restrictions.
+Adding a drawable board does not enable flashing or runtime operations for it;
+new hardware support requires its own verified adapter and firmware work.
+
+### Validation and compatibility
+
+`npm run validate:parts` builds core and validates the loaded catalog: IDs,
+references, effective family/model property defaults/options, terminal identities/order,
+trace, continuity, power and firmware terminal pairs, source rail identities and
+consistent shared-rail ratings, icons, firmware mapping pin references,
+SVG coordinates in both themes and a smoke run of each default simulation model.
+One-line board specs inherit template settings (including merged properties, color,
+polarity and sizing); explicit instance settings override those defaults. Reset
+uses the selected catalog entry's voltage and properties, including voltage-only
+presets and new families' `propertyPatch` rules. Duplicate package IDs fail
+before registration starts. The individual registration APIs also remain public;
+intentional replacement uses `{ replace: true }` for components and board records.
+
+Keep saved kind names, template IDs and pin IDs unchanged. When changing a real
+pinout, add a revision-specific board record. Tests cover historical part IDs,
+example circuit/library round trips, connector alignment, simulation and the new
+starter workflow. The normal core `typecheck` also checks every core test and
+compile-only positive/negative extension API contract; tests are excluded only
+from the production build, not from type checking.
+
+
+### Workflow audit coverage
+
+New parts using these contracts require their files and registration in
+`parts/extensions.ts`. The checks below exercise public entry points rather than
+adding separate UI, server or export registrations.
+
+| Path | Evidence |
+| --- | --- |
+| Startup and shared catalog | `extensionStartup.test.ts` registers all starter packages through the startup manifest |
+| UI Add Part / Quick Add / controls | UI `PartAuthoring`, `ExtensionControls`, and `PowerTopology` tests |
+| MCP discovery and rendering | Server `partAuthoring.test.ts` searches a new family and renders a circuit using new parts |
+| Normalize, properties, reset, save/reload | `componentWorkflow.test.ts` checks circuit/library round trips and typed property edits |
+| Layout and both SVG themes | Whole-workflow rendering plus exact, fractional, four-edge pitch and undersized-bound tests |
+| Simulation and meter | Source, switch, isolated-domain, bundled-cable and explicit-model regressions |
+| Safety and static budgets | Chained power paths, input-specific loads, signed voltages, generic output terminals, isolated references, and proposed-wire checks |
+| Firmware and bus safety | Shared controller identity and terminal paths through multi-channel connectors; chains, branches, cycles, I2C and SPI |
+| Authoring types | Core tests and positive/negative API contracts are included in normal type checking |
+
+Remaining kind checks implement shared built-in electrical models, legacy reset
+selection, built-in-only compatibility exports, or optional specialized drawings
+and calculations. Registered models, catalog identities, artwork, property,
+connection and safety policies supply the extension behavior. New solver
+primitives, new UI control types, or physical hardware adapters are framework
+features beyond adding a part with the current contracts.
 
 ## Method 1: Adding Any Custom Board via AI (Zero Code)
 
@@ -217,66 +384,31 @@ Once registered:
 
 ---
 
-## Method 4: Adding a Built-In Board to the Manufacturer Database
+## Method 4: Adding a Built-In Manufacturer Board or Module
 
-If you want a board or module (MCU, sensor, display, driver, relay) to ship as a first-class 1-line `template: "manufacturer/model"` across the UI, pinout sheets, electrical safety checks, Quick-Add search, and MCP `get_jumperbench_reference`, add **one typed record** under `packages/core/src/database/`:
+Use the [module starter](../packages/core/src/parts/examples/module.example.ts) or
+[board starter](../packages/core/src/parts/examples/board.example.ts). A typed
+`BoardDatabaseEntry` contains the manufacturer-scoped ID, exact model/revision,
+ready-to-use pinout, profile and optional electrical/firmware metadata.
 
-- **Microcontrollers:** `packages/core/src/database/mcus.ts`
-- **Sensors, Displays, Drivers & Actuators:** `packages/core/src/database/modules.ts`
-- **Registry entry point:** `packages/core/src/boardDatabase.ts` (spreads all category arrays into `BOARD_DATABASE`)
+Register it through a `PartPackage` in `parts/extensions.ts`. For maintenance of the
+existing built-in collection, model records are under `parts/boards/` and their
+manifest is `parts/boards/index.ts`.
 
-### Minimal Example (`packages/core/src/database/modules.ts`)
+The database record is enough for a one-line circuit spec:
 
-```ts
-{
-  id: "bosch/bmp280-breakout",
-  manufacturer: "Bosch Sensortec",
-  model: "BMP280",
-  revision: "Breakout",
-  silkscreenModel: "BMP280",
-  spec: {
-    template: "bosch/bmp280-breakout",
-    name: "BMP280 Pressure Sensor",
-    subtitle: "I2C/SPI Barometer (3.3V)",
-    kind: "sensor",
-    visual: "breakout", // Built-in breakout art — no SVG code required!
-    voltage: "3.3V",
-    color: "#5B21B6",
-    pins: {
-      left: [
-        pin("VCC", "VCC", { role: "power_3v3", voltage: "3.3V" }),
-        pin("GND", "GND", { role: "gnd" }),
-        pin("SCL", "SCL", { role: "i2c_scl", aliases: ["SCK"] }),
-        pin("SDA", "SDA", { role: "i2c_sda", aliases: ["SDI", "MOSI"] }),
-      ],
-    },
-  },
-  profile: {
-    id: "bosch/bmp280-breakout",
-    name: "Bosch BMP280 Pressure Sensor",
-    chip: "BMP280",
-    logicVoltage: "3.3V",
-    supplyRange: "1.8V–3.6V",
-    summary: "Digital barometric pressure and temperature sensor over I2C or SPI.",
-    notes: ["3.3V logic and power only (do not connect 5V directly unless using a regulator breakout)."],
-    pins: [
-      { keys: ["VCC"], maxVoltage: "3.6V", tags: [tag("3.3V", "power")] },
-      { keys: ["GND"], tags: [tag("GND", "gnd")] },
-      { keys: ["SCL", "SCK"], tags: [tag("I2C SCL", "i2c")] },
-      { keys: ["SDA", "SDI"], tags: [tag("I2C SDA", "i2c")] },
-    ],
-  },
-}
+```json
+{ "id": "sensor", "template": "manufacturer/model-revision" }
 ```
 
-Once added (and optionally exposed as a template entry in `packages/core/src/components.ts`), it automatically works everywhere with zero UI, routing, or MCP server changes:
-- 1-line AI specs: `{ "id": "baro", "template": "bosch/bmp280-breakout" }`
-- Searchable right-click Quick-Add popover & `get_jumperbench_reference({ query: "bmp280" })`
-- Interactive pinout sheet (`ⓘ`) and voltage/pin-constraint safety checks
+The same record supplies Add Part, Quick Add, MCP discovery, pinout information and
+metadata-driven electrical checks. Exact custom artwork is optional; use a built-in
+`visual`, or include a silhouette in the package. Preserve existing IDs and add a
+new model/revision record for incompatible pinouts.
 
 ### Official `PartCategory` Standard (For Built-In & Registered Templates)
 
-When adding a `ComponentTemplate` in `packages/core/src/components.ts` (or via `registerComponent()`), use one of the **9 canonical `PartCategory` values** defined in `@jumperbench/core` (optional for AI/custom JSON specs, where category is inferred automatically from `kind`):
+When adding a `ComponentTemplate` in a family definition (or via `registerComponent()`), use one of the **9 canonical `PartCategory` values** defined in `@jumperbench/core` (optional for AI/custom JSON specs, where category is inferred automatically from `kind`):
 
 | `PartCategory` | UI Tab | What Belongs Here |
 | :--- | :--- | :--- |

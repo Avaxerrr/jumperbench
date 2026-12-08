@@ -1,0 +1,24 @@
+import { definition as part0 } from "./mcu/definition.js";
+import { definition as part1 } from "./sensor/definition.js";
+import { definition as part2 } from "./display/definition.js";
+import { definition as part3 } from "./module/definition.js";
+import { definition as part4 } from "./rail/definition.js";
+import { definition as part5 } from "./battery/definition.js";
+import { definition as part6 } from "./psu/definition.js";
+import { definition as part7 } from "./regulator/definition.js";
+import { definition as part8 } from "./resistor/definition.js";
+import { definition as part9 } from "./led/definition.js";
+import { definition as part10 } from "./capacitor/definition.js";
+import { definition as part11 } from "./diode/definition.js";
+import { definition as part12 } from "./transistor/definition.js";
+import { definition as part13 } from "./mosfet/definition.js";
+import { definition as part14 } from "./button/definition.js";
+import { definition as part15 } from "./buzzer/definition.js";
+import { definition as part16 } from "./potentiometer/definition.js";
+import { definition as part17 } from "./servo/definition.js";
+import { definition as part18 } from "./actuator/definition.js";
+import { definition as part19 } from "./switch/definition.js";
+import { definition as part20 } from "./motor/definition.js";
+/** Shared, static manifest loaded by both browser and server. Add new families here. */
+export const BUILTIN_PARTS = [part0, part1, part2, part3, part4, part5, part6, part7, part8, part9, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20] as const;
+export { BUILTIN_BOARDS } from "./boards/index.js";

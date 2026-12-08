@@ -1,6 +1,7 @@
 import { getPsuChannel } from "./powerSupply.js";
 import { z } from "zod";
 import { inferSemanticPresetId } from "./presets.js";
+import { getPartPowerSources, isPartController } from "./parts/registry.js";
 import { getDefaultPinsForKind } from "./components.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
@@ -317,7 +318,7 @@ export interface NormalizedDiagram {
 export function parseVoltageRange(raw: string | undefined): VoltageRange | null {
   if (!raw) return null;
   const cleaned = raw.trim();
-  const rangeMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*V?\s*(?:-|–|to|~)\s*(\d+(?:\.\d+)?)\s*V?/i);
+  const rangeMatch = cleaned.match(/([+-]?\d+(?:\.\d+)?)\s*V?\s*(?:-|–|to|~)\s*([+-]?\d+(?:\.\d+)?)\s*V?/i);
   if (rangeMatch && rangeMatch[1] && rangeMatch[2]) {
     const a = Number(rangeMatch[1]);
     const b = Number(rangeMatch[2]);
@@ -325,7 +326,7 @@ export function parseVoltageRange(raw: string | undefined): VoltageRange | null 
       return { min: Math.min(a, b), max: Math.max(a, b), raw: cleaned };
     }
   }
-  const singleMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*V\b/i) ?? cleaned.match(/\b(3V3|5V0|1V8)\b/i);
+  const singleMatch = cleaned.match(/([+-]?\d+(?:\.\d+)?)\s*V\b/i) ?? cleaned.match(/\b(3V3|5V0|1V8)\b/i);
   if (singleMatch && singleMatch[1]) {
     const token = singleMatch[1].toUpperCase();
     const numeric =
@@ -403,12 +404,20 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
   const pinMap = new Map<string, NormalizedPin>();
   const boards: NormalizedBoard[] = [];
 
-  for (const rawBoard of parsed.boards) {
+  for (const inputBoard of parsed.boards) {
+    const dbEntry = getBoardDatabaseEntry(inputBoard.template);
+    const defaults = dbEntry?.spec;
+    const rawBoard: typeof inputBoard = {
+      ...inputBoard,
+      ...defaults,
+      ...Object.fromEntries(Object.entries(inputBoard).filter(([, value]) => value !== undefined)),
+      props: defaults?.props || inputBoard.props ? { ...defaults?.props, ...inputBoard.props } : undefined,
+      position: inputBoard.position === "auto" ? defaults?.position ?? "auto" : inputBoard.position,
+    };
     if (boardMap.has(rawBoard.id)) {
       throw new Error(`Duplicate board id "${rawBoard.id}". Board IDs must be unique.`);
     }
 
-    const dbEntry = getBoardDatabaseEntry(rawBoard.template);
     const resolvedKind =
       rawBoard.kind !== "module" || !dbEntry ? rawBoard.kind : (dbEntry.spec.kind ?? rawBoard.kind);
     const resolvedVisual =
@@ -528,6 +537,13 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       pins: boardPins,
     };
 
+    for (const source of getPartPowerSources(normalizedBoard)) {
+      const pin = boardPins.find(pin => pin.id === source.pinId);
+      if (!pin) throw new Error(`Power source on ${normalizedBoard.kind} references missing terminal ${source.pinId}`);
+      if (!Number.isFinite(source.voltageV)) throw new Error(`Invalid power source voltage on ${normalizedBoard.kind}`);
+      pin.voltage = { min: source.voltageV, max: source.voltageV, raw: `${source.voltageV}V` };
+    }
+
     boards.push(normalizedBoard);
     boardMap.set(normalizedBoard.id, normalizedBoard);
   }
@@ -628,10 +644,10 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       for (const g of rawWire.groups) addGroup(g);
     } else {
       if (isPower) addGroup("Power");
-      if (fromBoard.kind !== "mcu" && fromBoard.kind !== "rail") {
+      if (!isPartController(fromBoard) && fromBoard.kind !== "rail") {
         addGroup(fromBoard.name);
       }
-      if (toBoard.kind !== "mcu" && toBoard.kind !== "rail") {
+      if (!isPartController(toBoard) && toBoard.kind !== "rail") {
         addGroup(toBoard.name);
       }
     }

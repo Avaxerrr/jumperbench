@@ -1,9 +1,17 @@
 import { getPsuChannel } from "../powerSupply.js";
-import { registerBoardSilhouette } from "./registry.js";
+import { registerBoardSilhouette, boardConnector as connector } from "./registry.js";
 
 export function registerPowerSupplySilhouette(): void {
   registerBoardSilhouette({
-    id: "bench-psu", label: "Bench Power Supply", priority: 40,
+    id: "bench-psu",
+    connectors: pb => {
+      const { x, y, width: w, height: h } = pb.rect;
+      const cx = x + w / 2;
+      return pb.pins.filter((p) => ["USB", "DC_OUT", "V5", "GND"].includes(p.pin.id)).map((p) => ({
+        ...connector(p.pin.id, p.x, p.y, p.pin.id === "USB" ? 32 : p.pin.id === "DC_OUT" ? 26 : 20, p.pin.id === "USB" ? 18 : 20,
+          p.pin.id === "USB" ? "usb-a" : p.pin.id === "DC_OUT" ? "barrel" : "binding-post"), side: "right" as const,
+      }));
+    }, label: "Bench Power Supply", priority: 40,
     proportions: { width: 310, minHeight: 290, pinPitch: 54 },
     match: (board) => board.kind === "psu" && board.props?.benchPsu === true,
     style: () => ({ darkSurface: true, headerText: "#F8FAFC", badgeBg: "#334155", badgeText: "#F8FAFC", pinLabelColor: "#F8FAFC" }),

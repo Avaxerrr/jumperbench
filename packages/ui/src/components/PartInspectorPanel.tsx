@@ -1,19 +1,9 @@
+import { PartSimulationControls } from "./PartSimulationControls.js";
+import { DynamicPowerBudgetCard } from "./PowerBudgetCard.js";
+import { ComponentPropertyFields } from "./ComponentPropertyFields.js";
+import { getComponentPropertyPatch, hasPartControl, isPartGpioPin } from "@jumperbench/core";
 import { useEffect, useState } from "preact/hooks";
-import type {
-  BoardKind,
-  BoardSizeMode,
-  BoardVisual,
-  ComponentPropsMap,
-  ComputedDiagram,
-  GpioDriveMode,
-  MultimeterReading,
-  NormalizedBoard,
-  PinRole,
-  PinSide,
-  PowerBudgetReport,
-  SimulationInputState,
-  SimulationResult,
-} from "@jumperbench/core";
+import type { BoardKind, BoardSizeMode, BoardVisual, ComponentPropsMap, ComputedDiagram, GpioDriveMode, MultimeterReading, NormalizedBoard, PinRole, PinSide, SimulationInputState, SimulationResult } from "@jumperbench/core";
 import {
   LED_COLOR_PRESETS,
   canSwapComponentPolarity,
@@ -36,33 +26,8 @@ import {
   resolveComponentProps,
   resolveLedColorPalette,
 } from "@jumperbench/core";
-import {
-  IconAlertTriangle,
-  IconBookmarkPlus,
-  IconFlipHorizontal,
-  IconHelpCircle,
-  IconLocate,
-  IconPencil,
-  IconPin,
-  IconPlus,
-  IconRotateCcw,
-  IconSliders,
-  IconTrash,
-  IconX,
-  IconZap,
-  PartKindIcon,
-} from "./Icons.js";
+import { IconAlertTriangle, IconBookmarkPlus, IconFlipHorizontal, IconHelpCircle, IconLocate, IconPencil, IconPin, IconPlus, IconRotateCcw, IconSliders, IconTrash, IconX, PartKindIcon } from "./Icons.js";
 import { ThemedNumberInput, ThemedSelect } from "./FormControls.js";
-
-const RESISTOR_QUICK_PRESETS: Array<{ label: string; ohms: number }> = [
-  { label: "220Ω", ohms: 220 },
-  { label: "330Ω", ohms: 330 },
-  { label: "1kΩ", ohms: 1000 },
-  { label: "4.7kΩ", ohms: 4700 },
-  { label: "10kΩ", ohms: 10000 },
-];
-
-const VOLTAGE_QUICK_PRESETS = [3.3, 5, 9, 12];
 
 function pinRoleDotColor(role: PinRole): string {
   if (role === "power_5v" || role === "power_vin" || role === "power_vcc") return "#EF4444";
@@ -76,163 +41,7 @@ function pinRoleDotColor(role: PinRole): string {
   return "#3B82F6";
 }
 
-export function DynamicPowerBudgetCard({
-  budget,
-  simPowered,
-  simulation,
-  onFocusBoard,
-}: {
-  budget: PowerBudgetReport;
-  simPowered: boolean;
-  simulation: SimulationResult | null;
-  onFocusBoard?: (boardId: string) => void;
-}) {
-  const estLabel =
-    budget.totalTypicalMa > 0 || budget.totalPeakMa > 0
-      ? budget.totalTypicalMa === budget.totalPeakMa
-        ? `Est. ${budget.totalTypicalMa} mA`
-        : `Est. ${budget.totalTypicalMa}–${budget.totalPeakMa} mA`
-      : null;
 
-  return (
-    <div class="jb-insp-card">
-      <div class="jb-insp-card-head">
-        <span class="jb-popover-section-title" style={{ marginBottom: 0 }}>
-          Power Summary
-        </span>
-        <strong
-          style={{ fontFamily: "var(--jb-mono)", fontSize: "12px" }}
-          class={
-            simulation?.shortCircuit
-              ? "jb-text-danger"
-              : simPowered
-                ? "jb-text-success"
-                : ""
-          }
-        >
-          {simPowered && simulation
-            ? simulation.shortCircuit
-              ? "SHORT!"
-              : `${simulation.totalCurrentMa.toFixed(1)} mA live`
-            : "Power OFF"}
-        </strong>
-      </div>
-
-      {/* Active Power Sources + Datasheet Estimate */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "6px",
-          flexWrap: "wrap",
-        }}
-      >
-        <div class="jb-insp-sources" style={{ flex: 1, minWidth: 0 }}>
-          {budget.activeSources.length > 0 ? (
-            budget.activeSources.map((src) => (
-              <button
-                key={`${src.boardId}-${src.kind}`}
-                type="button"
-                class="jb-insp-source-chip"
-                onClick={() => onFocusBoard?.(src.boardId)}
-                title={`Power source: ${src.name} (${src.voltageLabel}, max ~${src.maxMa} mA). Click to locate.`}
-              >
-                <IconZap size={10} style={{ color: "#10B981" }} />
-                <span class="jb-insp-source-name">{src.name}</span>
-                <span class="jb-insp-source-meta">{src.voltageLabel}</span>
-              </button>
-            ))
-          ) : (
-            <span class="jb-insp-muted-note">
-              No active supply — enable an output or add a bench PSU or battery.
-            </span>
-          )}
-        </div>
-        {estLabel && (
-          <span
-            style={{
-              fontFamily: "var(--jb-mono)",
-              fontSize: "10.5px",
-              color: "var(--jb-text-subtle)",
-              whiteSpace: "nowrap",
-            }}
-            title="Estimated typical–peak draw from component datasheets"
-          >
-            {estLabel}
-          </span>
-        )}
-      </div>
-
-      {/* Per-rail dynamic utilization bars */}
-      {budget.rails.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "5px", paddingTop: "2px" }}>
-          {budget.rails.map((rail) => {
-            const pct = Math.min(100, Math.round((rail.loadPeakMa / Math.max(1, rail.limitMa)) * 100));
-            const barColor = rail.overloadedTypical
-              ? "#DC2626"
-              : rail.overloadedPeak
-                ? "#D97706"
-                : "#10B981";
-            return (
-              <div
-                key={`${rail.sourceBoardId}-${rail.railLabel}`}
-                style={{ display: "flex", flexDirection: "column", gap: "3px" }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
-                  <span
-                    style={{
-                      fontWeight: 550,
-                      color: "var(--jb-text-muted)",
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {rail.sourceName} · {rail.railLabel}
-                  </span>
-                  <span
-                    style={{
-                      fontFamily: "var(--jb-mono)",
-                      fontWeight: 700,
-                      flexShrink: 0,
-                      color: rail.overloadedTypical
-                        ? "var(--jb-danger-text)"
-                        : rail.overloadedPeak
-                          ? "var(--jb-warn-text)"
-                          : "var(--jb-text-subtle)",
-                    }}
-                  >
-                    {rail.loadPeakMa} / {rail.limitMa} mA
-                  </span>
-                </div>
-                <div
-                  style={{
-                    height: "3.5px",
-                    borderRadius: "999px",
-                    background: "var(--jb-border)",
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${pct}%`,
-                      height: "100%",
-                      background: barColor,
-                      borderRadius: "999px",
-                      transition: "width 0.16s ease",
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export interface PartInspectorPanelProps {
   computed: ComputedDiagram;
@@ -331,23 +140,13 @@ export function PartInspectorPanel({
     }
   }, [selectedBoard?.name, selectedBoard?.subtitle]);
 
-  const budget = computePowerBudget(computed.diagram, {
-    mcuUsbPower: simInput.mcuUsbPower,
-    requireExplicitPowerSource: simInput.requireExplicitPowerSource,
-  });
-
-  // Global interactive simulation controls (knobs & switches across the bench)
-  const potBoards = computed.boards.filter((pb) => pb.board.kind === "potentiometer");
-  const switchBoards = computed.boards.filter(
-    (pb) => pb.board.kind === "button" || pb.board.kind === "switch",
-  );
-  const hasGlobalControls = potBoards.length > 0 || switchBoards.length > 0;
+  const budget = computePowerBudget(computed.diagram, simInput);
 
   const kindOptions = getComponentKindOptions();
   const silhouetteOptions = getBoardSilhouetteOptions();
 
   const renderSelectedPartCard = (board: NormalizedBoard) => {
-    const guide = getComponentGuide(board.kind);
+    const guide = getComponentGuide(board);
     const compProps = resolveComponentProps(board);
     const canSwapPolarity = canSwapComponentPolarity(board);
     const canFlipPins = canFlipBoardPins(board);
@@ -365,7 +164,7 @@ export function PartInspectorPanel({
         overrides?.value !== undefined
           ? overrides.value
           : guide
-            ? formatValueFromProps(board.kind, nextProps, board.value ?? "")
+            ? formatValueFromProps(board, nextProps, board.value ?? "")
             : board.value ?? "";
       onEditBoardInline(board.id, {
         props: nextProps,
@@ -377,17 +176,7 @@ export function PartInspectorPanel({
 
     const updateSingleProp = (key: string, nextVal: string | number | boolean) => {
       const nextProps = { ...compProps, [key]: nextVal };
-      const overrides: { value?: string; voltage?: string; polarized?: boolean } = {};
-      if (board.kind === "capacitor" && key === "capType") {
-        overrides.polarized = nextVal === "electrolytic";
-      }
-      if (
-        (board.kind === "battery" && key === "nominalVoltageV") ||
-        ((board.kind === "psu" || board.kind === "regulator") && key === "outputVoltageV")
-      ) {
-        const num = Number(nextVal);
-        if (Number.isFinite(num) && num > 0) overrides.voltage = `${num}V`;
-      }
+      const overrides = getComponentPropertyPatch(board, nextProps);
       commitPropChange(nextProps, overrides);
     };
 
@@ -408,19 +197,9 @@ export function PartInspectorPanel({
     };
 
     const wiredMcuGpioPins =
-      board.kind === "mcu"
+      hasPartControl(board, "gpio")
         ? board.pins.filter((p) => {
-            if (
-              p.role === "gnd" ||
-              p.role === "power_3v3" ||
-              p.role === "power_5v" ||
-              p.role === "power_vin" ||
-              p.role === "power_vcc" ||
-              p.role === "usb_power" ||
-              p.role === "barrel_power"
-            ) {
-              return false;
-            }
+            if (!isPartGpioPin(board, p)) return false;
             return computed.wires.some(
               (w) => w.wire.fromRef === p.ref || w.wire.toRef === p.ref,
             );
@@ -428,14 +207,8 @@ export function PartInspectorPanel({
         : [];
 
     const allProps = guide?.properties ?? [];
-    const primaryProps = isBenchPsu(board) ? [] :
-      board.kind === "resistor"
-        ? allProps.filter((p) => p.key === "resistanceOhms")
-        : allProps;
-    const secondaryProps =
-      board.kind === "resistor"
-        ? allProps.filter((p) => p.key !== "resistanceOhms")
-        : [];
+    const primaryProps = isBenchPsu(board) ? [] : allProps.filter(p => !p.advanced);
+    const secondaryProps = isBenchPsu(board) ? [] : allProps.filter(p => p.advanced);
 
     const isSimDanger =
       simState &&
@@ -464,7 +237,7 @@ export function PartInspectorPanel({
         <div class="jb-insp-card-head">
           <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
             <span style={{ color: "var(--jb-accent-text)", display: "inline-flex", flexShrink: 0 }}>
-              <PartKindIcon kind={board.kind} size={13} />
+              <PartKindIcon kind={board.kind} part={board} size={13} />
             </span>
             <span
               class="jb-popover-section-title"
@@ -550,7 +323,7 @@ export function PartInspectorPanel({
             {/* Compact inline Live Status strip (only when Power ON) */}
             {simPowered && simState && (() => {
               const statusLabel =
-                board.kind === "button" || board.kind === "switch"
+                hasPartControl(board, "switch")
                   ? simState.active
                     ? "ON (CLOSED)"
                     : "OFF (OPEN)"
@@ -565,7 +338,7 @@ export function PartInspectorPanel({
                 metricsText ||
                 (simState.detail &&
                 simState.detail.trim().toUpperCase() !== simState.status.trim().toUpperCase() &&
-                !(board.kind === "button" || board.kind === "switch")
+                !(hasPartControl(board, "switch"))
                   ? simState.detail
                   : "");
               return (
@@ -611,14 +384,14 @@ export function PartInspectorPanel({
               <button type="button" class="jb-btn jb-btn-ghost"
                 onClick={() => {
                   onEditBoardInline(board.id, getDefaultComponentSettings(board));
-                  if (board.kind === "potentiometer") onSetSimPotPosition(board.id, 0.5);
+                  if (hasPartControl(board, "potentiometer")) onSetSimPotPosition(board.id, 0.5);
                 }}
                 title="Restore default electrical values for this component. Keep its name, placement and wiring."
                 aria-label="Reset component to defaults">
                 <IconRotateCcw size={13} /> Reset to defaults
               </button>
             )}
-            {board.kind === "led" && (() => {
+            {hasPartControl(board, "ledColor") && (() => {
               const currentColor = String(compProps.color ?? board.value ?? "Red");
               const resolvedLed = resolveLedColorPalette(currentColor, board.color);
               return (
@@ -702,87 +475,7 @@ export function PartInspectorPanel({
             {/* Primary Electrical Properties */}
             {primaryProps.length > 0 && (
               <div class="jb-insp-section">
-                {board.kind === "resistor" && (
-                  <div class="jb-insp-preset-row">
-                    {RESISTOR_QUICK_PRESETS.map((p) => {
-                      const active = Math.abs((Number(compProps.resistanceOhms) || 0) - p.ohms) < 0.5;
-                      return (
-                        <button
-                          key={p.label}
-                          type="button"
-                          class={`jb-insp-preset-btn ${active ? "jb-insp-preset-active" : ""}`}
-                          onClick={() => updateSingleProp("resistanceOhms", p.ohms)}
-                        >
-                          {p.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {(board.kind === "battery" || board.kind === "psu" || board.kind === "regulator") && (
-                  <div class="jb-insp-preset-row">
-                    {VOLTAGE_QUICK_PRESETS.map((v) => {
-                      const key = board.kind === "battery" ? "nominalVoltageV" : "outputVoltageV";
-                      const active = Math.abs((Number(compProps[key]) || 0) - v) < 0.05;
-                      return (
-                        <button
-                          key={v}
-                          type="button"
-                          class={`jb-insp-preset-btn ${active ? "jb-insp-preset-active" : ""}`}
-                          onClick={() => updateSingleProp(key, v)}
-                        >
-                          {v}V
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
-                  {primaryProps.map((propDef) => {
-                    const rawVal = compProps[propDef.key] ?? propDef.defaultValue;
-                    return (
-                      <div key={propDef.key} class="jb-field">
-                        <label class="jb-label">
-                          {propDef.label}
-                          {propDef.unit ? ` (${propDef.unit})` : ""}
-                        </label>
-                        {propDef.type === "number" ? (
-                          <ThemedNumberInput
-                            value={String(rawVal)}
-                            min={propDef.min ?? 0}
-                            max={propDef.max ?? 10_000_000}
-                            step={propDef.step ?? 1}
-                            unit={propDef.unit}
-                            ariaLabel={propDef.label}
-                            onChange={(val) => {
-                              const parsed = Number(val);
-                              if (Number.isFinite(parsed)) updateSingleProp(propDef.key, parsed);
-                            }}
-                          />
-                        ) : propDef.type === "select" && propDef.options ? (
-                          <ThemedSelect
-                            value={String(rawVal)}
-                            options={[...propDef.options]}
-                            ariaLabel={propDef.label}
-                            onChange={(v) => updateSingleProp(propDef.key, v)}
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            class="jb-input"
-                            value={String(rawVal)}
-                            placeholder={propDef.placeholder}
-                            onInput={(e) =>
-                              updateSingleProp(propDef.key, (e.target as HTMLInputElement).value)
-                            }
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                <ComponentPropertyFields properties={primaryProps} values={compProps} onChange={updateSingleProp} />
 
                 {board.kind === "resistor" && (() => {
                   const bands = decodeResistorBands(
@@ -830,42 +523,11 @@ export function PartInspectorPanel({
                       style={{ padding: "2px 0", fontSize: "11px" }}
                       onClick={() => setShowMoreProps((v) => !v)}
                     >
-                      {showMoreProps ? "▾ Hide tolerance & wattage" : "▸ Tolerance & wattage"}
+                      {showMoreProps ? "▾ Hide additional properties" : "▸ Additional properties"}
                     </button>
                     {showMoreProps && (
                       <div style={{ display: "flex", flexDirection: "column", gap: "7px", marginTop: "6px" }}>
-                        {secondaryProps.map((propDef) => {
-                          const rawVal = compProps[propDef.key] ?? propDef.defaultValue;
-                          return (
-                            <div key={propDef.key} class="jb-field">
-                              <label class="jb-label">
-                                {propDef.label}
-                                {propDef.unit ? ` (${propDef.unit})` : ""}
-                              </label>
-                              {propDef.type === "select" && propDef.options ? (
-                                <ThemedSelect
-                                  value={String(rawVal)}
-                                  options={[...propDef.options]}
-                                  ariaLabel={propDef.label}
-                                  onChange={(v) => updateSingleProp(propDef.key, v)}
-                                />
-                              ) : (
-                                <ThemedNumberInput
-                                  value={String(rawVal)}
-                                  min={propDef.min ?? 0}
-                                  max={propDef.max ?? 10_000_000}
-                                  step={propDef.step ?? 1}
-                                  unit={propDef.unit}
-                                  ariaLabel={propDef.label}
-                                  onChange={(val) => {
-                                    const parsed = Number(val);
-                                    if (Number.isFinite(parsed)) updateSingleProp(propDef.key, parsed);
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
+                        <ComponentPropertyFields properties={secondaryProps} values={compProps} onChange={updateSingleProp} />
                       </div>
                     )}
                   </div>
@@ -1207,89 +869,8 @@ export function PartInspectorPanel({
         onFocusBoard={onFocusBoard}
       />
 
-      {/* 2. Global Interactive Controls (Knobs & Switches — right below Power Summary!) */}
-      {hasGlobalControls && (
-        <div class="jb-insp-card">
-          <div class="jb-insp-card-head">
-            <span class="jb-popover-section-title" style={{ marginBottom: 0 }}>
-              Interactive Controls
-            </span>
-            <button
-              type="button"
-              class="jb-btn jb-btn-ghost jb-btn-sm"
-              style={{ padding: "2px 6px" }}
-              onClick={onResetSimControls}
-              title="Reset knobs, switches, and GPIO outputs"
-            >
-              <IconRotateCcw size={11} />
-              <span>Reset</span>
-            </button>
-          </div>
-
-          {potBoards.map((pb) => {
-            const pos = simInput.potPosition[pb.board.id] ?? 0.5;
-            const wiperPin = pb.board.pins.find((p) =>
-              /wiper|out|mid|w/i.test(`${p.id} ${p.label}`),
-            );
-            const wiperV =
-              simPowered && wiperPin ? simulation?.pinVoltages[wiperPin.ref] : null;
-            return (
-              <div key={`pot-${pb.board.id}`} style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px" }}>
-                  <span style={{ fontWeight: 600 }}>{pb.board.name} (Knob)</span>
-                  <span style={{ fontFamily: "var(--jb-mono)", color: "var(--jb-text-muted)" }}>
-                    {Math.round(pos * 100)}%
-                    {wiperV !== null && wiperV !== undefined ? ` · ${wiperV.toFixed(2)}V` : ""}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={Math.round(pos * 100)}
-                  style={{ width: "100%", accentColor: "#10B981", cursor: "pointer" }}
-                  onInput={(e) =>
-                    onSetSimPotPosition(
-                      pb.board.id,
-                      Number((e.target as HTMLInputElement).value) / 100,
-                    )
-                  }
-                />
-              </div>
-            );
-          })}
-
-          {switchBoards.map((pb) => {
-            const closed = Boolean(simInput.switchClosed[pb.board.id]);
-            return (
-              <div
-                key={`sw-${pb.board.id}`}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "6px",
-                  fontSize: "11.5px",
-                }}
-              >
-                <span style={{ fontWeight: 600 }}>{pb.board.name}</span>
-                <button
-                  type="button"
-                  class={`jb-insp-mini-pill ${closed ? "jb-insp-mini-pill-on" : ""}`}
-                  onClick={() => onToggleSimSwitch(pb.board.id)}
-                  title={
-                    closed
-                      ? "Switch is ON (Closed contacts — current can flow)"
-                      : "Switch is OFF (Open contacts — circuit broken)"
-                  }
-                >
-                  <span>{closed ? "ON (Closed)" : "OFF (Open)"}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <PartSimulationControls computed={computed} simInput={simInput} simPowered={simPowered} simulation={simulation}
+        onResetSimControls={onResetSimControls} onToggleSimSwitch={onToggleSimSwitch} onSetSimPotPosition={onSetSimPotPosition} />
 
       {/* 3. Live Fault Alerts (only when Power ON and faults exist) */}
       {simPowered && simulation && simulation.alerts.length > 0 && (

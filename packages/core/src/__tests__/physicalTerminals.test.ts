@@ -32,8 +32,9 @@ describe("servo and polarized package terminals", () => {
 describe("three-lead component contacts", () => {
   for (const id of ["transistor-npn", "mosfet-n", "regulator-3v3", "potentiometer-10k"]) {
     const model = catalog.find((item) => item.templateId === id)!;
+    const firstPin = Object.values(model.spec.pins!).flat()[0]!;
     const spec: WiringSpecInput = { title: "Terminal routing", boards: [{ ...model.spec, id: "part" }, { id: "r", kind: "resistor" }],
-      wires: [{ from: `part.${Object.values(model.spec.pins!).flat()[0]!.id}`, to: "r.A" }] };
+      wires: [{ from: `part.${(typeof firstPin === "string" ? firstPin : firstPin.id)}`, to: "r.A" }] };
     it(`${id}: moving the body reroutes wires to the three bottom contacts`, () => {
       const computed = computeDiagram(normalizeWiringSpec(spec), { boardPositionOverrides: { part: { x: -120, y: 240 } } });
       const part = computed.boards.find((board) => board.board.id === "part")!;

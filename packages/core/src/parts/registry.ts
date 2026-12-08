@@ -1,0 +1,106 @@
+import type { BoardKind, BoardSpec, NormalizedBoard } from "../schema.js";
+import type { ComponentDefinition, ComponentTemplate } from "./types.js";
+import { BUILTIN_PARTS } from "./builtins.js";
+import { listBoardDatabaseEntries, getBoardDatabaseEntry } from "../boardDatabase.js";
+export type CustomComponentDefinition = ComponentDefinition;
+const definitions = new Map<string, ComponentDefinition>(BUILTIN_PARTS.map(def => [def.kind, def]));
+const variants = new Map<string, ComponentTemplate>();
+export const BUILTIN_BOARD_KIND_OPTIONS = BUILTIN_PARTS.map(def => ({ value: def.kind, label: def.label }));
+export const COMPONENT_TEMPLATES: readonly ComponentTemplate[] = BUILTIN_PARTS.flatMap(def => def.templates ?? []);
+export const DEFAULT_PINS_BY_KIND: Partial<Record<BoardKind, BoardSpec["pins"]>> = Object.fromEntries(BUILTIN_PARTS.filter(d => d.defaultPins).map(d => [d.kind, d.defaultPins]));
+export const FRAMELESS_COMPONENT_KINDS = new Set<BoardKind>(BUILTIN_PARTS.filter(d => d.frameless).map(d => d.kind));
+export const COMPACT_COMPONENT_KINDS = FRAMELESS_COMPONENT_KINDS;
+/** Call before normalizing circuits. Built-ins use the same definitions in UI and server. */
+export function registerComponent(def: ComponentDefinition, options: {
+    replace?: boolean;
+} = {}): void {
+    if (!def.kind.trim() || !def.label.trim())
+        throw new Error("Component kind and label are required");
+    if (definitions.has(def.kind) && !options.replace)
+        throw new Error(`Component kind already registered: ${def.kind}`);
+    const seen = new Set<string>();
+    const otherIds = new Set([...definitions.values()].filter(d => d.kind !== def.kind).flatMap(d => (d.templates ?? []).map(t => t.templateId)));
+    for (const t of def.templates ?? []) {
+        if (!t.templateId.trim() || seen.has(t.templateId) || otherIds.has(t.templateId) || variants.has(t.templateId))
+            throw new Error(`Duplicate or empty template ID: ${t.templateId}`);
+        seen.add(t.templateId);
+    }
+    definitions.set(def.kind, def);
+    if (def.frameless)
+        FRAMELESS_COMPONENT_KINDS.add(def.kind);
+    else
+        FRAMELESS_COMPONENT_KINDS.delete(def.kind);
+}
+export function registerComponentTemplate(template: ComponentTemplate): void {
+    if (getAllComponentTemplates().some(t => t.templateId === template.templateId))
+        throw new Error(`Template ID already registered: ${template.templateId}`);
+    if (!template.templateId.trim())
+        throw new Error("Template ID is required");
+    variants.set(template.templateId, template);
+}
+export function getComponentDefinition(kind: string): ComponentDefinition | undefined { return definitions.get(kind); }
+/** Retained for consumers of the original extension API. */
+export const getCustomComponent = getComponentDefinition;
+export function listComponentDefinitions(): ComponentDefinition[] { return [...definitions.values()]; }
+export function getComponentKindOptions() { return listComponentDefinitions().map(d => ({ value: d.kind, label: d.label })); }
+export function getDefaultPinsForKind(kind: BoardKind): BoardSpec["pins"] | undefined { return definitions.get(kind)?.defaultPins; }
+export function isFramelessComponentKind(kind: BoardKind): boolean { return definitions.get(kind)?.frameless === true; }
+export const isCompactComponentKind = isFramelessComponentKind;
+/** One catalog for Add Part, Quick Add, exports and MCP. Keep historical template IDs. */
+export function getAllComponentTemplates(): ComponentTemplate[] {
+    const items = [...definitions.values()].flatMap(def => def.templates ?? []).concat([...variants.values()]);
+    const represented = new Set(items.map(t => t.spec.template).filter(Boolean));
+    for (const entry of listBoardDatabaseEntries()) {
+        if (represented.has(entry.id))
+            continue;
+        items.push({ templateId: entry.id, category: definitions.get(entry.spec.kind ?? "module")?.category ?? "module",
+            label: entry.spec.name ?? entry.model, shortDesc: `${entry.manufacturer} · ${entry.spec.subtitle ?? entry.model}`,
+            spec: { ...entry.spec, template: entry.id } });
+    }
+    return items;
+}
+export function getPartSearchText(item: ComponentTemplate): string {
+    const db = getBoardDatabaseEntry(item.spec.template);
+    return [item.templateId, item.category, item.label, item.shortDesc, item.spec.kind, item.spec.value,
+        item.spec.template, item.spec.subtitle, db?.manufacturer, db?.model, db?.revision, db?.sku].filter(Boolean).join(" ").toLowerCase();
+}
+export function searchComponentTemplates(query = ""): ComponentTemplate[] {
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return getAllComponentTemplates().filter(item => terms.every(term => getPartSearchText(item).includes(term)));
+}
+export function getPartDefinition(board: Pick<NormalizedBoard, "kind" | "template">): ComponentDefinition | undefined {
+    const base = definitions.get(board.kind);
+    const overrides = getBoardDatabaseEntry(board.template)?.definition;
+    return overrides ? { ...base, kind: board.kind, label: base?.label ?? board.kind, ...overrides,
+        controls: { ...base?.controls, ...overrides.controls },
+        terminals: { ...base?.terminals, ...overrides.terminals },
+        power: { ...base?.power, ...overrides.power },
+    } : base;
+}
+export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "template">) {
+    const def = getPartDefinition(board);
+    const database = getBoardDatabaseEntry(board.template);
+    return { wiring: true, artwork: Boolean(def?.renderGlyph || database?.spec.visual),
+        properties: Boolean(def?.guide?.properties.length), trace: def?.trace ? "internal" : "wires-only",
+        simulation: getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : database?.electrical ? "supply-load" : "unsupported",
+        controls: def?.controls ?? {}, hardwareAdapter: database?.hardware?.adapterId ?? null } as const;
+}
+export function hasPartControl(board: string | Pick<NormalizedBoard, "kind" | "template">, control: keyof NonNullable<ComponentDefinition["controls"]>): boolean {
+    return (typeof board === "string" ? definitions.get(board) : getPartDefinition(board))?.controls?.[control] === true;
+}
+export function getPartSimulation(board: Pick<NormalizedBoard, "kind" | "template">) {
+    return getBoardDatabaseEntry(board.template)?.simulation ?? getPartDefinition(board)?.simulation;
+}
+
+export function getPartPowerSources(board: NormalizedBoard) {
+    return getPartDefinition(board)?.power?.sources?.(board) ?? [];
+}
+export function isPartGpioPin(board: Pick<NormalizedBoard, "kind" | "template">, pin: { role: string; unused?: boolean }): boolean {
+    return hasPartControl(board, "gpio") && !pin.unused && pin.role !== "gnd" && !pin.role.startsWith("power_") &&
+        pin.role !== "usb_power" && pin.role !== "barrel_power";
+}
+
+/** One identity rule for built-ins, registered families and manufacturer board records. */
+export function isPartController(board: Pick<NormalizedBoard, "kind" | "template">): boolean {
+    return getPartDefinition(board)?.controller ?? (board.kind === "mcu" || getBoardDatabaseEntry(board.template)?.firmware !== undefined);
+}

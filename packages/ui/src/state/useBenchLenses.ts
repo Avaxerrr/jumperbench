@@ -1,18 +1,7 @@
+import { useSimulationInput } from "./useSimulationInput.js";
 import { useCallback, useMemo, useState } from "preact/hooks";
-import type {
-  ComputedDiagram,
-  GpioDriveMode,
-  MultimeterReading,
-  SimulationInputState,
-  SimulationResult,
-} from "@jumperbench/core";
-import {
-  DEFAULT_SIMULATION_INPUT,
-  isMcuUsbPowered,
-  measureMultimeter,
-  simulateDiagram,
-  traceElectricalNet,
-} from "@jumperbench/core";
+import type { ComputedDiagram, MultimeterReading, SimulationResult } from "@jumperbench/core";
+import { measureMultimeter, simulateDiagram, traceElectricalNet } from "@jumperbench/core";
 
 export type BenchLens = "workbench" | "build";
 
@@ -42,11 +31,7 @@ export function useBenchLenses({
   const [traceMode, setTraceModeState] = useState<boolean>(false);
   const [tracedPinRef, setTracedPinRef] = useState<string | null>(null);
   const [traceThroughPassives, setTraceThroughPassives] = useState<boolean>(true);
-  const [simInput, setSimInput] = useState<SimulationInputState>(() => ({
-    ...DEFAULT_SIMULATION_INPUT,
-    powered: false,
-    requireExplicitPowerSource: true,
-  }));
+  const { simInput, toggleSimPower, toggleSimSwitch, setSimPotPosition, cycleSimGpio, setSimGpioDrive, toggleSimMcuUsb, resetSimulationInput } = useSimulationInput(computed);
   const [probeMode, setProbeModeState] = useState<boolean>(false);
   const [probeRedPin, setProbeRedPin] = useState<string | null>(null);
   const [probeBlackPin, setProbeBlackPin] = useState<string | null>(null);
@@ -126,70 +111,6 @@ export function useBenchLenses({
     return simulateDiagram(computed.diagram, simInput);
   }, [computed, simActive, simInput]);
 
-  const toggleSimPower = useCallback(() => {
-    setSimInput((prev) => ({ ...prev, powered: !prev.powered }));
-  }, []);
-
-  const toggleSimSwitch = useCallback((boardId: string) => {
-    setSimInput((prev) => ({
-      ...prev,
-      switchClosed: {
-        ...prev.switchClosed,
-        [boardId]: !prev.switchClosed[boardId],
-      },
-    }));
-  }, []);
-
-  const setSimPotPosition = useCallback((boardId: string, pos: number) => {
-    const clamped = Math.max(0, Math.min(1, pos));
-    setSimInput((prev) => ({
-      ...prev,
-      potPosition: {
-        ...prev.potPosition,
-        [boardId]: clamped,
-      },
-    }));
-  }, []);
-
-  const cycleSimGpio = useCallback((pinRef: string) => {
-    setSimInput((prev) => {
-      const curr = prev.gpioDrive[pinRef];
-      const nextDrive = { ...prev.gpioDrive };
-      if (!curr) nextDrive[pinRef] = "high";
-      else if (curr === "high") nextDrive[pinRef] = "low";
-      else delete nextDrive[pinRef];
-      return { ...prev, gpioDrive: nextDrive };
-    });
-  }, []);
-
-  const setSimGpioDrive = useCallback((pinRef: string, drive: GpioDriveMode | null) => {
-    setSimInput((prev) => {
-      const nextDrive = { ...prev.gpioDrive };
-      if (!drive) delete nextDrive[pinRef];
-      else nextDrive[pinRef] = drive;
-      return { ...prev, gpioDrive: nextDrive };
-    });
-  }, []);
-
-  const toggleSimMcuUsb = useCallback(
-    (boardId: string) => {
-      if (!computed) return;
-      const board = computed.diagram.boardMap.get(boardId);
-      if (!board) return;
-      setSimInput((prev) => {
-        const curr = isMcuUsbPowered(computed.diagram, board, prev);
-        return {
-          ...prev,
-          mcuUsbPower: {
-            ...(prev.mcuUsbPower ?? {}),
-            [boardId]: !curr,
-          },
-        };
-      });
-    },
-    [computed],
-  );
-
   const toggleProbeMode = useCallback(() => {
     setProbeModeState((prev) => {
       const next = !prev;
@@ -242,14 +163,10 @@ export function useBenchLenses({
   }, [computed, lens, probeBlackPin, probeRedPin, simInput, simulation]);
 
   const resetSimControls = useCallback(() => {
-    setSimInput((prev) => ({
-      ...DEFAULT_SIMULATION_INPUT,
-      powered: prev.powered,
-      requireExplicitPowerSource: true,
-    }));
+    resetSimulationInput();
     setProbeRedPin(null);
     setProbeBlackPin(null);
-  }, []);
+  }, [resetSimulationInput]);
 
   return {
     lens,

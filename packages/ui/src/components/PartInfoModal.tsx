@@ -30,7 +30,7 @@ export function PartInfoModal({
   }, [onClose]);
 
   const props = resolveComponentProps(board);
-  const summaryValue = formatValueFromProps(board.kind, props, board.value ?? "");
+  const summaryValue = formatValueFromProps(board, props, board.value ?? "");
 
   // Live calculations tailored to specific component kinds
   const resistorBands =
@@ -69,7 +69,7 @@ export function PartInfoModal({
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
             <div class="jb-part-icon-box" style={{ width: "30px", height: "30px" }}>
-              <PartKindIcon kind={board.kind} size={15} />
+              <PartKindIcon kind={board.kind} part={board} size={15} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: "13.5px" }}>

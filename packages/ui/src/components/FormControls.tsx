@@ -204,10 +204,16 @@ export function ThemedNumberInput({
         class="jb-num-input"
         min={min}
         max={max}
-        step={step}
+        step="any"
         value={value}
         aria-label={ariaLabel}
         onInput={(e) => onChange((e.target as HTMLInputElement).value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            event.preventDefault();
+            adjust(event.key === "ArrowUp" ? step : -step);
+          }
+        }}
       />
       {unit && <span class="jb-num-unit">{unit}</span>}
       <button

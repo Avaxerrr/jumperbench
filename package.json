@@ -27,7 +27,10 @@
     "build:server": "npm run build -w jumperbench",
     "dev:ui": "npm run dev -w @jumperbench/ui",
     "typecheck": "npm run typecheck -w @jumperbench/core && npm run typecheck -w @jumperbench/ui && npm run typecheck -w jumperbench",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:mcp": "npm run build && node scripts/test-mcp-protocol.mjs",
+    "test:components": "npm run build:core && node scripts/test-component-stress.mjs",
+    "validate:parts": "npm run build:core && node scripts/validate-parts.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",

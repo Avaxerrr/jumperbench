@@ -3,7 +3,7 @@ import type { BoardSpec, Point, SavedLibraryItem } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
   getPartCategoryLabel,
-  listBoardDatabaseEntries,
+  getPartSearchText,
   resolvePartCategory,
 } from "@jumperbench/core";
 import {
@@ -85,37 +85,12 @@ export function QuickAddPopover({
       });
     }
 
-    const seenTemplates = new Set<string>();
-    for (const rec of listBoardDatabaseEntries()) {
-      seenTemplates.add(rec.id);
-      const boardName = rec.spec.name ?? rec.model;
-      const boardKind = rec.spec.kind ?? "module";
-      const voltageLabel = rec.spec.voltage ? ` · ${rec.spec.voltage}` : "";
-      items.push({
-        key: `db:${rec.id}`,
-        label: boardName,
-        sublabel: `${rec.manufacturer}${voltageLabel}`,
-        kind: boardKind,
-        searchText: `${rec.id} ${boardName} ${rec.manufacturer} ${rec.model} ${rec.revision} ${rec.sku ?? ""} ${rec.spec.subtitle ?? ""} ${boardKind}`.toLowerCase(),
-        spec: {
-          template: rec.id,
-          name: boardName,
-          kind: boardKind,
-        },
-      });
-    }
-
     for (const tpl of getAllComponentTemplates()) {
-      if (tpl.spec.template && seenTemplates.has(tpl.spec.template)) continue;
-      const cat = resolvePartCategory(tpl.category, tpl.spec.kind);
-      const catLabel = getPartCategoryLabel(cat);
+      const category = getPartCategoryLabel(resolvePartCategory(tpl.category, tpl.spec.kind));
       items.push({
-        key: `cmp:${tpl.templateId}`,
-        label: tpl.label,
-        sublabel: catLabel,
-        kind: tpl.spec.kind ?? "custom",
-        searchText: `${tpl.templateId} ${tpl.label} ${cat} ${catLabel} ${tpl.spec.kind ?? ""} ${tpl.spec.value ?? ""}`.toLowerCase(),
-        spec: { ...tpl.spec, catalogId: tpl.templateId },
+        key: tpl.spec.template ? `db:${tpl.spec.template}` : `cmp:${tpl.templateId}`,
+        label: tpl.label, sublabel: category, kind: tpl.spec.kind ?? "custom",
+        searchText: getPartSearchText(tpl), spec: { ...tpl.spec, catalogId: tpl.templateId },
       });
     }
 
@@ -235,7 +210,7 @@ export function QuickAddPopover({
                 {item.isLibrary ? (
                   <IconBookmark size={13} />
                 ) : (
-                  <PartKindIcon kind={item.kind} size={13} />
+                  <PartKindIcon kind={item.kind} part={item.spec} size={13} />
                 )}
                 <span class="jb-quickadd-row-title">{item.label}</span>
               </span>

@@ -1,3 +1,4 @@
+import { getPartDefinition } from "./parts/registry.js";
 import type {
   BoardKind,
   BoardSizeMode,
@@ -10,7 +11,7 @@ import type {
   WiringSpecInput,
 } from "./schema.js";
 import { getDefaultPinsForKind } from "./components.js";
-import { formatValueFromProps } from "./componentSpecs.js";
+import { formatValueFromProps, getComponentPropertyPatch, resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { normalizeWiringSpec, parsePinRef } from "./schema.js";
 import { canFlipBoardPins, canSwapComponentPolarity } from "./componentSettings.js";
@@ -188,6 +189,13 @@ export function updateBoardInSpec(
   const target = next.boards.find((b) => b.id === boardId);
   if (!target) return spec;
 
+  const kind = patch.kind ?? target.kind ?? getBoardDatabaseEntry(target.template)?.spec.kind ?? "module";
+  const definition = getPartDefinition({ kind, template: target.template });
+  const effective = normalizeWiringSpec({ title: next.title, boards: [{ ...target, kind }], wires: [] }).boards[0]!;
+  if (patch.props && Object.keys(patch.props).length > 0) {
+    patch = { ...getComponentPropertyPatch({ kind, template: target.template }, { ...resolveComponentProps(effective), ...patch.props }), ...patch };
+  }
+
   if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
   if (patch.subtitle !== undefined) target.subtitle = patch.subtitle.trim() || undefined;
   if (patch.kind !== undefined) target.kind = patch.kind;
@@ -201,28 +209,26 @@ export function updateBoardInSpec(
   }
   if (patch.voltage !== undefined) {
     target.voltage = patch.voltage.trim() || undefined;
-    // Source terminals must track the edited/reset output instead of retaining catalog voltages.
-    if (target.kind === "battery" || target.kind === "regulator" ||
-      (target.kind === "psu" && target.props?.benchPsu !== true)) {
+    // The family declares which output terminals follow its voltage setting.
+    if (definition?.voltagePins) {
       const pins = ensureBoardPins(target);
+      const outputs = new Set(definition.voltagePins(target).map(id => id.toUpperCase()));
       for (const side of ["left", "right", "top", "bottom"] as const) {
-        pins[side] = pins[side]?.map((rawPin) => {
-          const pin = toPinObject(rawPin);
-          const isOutput = target.kind === "battery" ? pin.id.toUpperCase() === "POS"
-            : target.kind === "regulator" ? ["OUT", "VOUT"].includes(pin.id.toUpperCase())
-              : pin.role?.startsWith("power_") && pin.role !== "power_vin";
-          return isOutput ? { ...pin, voltage: target.voltage } : rawPin;
+        pins[side] = pins[side]?.map(raw => {
+          const pin = toPinObject(raw);
+          return outputs.has(pin.id.toUpperCase()) ? { ...pin, voltage: target.voltage } : raw;
         });
       }
     }
   }
+
   if (patch.value !== undefined) target.value = patch.value.trim() || undefined;
   if (patch.props !== undefined) {
     if (Object.keys(patch.props).length > 0) {
       target.props = { ...(target.props ?? {}), ...patch.props };
       // Auto-sync compact `value` summary when props change and caller didn't pass an explicit value
       if (patch.value === undefined) {
-        const synced = formatValueFromProps(target.kind ?? "module", target.props, target.value ?? "");
+        const synced = formatValueFromProps({ kind, template: target.template }, resolveComponentProps({ ...effective, props: { ...effective.props, ...target.props } }), target.value ?? effective.value ?? "");
         if (synced) target.value = synced;
       }
     } else {

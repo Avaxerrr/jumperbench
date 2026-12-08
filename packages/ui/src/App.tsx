@@ -202,7 +202,7 @@ export function App() {
     ? computed.diagram.boardMap.get(infoBoardId) ?? null
     : null;
   const infoBoardProfile = infoBoard ? getBoardProfile(infoBoard) : null;
-  const infoPartGuide = infoBoard && !infoBoardProfile ? getComponentGuide(infoBoard.kind) : null;
+  const infoPartGuide = infoBoard && !infoBoardProfile ? getComponentGuide(infoBoard) : null;
   const editingPinBoard = editingPinRef
     ? computed.diagram.boardMap.get(editingPinRef.boardId) ?? null
     : null;

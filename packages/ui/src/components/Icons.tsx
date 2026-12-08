@@ -1,7 +1,9 @@
+import { getPartDefinition, getBoardDatabaseEntry } from "@jumperbench/core";
 import type { ComponentChildren, CSSProperties } from "preact";
 
 interface IconProps {
   size?: number;
+  viewBox?: string;
   class?: string;
   style?: CSSProperties;
 }
@@ -12,6 +14,7 @@ export function IconGrid(p: IconProps) {
 
 function Svg({
   size = 15,
+  viewBox = "0 0 24 24",
   class: className,
   style,
   children,
@@ -20,7 +23,7 @@ function Svg({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox={viewBox}
       fill="none"
       stroke="currentColor"
       stroke-width="1.9"
@@ -628,8 +631,13 @@ export function IconHelpCircle(p: IconProps) {
   );
 }
 
-export function PartKindIcon({ kind, size = 16 }: { kind?: string; size?: number }) {
-  switch (kind) {
+export function PartKindIcon({ kind, part, size = 16 }: { kind?: string; part?: { kind?: string; template?: string }; size?: number }) {
+  const resolvedKind = part?.kind ?? kind ?? getBoardDatabaseEntry(part?.template)?.spec.kind ?? "module";
+  const icon = getPartDefinition({ kind: resolvedKind, template: part?.template })?.icon;
+  if (icon) return <Svg size={size} viewBox={icon.viewBox}><g data-part-icon={resolvedKind}>
+    {icon.paths.map((d, index) => <path key={index} d={d} />)}
+  </g></Svg>;
+  switch (resolvedKind) {
     case "resistor":
     case "potentiometer":
       return <IconResistor size={size} />;

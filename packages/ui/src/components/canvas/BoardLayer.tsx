@@ -1,3 +1,5 @@
+import { PartUsbPowerControl } from "./PartUsbPowerControl.js";
+import { hasPartControl, isPartGpioPin } from "@jumperbench/core";
 import type {
   ComputedDiagram,
   NetTraceResult,
@@ -116,7 +118,7 @@ export function BoardLayer({
         const accent = resolveBoardAccent(board.kind, board.color, theme);
         const silStyle = getBoardSilhouetteStyle(board, theme);
         const boardPinTextColor = isFrameless ? textPrimary : silStyle.pinLabelColor;
-        const hasPartGuide = getComponentGuide(board.kind) !== null;
+        const hasPartGuide = getComponentGuide(board) !== null;
         const hasDatasheet = getBoardProfile(board) !== null || hasPartGuide;
 
         const badgeText = rect.width >= 220 ? (board.value ?? board.voltage?.raw) : undefined;
@@ -139,7 +141,7 @@ export function BoardLayer({
         const isSimSwitchable =
           lens === "workbench" &&
           simPowered &&
-          (board.kind === "button" || board.kind === "switch");
+          hasPartControl(board, "switch");
 
         const dragOff = dragOffsets?.[board.id];
         const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
@@ -169,6 +171,9 @@ export function BoardLayer({
                 style={{ pointerEvents: "none" }}
               />
             )}
+            <PartUsbPowerControl board={board} diagram={computed.diagram} input={simInput}
+              enabled={lens === "workbench" && simPowered} x={rect.x + rect.width - 82} y={rect.y - 70}
+              onToggle={onToggleSimMcuUsb} />
             {isFrameless ? (
               <>
                 <rect
@@ -533,22 +538,8 @@ export function BoardLayer({
                     ? 6.4
                     : 5.2;
 
-              const isSimGpioPin =
-                lens === "workbench" &&
-                simPowered &&
-                !probeMode &&
-                !traceMode &&
-                board.kind === "mcu" &&
-                pp.pin.role !== "gnd" &&
-                pp.pin.role !== "power_3v3" &&
-                pp.pin.role !== "power_5v" &&
-                pp.pin.role !== "power_vin" &&
-                pp.pin.role !== "usb_power" &&
-                pp.pin.role !== "barrel_power";
-              const gpioDrive =
-                lens === "workbench" && simPowered && board.kind === "mcu"
-                  ? simInput.gpioDrive[pp.pin.ref]
-                  : undefined;
+              const isSimGpioPin = lens === "workbench" && simPowered && !probeMode && !traceMode && isPartGpioPin(board, pp.pin);
+              const gpioDrive = lens === "workbench" && simPowered && isPartGpioPin(board, pp.pin) ? simInput.gpioDrive[pp.pin.ref] : undefined;
               const isProbeRed = lens === "workbench" && probeMode && probeRedPin === pp.pin.ref;
               const isProbeBlack = lens === "workbench" && probeMode && probeBlackPin === pp.pin.ref;
 
@@ -905,7 +896,7 @@ export function BoardLayer({
             {/* Live DC Simulation visual overlays (LED glow, burnt alert, switch pill, USB 5V plug, live readout) */}
             {lens === "workbench" && simPowered && simBoard && (() => {
               const cx = rect.x + rect.width / 2;
-              const isLed = board.kind === "led";
+              const isLed = hasPartControl(board, "ledColor");
               const ledGlowY = rect.y + 21;
               const ledColor = isLed
                 ? resolveLedGlowColor(resolveComponentProps(board).color ?? board.value)
@@ -917,15 +908,7 @@ export function BoardLayer({
                 simBoard.status === "short";
               const isWarn = simBoard.status === "overcurrent";
               const isLit = isLed && (simBoard.status === "lit" || simBoard.status === "overcurrent");
-              const showBadge =
-                Boolean(simBoard.detail) &&
-                (isSimSwitchable ||
-                  isDanger ||
-                  isWarn ||
-                  simBoard.active ||
-                  board.kind === "potentiometer" ||
-                  board.template === "songle/relay-1ch-5v" ||
-                  board.kind === "mcu");
+              const showBadge = Boolean(simBoard.detail);
 
               const pillText = isSimSwitchable
                 ? simBoard.active

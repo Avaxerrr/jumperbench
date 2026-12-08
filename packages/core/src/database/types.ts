@@ -1,3 +1,4 @@
+import type { ComponentDefinition, PartSimulationModel } from "../parts/types.js";
 import type {
   BoardProfile,
   PinCapabilityCategory,
@@ -26,7 +27,19 @@ export interface BoardElectricalSpec {
   i2cAddrHint?: string;
 }
 
+export interface FirmwarePinMapping { arduino: string; micropython: string; circuitpython: string }
+export interface BoardFirmwareMapping {
+  family: "arduino" | "rp2040" | "esp32" | "generic";
+  /** Exact pin IDs override family conventions; aliases remain display metadata. */
+  pins?: Record<string, FirmwarePinMapping>;
+}
 export interface BoardDatabaseEntry {
+  /** Optional model-specific properties and behavior; kind-level defaults are inherited. */
+  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller">;
+  firmware?: BoardFirmwareMapping;
+  /** Optional physical device adapter; catalog presence alone does not enable hardware. */
+  hardware?: { adapterId: string };
+  simulation?: PartSimulationModel;
   /** Exact manufacturer-scoped revision key, e.g. "espressif/esp32-s3-devkitc-1-n16r8" */
   id: string;
   manufacturer: string;
