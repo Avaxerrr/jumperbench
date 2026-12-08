@@ -24,7 +24,7 @@ import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
 import { CanvasGroupModal } from "./components/CanvasGroupModal.js";
 import { IconCheck } from "./components/Icons.js";
 
-export function App() {
+export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
   const [focusBoardRequest, setFocusBoardRequest] = useState<{
     boardId: string;
     seq: number;
@@ -171,7 +171,7 @@ export function App() {
     saveNormalizedBoardToLibrary,
     deleteLibraryItem,
     importLibraryJson,
-  } = useDiagramState();
+  } = useDiagramState({ initialSidebarOpen });
 
   const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
     currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });

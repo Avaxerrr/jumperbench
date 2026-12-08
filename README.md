@@ -4,6 +4,8 @@
 
 An interactive electronics workbench for hobbyists and their AI assistants. Plan circuits together, inspect wiring and code, assemble hardware, and use supported physical boards through the same workspace. Manual interaction works without AI requests.
 
+**[Try the browser demo →](https://avaxerrr.github.io/jumperbench/)** Explore a greenhouse control station with 22 stock parts, climate sensing, servo ventilation and an alarm circuit. No installation needed. [Demo features and limits](docs/browser-demo.md).
+
 ![JumperBench workbench showing an Arduino LED and button circuit](assets/screenshots/jumperbench-workbench.jpg)
 
 The screenshot shows the shared interface in the local companion view. MCP hosts embed the same interface; panel controls and available space depend on the host.

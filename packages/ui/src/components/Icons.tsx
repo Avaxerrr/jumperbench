@@ -1,5 +1,6 @@
 import { getPartIcon, getPartCategoryIcon, getBoardDatabaseEntry, PART_ICONS, type PartIcon, type PartIconSource, type PartCategory } from "@jumperbench/core";
 import type { ComponentChildren, CSSProperties } from "preact";
+import { JUMPERBENCH_LOGO_URL } from "../brand.js";
 
 interface IconProps {
   size?: number;
@@ -54,35 +55,10 @@ function Svg({
   );
 }
 
-/** Custom JumperBench emblem (Board + Live Emerald Pin) */
-export function IconLogoMark({ size = 26 }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 128 128"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ display: "block", flexShrink: 0 }}
-      aria-hidden="true"
-    >
-      <rect width="128" height="128" rx="28" fill="#161922" />
-      <path
-        d="M94 64V88C94 92.4183 90.4183 96 86 96H38C33.5817 96 30 92.4183 30 88V44C30 39.5817 33.5817 36 38 36H64"
-        stroke="#FFFFFF"
-        stroke-width="11"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M18 54H30M18 78H30M50 96V108M74 96V108"
-        stroke="#FFFFFF"
-        stroke-width="10"
-        stroke-linecap="round"
-      />
-      <circle cx="92" cy="36" r="19" fill="#10B981" />
-    </svg>
-  );
+/** The same JumperBench mark used by the README and both favicons. */
+export function IconLogoMark({ size = 26, class: className, style }: IconProps) {
+  return <img src={JUMPERBENCH_LOGO_URL} alt="" width={size} height={size}
+    class={className} style={{ display: "block", flexShrink: 0, ...style }} aria-hidden="true" />;
 }
 
 export function IconWrench(p: IconProps) {

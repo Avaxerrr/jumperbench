@@ -8,6 +8,9 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- A website-only greenhouse playground with 22 stock parts, a project guide,
+  editable circuits and GitHub Pages deployment gated on successful CI.
+  Demo fixtures and onboarding are excluded from the packaged MCP viewer.
 - Component-family packages, typed starter examples and registration-based
   integration for artwork, properties, pins, simulation and safety behavior.
 - Consistent component icons across catalogs, custom parts, the Inspector and
@@ -25,6 +28,8 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Changed
 
+- Website and app headers and browser favicons share the canonical JumperBench
+  logo. The demo uses the workbench's theme colors and a compact project overview.
 - Workflow/color references omit unrelated catalog payloads. Focused references
   retain effective terminal IDs and capabilities; full reads remain available.
 - Guided Build navigation follows the same board-oriented order as the checklist.

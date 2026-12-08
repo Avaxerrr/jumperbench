@@ -48,7 +48,7 @@ interface WorkspaceState {
   activeTabId: string;
 }
 
-export function useDiagramState() {
+export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarOpen?: boolean } = {}) {
   const bridgeRef = useRef<JumperBenchBridge | null>(null);
   if (!bridgeRef.current) bridgeRef.current = createJumperBenchBridge();
   const bridge = bridgeRef.current;
@@ -71,7 +71,7 @@ export function useDiagramState() {
   } | null>(null);
   const [addPartOpen, setAddPartOpen] = useState<boolean>(false);
 
-  const [checklistOpen, setChecklistOpen] = useState<boolean>(true);
+  const [checklistOpen, setChecklistOpen] = useState<boolean>(initialSidebarOpen);
   const [sidebarTab, setSidebarTab] = useState<"primary" | "bom">("primary");
   const [selectedBoardIds, setSelectedBoardIds] = useState<Set<string>>(() => new Set());
   const [safetyExpanded, setSafetyExpanded] = useState<boolean>(true);

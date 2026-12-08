@@ -5,7 +5,6 @@ import type {
   SavedLibraryItem,
   JumperBenchBridge,
 } from "./types.js";
-import { DEMO_WIRING_SPEC } from "./demoSpec.js";
 
 declare global {
   interface Window {
@@ -87,7 +86,7 @@ export function createJumperBenchBridge(): JumperBenchBridge {
   if (inIframe) {
     return createMcpAppBridge();
   }
-  return createStandaloneBridge(DEMO_WIRING_SPEC);
+  return createStandaloneBridge({ version: "1.0", id: "standalone-bench", title: "Bench 1", boards: [], wires: [] });
 }
 
 function createStandaloneBridge(

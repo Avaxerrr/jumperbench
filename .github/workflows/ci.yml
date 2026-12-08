@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -37,3 +41,36 @@ jobs:
 
       - name: Run unit & MCP E2E tests
         run: npm test
+
+      - name: Build browser demo separately from the MCP viewer
+        run: npm run build:demo
+
+      - name: Check demo output and MCP package isolation
+        run: npm run check:demo
+
+      - name: Upload verified demo
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: packages/ui/demo-dist
+
+  deploy-demo:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Deploy verified demo
+        id: deployment
+        uses: actions/deploy-pages@v4
