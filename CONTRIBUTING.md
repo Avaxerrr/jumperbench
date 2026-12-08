@@ -55,6 +55,8 @@ npm run typecheck    # Strict TypeScript check across all 3 packages
 npm test             # Runs Vitest core + MCP server E2E test suites
 npm run test:mcp     # Builds production app; tests real stdio and HTTP MCP transports
 npm run test:components # Builds core; stresses catalog, rendering, simulation and persistence
+npm run test:tokens   # Builds production app; measures reference token counts and workflow budgets
+npm run test:acceptance # Builds production app; tests complex stock/custom circuits and reference sufficiency
 ```
 
 The MCP integration runner uses isolated temporary storage and server processes.
@@ -63,6 +65,22 @@ exports and concurrent clients. The component stress runner checks every catalog
 entry and deterministic generated circuit topologies. Both clean up their own
 temporary files. Run these checks separately from the unit suite to avoid
 competing for CPU and disk during time-sensitive storage tests.
+
+The token benchmark uses isolated circuit data and pinned `js-tiktoken` reference
+encodings. It measures tool arguments, model-facing response fields and tool
+definitions separately from app-only payloads. It does not contact a model API or
+measure billing. Compare actual responses with the preserved baseline using
+`npm run test:tokens -- --compare docs/benchmarks/mcp-token-baseline.json --output docs/benchmarks/mcp-token-optimized.json`.
+The original baseline includes historical projections; the comparison report
+measures the implemented behavior and enforces response budgets for focused
+lookups, edits and targeted reads. App-only payloads are reported separately.
+
+Heavy acceptance runners exercise large stock/custom circuits with numerical and
+topology oracles, discover terminal IDs through production MCP references, and
+verify edits, exports and restart persistence. Reference parity checks compare
+against the pre-optimization Git revision with registered extensions and a
+populated saved library. They require repository history. These checks cover
+declared steady-state models, not physical hardware or firmware emulation.
 
 Preview any example in a live hot-reloading browser window:
 

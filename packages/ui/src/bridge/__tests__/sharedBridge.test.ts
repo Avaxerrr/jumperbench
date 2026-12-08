@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IncomingDiagramPayload, JumperBenchBridge, SyncStatus } from "../types.js";
 
-const host = vi.hoisted(() => ({ apps: [] as any[], snapshot: {} as IncomingDiagramPayload, calls: vi.fn() }));
+const host = vi.hoisted(() => ({ apps: [] as any[], snapshot: {} as IncomingDiagramPayload, calls: vi.fn(), connect: vi.fn() }));
 vi.mock("@modelcontextprotocol/ext-apps", () => ({
   applyDocumentTheme: vi.fn(), applyHostStyleVariables: vi.fn(),
   App: class {
     ontoolresult?: (result: any) => void;
     onhostcontextchanged?: (context: any) => void;
     constructor() { host.apps.push(this); }
-    async connect() { this.ontoolresult?.({ _meta: { snapshot: host.snapshot } }); }
+    async connect() { await host.connect(); this.ontoolresult?.({ _meta: { snapshot: host.snapshot } }); }
     getHostContext() { return { theme: "dark" }; }
     getHostCapabilities() { return { serverTools: {}, updateModelContext: {}, message: {} }; }
     callServerTool(args: any) { return host.calls(args); }
@@ -22,6 +22,7 @@ let bridge: JumperBenchBridge;
 const settle = async () => { for (let index = 0; index < 15; index++) await Promise.resolve(); };
 beforeEach(() => {
   vi.useFakeTimers(); host.apps.length = 0; host.calls.mockReset();
+  host.connect.mockReset().mockResolvedValue(undefined);
   const values = new Map<string, string>();
   const localStorage: Storage = { get length() { return values.size; }, key: (i) => [...values.keys()][i] ?? null,
     getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); },
@@ -117,4 +118,76 @@ it("refuses refresh while circuit edits have not been confirmed", async () => {
   await bridge.saveState("a", {wiredKeys:[],colorOverrides:{},specOverride:{...host.snapshot.spec,title:"Retained draft"}}); await settle();
   await expect(bridge.refreshViewer!()).rejects.toThrow("circuit edits");
   expect(window.localStorage.length).toBe(1);
+});
+
+it("queues update and saved-circuit reads before start until the MCP handshake finishes", async () => {
+  let connected!: () => void;
+  host.connect.mockImplementation(() => new Promise<void>(resolve => { connected = resolve; }));
+  host.calls.mockImplementation(async ({ name }) => ({ structuredContent: name === "get_viewer_release"
+    ? { build: "ready", version: "0.1.0" } : name === "list_saved_circuits" ? { circuits: [] } : { snapshots: [] } }));
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState: vi.fn(), readLibrary: () => [], writeLibrary: vi.fn() });
+  const release = bridge.viewerRelease!();
+  const saved = bridge.listSavedCircuits!();
+  await settle();
+  expect(host.calls).not.toHaveBeenCalled();
+  const starting = bridge.start({ onDiagram: vi.fn(), onTheme: vi.fn() });
+  await settle();
+  expect(host.connect).toHaveBeenCalledOnce();
+  expect(host.calls).not.toHaveBeenCalled();
+  connected(); await starting;
+  await expect(release).resolves.toMatchObject({ build: "ready" });
+  await expect(saved).resolves.toEqual({ circuits: [] });
+});
+
+it("shares a pending handshake with reconnect instead of initializing twice", async () => {
+  let connected!: () => void;
+  host.connect.mockImplementation(() => new Promise<void>(resolve => { connected = resolve; }));
+  host.calls.mockResolvedValue({ structuredContent: { snapshots: [] } });
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState: vi.fn(), readLibrary: () => [], writeLibrary: vi.fn() });
+  const starting = bridge.start({ onDiagram: vi.fn(), onTheme: vi.fn() });
+  const reconnecting = bridge.reconnect!();
+  await settle();
+  expect(host.connect).toHaveBeenCalledOnce();
+  connected(); await Promise.all([starting, reconnecting]);
+  expect(host.apps).toHaveLength(1);
+});
+
+it("rejects reads after a failed handshake and resumes them after an explicit reconnect", async () => {
+  host.connect.mockRejectedValueOnce(new Error("host offline"));
+  host.calls.mockImplementation(async ({ name }) => ({ structuredContent: name === "get_viewer_release"
+    ? { build: "reconnected", version: "0.1.0" } : { snapshots: [] } }));
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState: vi.fn(), readLibrary: () => [], writeLibrary: vi.fn() });
+  const failed = expect(bridge.viewerRelease!()).rejects.toThrow("not connected");
+  await bridge.start({ onDiagram: vi.fn(), onTheme: vi.fn() });
+  await failed;
+  expect(host.calls).not.toHaveBeenCalled();
+  await bridge.reconnect!();
+  await expect(bridge.viewerRelease!()).resolves.toMatchObject({ build: "reconnected" });
+  expect(host.connect).toHaveBeenCalledTimes(2);
+});
+
+it("does not send queued reads after the bridge stops before startup", async () => {
+  host.calls.mockResolvedValue({ structuredContent: {} });
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState: vi.fn(), readLibrary: () => [], writeLibrary: vi.fn() });
+  const stopped = expect(bridge.viewerRelease!()).rejects.toThrow("bridge stopped");
+  bridge.stop!();
+  await stopped;
+  expect(host.connect).not.toHaveBeenCalled();
+  expect(host.calls).not.toHaveBeenCalled();
+});
+
+it("promptly cancels queued reads and mutations when stopped during a pending handshake", async () => {
+  let connected!: () => void;
+  host.connect.mockImplementation(() => new Promise<void>(resolve => { connected = resolve; }));
+  host.calls.mockResolvedValue({ structuredContent: {} });
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState: vi.fn(), readLibrary: () => [], writeLibrary: vi.fn() });
+  const starting = bridge.start({ onDiagram: vi.fn(), onTheme: vi.fn() });
+  const read = expect(bridge.viewerRelease!()).rejects.toThrow("bridge stopped");
+  const mutation = expect(bridge.saveUserLibrary!([])).rejects.toThrow("bridge stopped");
+  await settle();
+  bridge.stop!();
+  await Promise.all([read, mutation]);
+  expect(host.calls).not.toHaveBeenCalled();
+  connected(); await starting; await settle();
+  expect(host.calls).not.toHaveBeenCalled();
 });

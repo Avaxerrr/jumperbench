@@ -1,0 +1,144 @@
+{
+  "baselineCommit": "410c55c4d1883bf46e62f25e48d64e2ba73e6991",
+  "phase": "Historical topic-scoping checkpoint before the later effective-pin enhancement",
+  "finalCandidateEvidence": "reference-parity-acceptance.json",
+  "comparison": "Actual production MCP reference responses before and after scoped filtering; no user data",
+  "cases": [
+    {
+      "arguments": {},
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": []
+    },
+    {
+      "arguments": {
+        "topic": "all"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": []
+    },
+    {
+      "arguments": {
+        "topic": "all",
+        "query": "regulator"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": []
+    },
+    {
+      "arguments": {
+        "topic": "workflow"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors",
+        "boardTemplates",
+        "components",
+        "userLibrary"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "workflow",
+        "query": " ReGuLaTor "
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors",
+        "boardTemplates",
+        "components",
+        "userLibrary"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "colors"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "boardTemplates",
+        "components",
+        "userLibrary"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "colors",
+        "query": " ReGuLaTor "
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "boardTemplates",
+        "components",
+        "userLibrary"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "components"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "components",
+        "query": "regulator"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "components",
+        "query": "arduino uno"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "components",
+        "query": "  "
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors"
+      ]
+    },
+    {
+      "arguments": {
+        "topic": "components",
+        "query": "no-such-reference-part"
+      },
+      "readableContentByteIdentical": true,
+      "requestedStructuredDataUnchanged": true,
+      "unrequestedSectionsEmpty": [
+        "semanticColors",
+        "dupontColors"
+      ]
+    }
+  ]
+}

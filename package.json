@@ -30,11 +30,14 @@
     "test": "vitest run",
     "test:mcp": "npm run build && node scripts/test-mcp-protocol.mjs",
     "test:components": "npm run build:core && node scripts/test-component-stress.mjs",
+    "test:tokens": "npm run build && node scripts/benchmark-mcp-tokens.mjs",
+    "test:acceptance": "npm run build && node scripts/test-complex-circuits.mjs && node scripts/test-reference-circuits.mjs && node scripts/test-reference-parity.mjs",
     "validate:parts": "npm run build:core && node scripts/validate-parts.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^22.0.0",
+    "js-tiktoken": "1.0.21",
     "typescript": "^5.8.3",
     "vitest": "^5.1.2"
   }

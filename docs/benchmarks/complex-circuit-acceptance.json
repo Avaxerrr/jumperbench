@@ -1,0 +1,332 @@
+{
+  "scope": "Steady-state DC, topology, rendering, controls, and library persistence; no firmware/protocol emulation or physical hardware",
+  "stats": {
+    "cases": 35,
+    "stockCases": 18,
+    "customCases": 17,
+    "renders": 70,
+    "simulationRuns": 223,
+    "roundTrips": 35,
+    "traceChecks": 61,
+    "maxBoards": 145,
+    "maxWires": 290
+  },
+  "cases": [
+    {
+      "label": "stock-example:arduino-battery-led-driver.json",
+      "category": "stock",
+      "boards": 6,
+      "wires": 9,
+      "inputs": 3,
+      "milliseconds": 44,
+      "passed": true
+    },
+    {
+      "label": "stock-example:bench-psu-led.json",
+      "category": "stock",
+      "boards": 4,
+      "wires": 4,
+      "inputs": 3,
+      "milliseconds": 22,
+      "passed": true
+    },
+    {
+      "label": "stock-example:esp32-gy521-tft.json",
+      "category": "stock",
+      "boards": 4,
+      "wires": 13,
+      "inputs": 3,
+      "milliseconds": 13,
+      "passed": true
+    },
+    {
+      "label": "stock-example:simple-led-lamp.json",
+      "category": "stock",
+      "boards": 6,
+      "wires": 7,
+      "inputs": 3,
+      "milliseconds": 9,
+      "passed": true
+    },
+    {
+      "label": "stock-example:simple-uno-led-button.json",
+      "category": "stock",
+      "boards": 7,
+      "wires": 9,
+      "inputs": 3,
+      "milliseconds": 15,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:4",
+      "category": "stock",
+      "boards": 9,
+      "wires": 12,
+      "inputs": 1,
+      "milliseconds": 8,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:7",
+      "category": "stock",
+      "boards": 15,
+      "wires": 21,
+      "inputs": 1,
+      "milliseconds": 13,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:10",
+      "category": "stock",
+      "boards": 21,
+      "wires": 30,
+      "inputs": 1,
+      "milliseconds": 32,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:13",
+      "category": "stock",
+      "boards": 27,
+      "wires": 39,
+      "inputs": 1,
+      "milliseconds": 44,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:16",
+      "category": "stock",
+      "boards": 33,
+      "wires": 48,
+      "inputs": 1,
+      "milliseconds": 60,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:19",
+      "category": "stock",
+      "boards": 39,
+      "wires": 57,
+      "inputs": 1,
+      "milliseconds": 141,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:22",
+      "category": "stock",
+      "boards": 45,
+      "wires": 66,
+      "inputs": 1,
+      "milliseconds": 133,
+      "passed": true
+    },
+    {
+      "label": "stock-parallel-dividers:60",
+      "category": "stock",
+      "boards": 121,
+      "wires": 180,
+      "inputs": 1,
+      "milliseconds": 612,
+      "passed": true
+    },
+    {
+      "label": "stock-steady-state-RC:8",
+      "category": "stock",
+      "boards": 17,
+      "wires": 24,
+      "inputs": 1,
+      "milliseconds": 18,
+      "passed": true
+    },
+    {
+      "label": "stock-steady-state-RC:24",
+      "category": "stock",
+      "boards": 49,
+      "wires": 72,
+      "inputs": 1,
+      "milliseconds": 111,
+      "passed": true
+    },
+    {
+      "label": "stock-steady-state-RC:50",
+      "category": "stock",
+      "boards": 101,
+      "wires": 150,
+      "inputs": 1,
+      "milliseconds": 521,
+      "passed": true
+    },
+    {
+      "label": "stock-large-series:64",
+      "category": "stock",
+      "boards": 65,
+      "wires": 65,
+      "inputs": 1,
+      "milliseconds": 31,
+      "passed": true
+    },
+    {
+      "label": "stock-large-series:120",
+      "category": "stock",
+      "boards": 121,
+      "wires": 121,
+      "inputs": 1,
+      "milliseconds": 80,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:0",
+      "category": "custom",
+      "boards": 12,
+      "wires": 22,
+      "inputs": 2,
+      "milliseconds": 16,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:1",
+      "category": "custom",
+      "boards": 13,
+      "wires": 26,
+      "inputs": 2,
+      "milliseconds": 24,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:2",
+      "category": "custom",
+      "boards": 16,
+      "wires": 30,
+      "inputs": 2,
+      "milliseconds": 22,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:3",
+      "category": "custom",
+      "boards": 17,
+      "wires": 34,
+      "inputs": 2,
+      "milliseconds": 25,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:4",
+      "category": "custom",
+      "boards": 20,
+      "wires": 38,
+      "inputs": 2,
+      "milliseconds": 31,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:5",
+      "category": "custom",
+      "boards": 21,
+      "wires": 42,
+      "inputs": 2,
+      "milliseconds": 28,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:6",
+      "category": "custom",
+      "boards": 24,
+      "wires": 46,
+      "inputs": 2,
+      "milliseconds": 48,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:7",
+      "category": "custom",
+      "boards": 25,
+      "wires": 50,
+      "inputs": 2,
+      "milliseconds": 43,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:8",
+      "category": "custom",
+      "boards": 28,
+      "wires": 54,
+      "inputs": 2,
+      "milliseconds": 68,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:9",
+      "category": "custom",
+      "boards": 29,
+      "wires": 58,
+      "inputs": 2,
+      "milliseconds": 58,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:10",
+      "category": "custom",
+      "boards": 32,
+      "wires": 62,
+      "inputs": 2,
+      "milliseconds": 82,
+      "passed": true
+    },
+    {
+      "label": "custom-dual-rail-tree-cycle:11",
+      "category": "custom",
+      "boards": 145,
+      "wires": 290,
+      "inputs": 2,
+      "milliseconds": 2872,
+      "passed": true
+    },
+    {
+      "label": "custom-floating-series:2",
+      "category": "custom",
+      "boards": 3,
+      "wires": 3,
+      "inputs": 1,
+      "milliseconds": 4,
+      "passed": true
+    },
+    {
+      "label": "custom-floating-series:3",
+      "category": "custom",
+      "boards": 4,
+      "wires": 4,
+      "inputs": 1,
+      "milliseconds": 3,
+      "passed": true
+    },
+    {
+      "label": "custom-floating-series:5",
+      "category": "custom",
+      "boards": 6,
+      "wires": 6,
+      "inputs": 1,
+      "milliseconds": 4,
+      "passed": true
+    },
+    {
+      "label": "mixed-multicontroller-peripherals:stock",
+      "category": "custom",
+      "boards": 18,
+      "wires": 44,
+      "inputs": 2,
+      "milliseconds": 108,
+      "passed": true
+    },
+    {
+      "label": "mixed-multicontroller-peripherals:custom",
+      "category": "custom",
+      "boards": 18,
+      "wires": 44,
+      "inputs": 2,
+      "milliseconds": 98,
+      "passed": true
+    }
+  ],
+  "failures": []
+}

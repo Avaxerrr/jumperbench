@@ -22,7 +22,6 @@ import {
   addBoardToSpec,
   addWireToSpec,
   computeDiagram,
-  getAllComponentTemplates,
   searchComponentTemplates,
   getPartCapabilities,
   listBoardDatabaseEntries,
@@ -667,18 +666,20 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           .enum(["all", "workflow", "colors", "components"])
           .optional()
           .default("all")
-          .describe("Which reference section to return."),
+          .describe("Which reference section to return. Unrequested structured sections remain present as empty arrays."),
         query: z
           .string()
           .optional()
           .describe(
-            "Optional keyword filter for `components` (e.g. 'esp32', 'oled', 'motor', 'mosfet') to keep token usage minimal as the catalog grows. When narrowed to ≤5 board templates, includes exact pin IDs.",
+            "Optional keyword filter for `components` (e.g. 'esp32', 'oled', 'motor', 'mosfet') to keep token usage minimal as the catalog grows. When narrowed to ≤5 component matches or board templates, includes exact effective pin IDs.",
           ),
       }),
     },
     async ({ topic, query }) => {
       const sections: string[] = [];
       const q = query?.trim().toLowerCase() ?? "";
+      const includeCatalog = topic === "all" || topic === "components";
+      const includeColors = topic === "all" || topic === "colors";
 
       if ((!q && topic === "all") || topic === "workflow") {
         sections.push(
@@ -700,9 +701,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         );
       }
 
-      const allTemplates = getAllComponentTemplates();
-      const boardDb = listBoardDatabaseEntries();
-      const userLibrary = await store.getUserLibrary();
+      const boardDb = includeCatalog ? listBoardDatabaseEntries() : [];
+      const userLibrary = includeCatalog ? await store.getUserLibrary() : [];
 
       const filteredDb = q
         ? boardDb.filter((b) =>
@@ -712,7 +712,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           )
         : boardDb;
 
-      const filteredTemplates = searchComponentTemplates(q);
+      const filteredTemplates = includeCatalog ? searchComponentTemplates(q) : [];
 
       const filteredLibrary = q
         ? userLibrary.filter((item) =>
@@ -722,23 +722,22 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           )
         : userLibrary;
 
-      const extractBoardPinIds = (b: (typeof boardDb)[number]): string[] => {
-        const p = b.spec.pins;
-        if (!p) return [];
-        return [...(p.left ?? []), ...(p.right ?? []), ...(p.top ?? []), ...(p.bottom ?? [])].map(
-          (item) => (typeof item === "string" ? item : item.id),
-        );
-      };
+      const effectivePinIds = (spec: z.input<typeof BoardSpecSchema>): string[] =>
+        normalizeWiringSpec({ title: "Component pin reference", boards: [spec], wires: [] }).boards[0]!.pins.map(pin => pin.id);
+      const includeBoardPins = Boolean(q) && filteredDb.length > 0 && filteredDb.length <= 5;
+      const includeComponentPins = Boolean(q) && filteredTemplates.length > 0 && filteredTemplates.length <= 5;
+      const componentPins = new Map(includeComponentPins
+        ? filteredTemplates.map(t => [t.templateId, effectivePinIds({ ...t.spec, id: "reference" })] as const) : []);
+      const detailedBoards = new Set(includeBoardPins ? filteredDb.map(b => b.id.toLowerCase()) : []);
 
-      if (topic === "all" || topic === "components") {
-        const includePins = Boolean(q) && filteredDb.length > 0 && filteredDb.length <= 5;
+      if (includeCatalog) {
         if (filteredDb.length > 0) {
           sections.push(
             `## Manufacturer-Grounded Board Templates${q ? ` (filter: "${query}")` : ""} — 1-line instantiation via \`template\``,
             ...filteredDb.map((b) => {
               const base = `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}, ${b.spec.voltage ?? "3.3V"})`;
-              if (!includePins) return base;
-              return `${base} — pins: ${extractBoardPinIds(b).join(", ")}`;
+              if (!includeBoardPins) return base;
+              return `${base} — pins: ${effectivePinIds({ id: "reference", template: b.id }).join(", ")}`;
             }),
           );
         }
@@ -746,9 +745,11 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           sections.push(
             "",
             `## Built-in & Registered Components${q ? ` (filter: "${query}")` : ""}`,
-            ...filteredTemplates.map(
-              (t) => `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`,
-            ),
+            ...filteredTemplates.map(t => {
+              const base = `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`;
+              const pins = componentPins.get(t.templateId);
+              return pins && !detailedBoards.has(t.spec.template?.toLowerCase() ?? "") ? `${base} — pins: ${pins.join(", ")}` : base;
+            }),
           );
         }
         if (filteredLibrary.length > 0) {
@@ -773,8 +774,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         content: [{ type: "text", text: sections.join("\n") }],
         structuredContent: {
           query: q || null,
-          semanticColors: SEMANTIC_PRESETS.map((p) => p.id),
-          dupontColors: DUPONT_PRESETS.map((p) => p.id),
+          semanticColors: includeColors ? SEMANTIC_PRESETS.map((p) => p.id) : [],
+          dupontColors: includeColors ? DUPONT_PRESETS.map((p) => p.id) : [],
           boardTemplates: filteredDb.map((b) => ({
             template: b.id,
             manufacturer: b.manufacturer,
@@ -788,6 +789,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             label: t.label,
             defaultValue: t.defaultValue ?? null,
             capabilities: getPartCapabilities({ kind: t.spec.kind ?? "module", template: t.spec.template }),
+            ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)! } : {}),
           })),
           userLibrary: filteredLibrary,
         },

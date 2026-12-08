@@ -72,6 +72,11 @@ A board database record generates its catalog entry automatically; no second
 catalog record or UI/MCP edit is needed. Explicit historical catalog aliases remain
 supported. Add Part, Quick Add and MCP share catalog discovery/search.
 
+For AI wiring, a narrow `get_jumperbench_reference` component query includes
+effective `pinIds` when at most five catalog entries match. This resolves inherited
+defaults as well as explicit template pinouts, so custom families need no extra
+MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
+
 ### Optional behavior
 
 - `guide.properties` describes number/select/text controls, defaults, optional

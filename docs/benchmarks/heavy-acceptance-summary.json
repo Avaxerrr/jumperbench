@@ -1,0 +1,80 @@
+{
+  "testedOn": "2026-12-08",
+  "status": "passed",
+  "sharedRuntime": {
+    "originalBuildArtifactsUnchanged": true,
+    "originalServerProcessesStillRunning": true,
+    "restartedOrActivated": false
+  },
+  "verification": {
+    "unitTests": 313,
+    "unitTestFiles": 42,
+    "allWorkspaceTypeChecksPassed": true,
+    "productionMcpScenarios": 20,
+    "tokenBenchmarkScenarios": 21,
+    "tokenAndCorrectnessBudgets": 13,
+    "catalogCases": 43,
+    "seededTopologyCases": 72,
+    "complexCircuitCases": 35,
+    "complexStockCases": 18,
+    "complexCustomOrMixedCases": 17,
+    "largestComplexCircuitParts": 145,
+    "largestComplexCircuitWires": 290,
+    "totalSvgThemeRenders": 300,
+    "totalSimulationRuns": 711,
+    "libraryRoundTrips": 150,
+    "complexTraceChecks": 61,
+    "referenceToCircuitWorkflows": 6,
+    "referenceWorkflowParts": 217,
+    "referenceWorkflowWires": 504,
+    "htmlAndSvgExports": 12,
+    "circuitsRestoredAfterServerRestart": 6,
+    "beforeAfterReferenceComparisons": 265,
+    "effectiveTerminalChecks": 159,
+    "savedCustomPartsInParityFixture": 120
+  },
+  "browser": {
+    "scope": "Desktop embedded MCP App with actual public SDK bridge, production server and custom packages registered in private UI/server builds",
+    "stockParts": 13,
+    "stockWires": 27,
+    "customParts": 11,
+    "customWires": 25,
+    "meterVoltageV": 3.3,
+    "runtimeExceptions": 0,
+    "appConsoleErrors": 0,
+    "bridgeErrors": 0,
+    "failedAppToolCalls": 0,
+    "earlyInitializationWarnings": 0,
+    "savedEditsAndBothCircuitsSurviveReload": true
+  },
+  "findingsFixed": [
+    "Narrow component references now expose effective pinIds, including inherited custom terminals, without expanding broad catalog responses.",
+    "MCP app tool calls wait for initialization; reconnect shares pending initialization, and stopping the bridge cancels queued reads and mutations."
+  ],
+  "informationPreservation": {
+    "requestedMetadataPreserved": true,
+    "nonPinInstructionsAndDescriptionsPreserved": true,
+    "unfilteredFullReferenceUnchanged": true,
+    "pinDetailsAddedToFocusedLookups": true,
+    "safetyDiagnosticsPreserved": true
+  },
+  "referenceTokenResponses": {
+    "encoding": "o200k_base",
+    "workflow": { "before": 3333, "current": 305 },
+    "colors": { "before": 3244, "current": 276 },
+    "fullReference": { "before": 5026, "current": 5026 },
+    "focusedUnoIncludingNewPinIds": { "before": 392, "current": 430 }
+  },
+  "reports": [
+    "complex-circuit-acceptance.json",
+    "test-reference-circuits.json",
+    "reference-parity-acceptance.json",
+    "test-complex-app-acceptance.json",
+    "mcp-token-optimized.json"
+  ],
+  "limits": [
+    "Reference token counts are not host billing measurements.",
+    "Circuit checks cover declared steady-state DC and topology models, not peripheral firmware or physical hardware.",
+    "Known narrow-screen Inspector space limitation remains; desktop browser acceptance does not claim a mobile redesign."
+  ]
+}

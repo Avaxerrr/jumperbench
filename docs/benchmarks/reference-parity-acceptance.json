@@ -1,0 +1,17 @@
+{
+  "baselineCommit": "410c55c4d1883bf46e62f25e48d64e2ba73e6991",
+  "status": "passed",
+  "stats": {
+    "stockCatalogEntries": 33,
+    "extensionCatalogEntries": 10,
+    "savedCustomParts": 120,
+    "queries": 53,
+    "pairedResponses": 265,
+    "effectivePinChecks": 159,
+    "readableNonPinContentMatches": 265,
+    "requestedMetadataMatches": 265,
+    "fullUnfilteredExactMatches": 6
+  },
+  "informationPolicy": "Only unrequested sections are emptied. Queried narrow component responses add effective pinIds and missing terminal text. All other descriptions, instructions, capability fields, saved-library specifications and unfiltered full responses match the baseline exactly.",
+  "scope": "Actual production MCP handlers and SDK transports, 7 registered extension packages, isolated 120-part saved library; no user data or hardware"
+}

@@ -73,6 +73,29 @@ try {
     const empty = (await call(client, "get_jumperbench_reference", { topic: "components", query: "no-such-part-protocol-test" })).structuredContent;
     assert.deepEqual(empty.components, []);
   });
+  await test("topic-scoped references preserve response shape, full discovery and exact pin instructions", async () => {
+    const keys = ["query", "semanticColors", "dupontColors", "boardTemplates", "components", "userLibrary"].sort();
+    for (const topic of ["workflow", "colors"]) {
+      const result = await call(client, "get_jumperbench_reference", { topic });
+      const scoped = result.structuredContent;
+      assert.deepEqual(Object.keys(scoped).sort(), keys);
+      for (const key of ["boardTemplates", "components", "userLibrary"]) assert.deepEqual(scoped[key], []);
+      if (topic === "workflow") {
+        assert.deepEqual(scoped.semanticColors, []);
+        assert.deepEqual(scoped.dupontColors, []);
+        assert.ok(result.content[0].text.includes("expectedRevision"));
+      } else {
+        assert.ok(scoped.semanticColors.includes("gnd"));
+        assert.equal(scoped.dupontColors.length, 10);
+      }
+    }
+    const full = (await call(client, "get_jumperbench_reference", { topic: "all" })).structuredContent;
+    assert.ok(full.components.length > 0 && full.boardTemplates.length > 0 && full.semanticColors.length > 0);
+    const narrow = await call(client, "get_jumperbench_reference", { topic: "components", query: "arduino uno" });
+    assert.ok(narrow.content[0].text.includes("pins:") && narrow.content[0].text.includes("D13"));
+    assert.ok(narrow.structuredContent.components.some(item => item.pinIds?.includes("D13")));
+    assert.deepEqual(narrow.structuredContent.semanticColors, []);
+  });
   await test("invalid schemas and invalid pin references are rejected without persistence", async () => {
     await reject(client, "render_wiring_diagram", { spec: { title: "Invalid", boards: [{ id: "r", kind: "resistor" }], wires: [{ from: "r.A", to: "missing.P" }] } });
     await reject(client, "edit_wiring_diagram", { diagramId, expectedRevision: -1, addBoards: [] });
@@ -187,6 +210,7 @@ registerPartPackage(workflowExample); registerPartPackage(topologyExample);
   await test("production stdio discovers and renders registered new families without server edits", async () => {
     const found = (await call(extension, "get_jumperbench_reference", { topic: "components", query: "example workflow peripheral" })).structuredContent;
     assert.ok(found.components.some(item => item.templateId === "example-workflow-peripheral" && item.capabilities.simulation === "model"));
+    assert.ok(found.components.some(item => item.templateId === "example-workflow-peripheral" && ["VCC", "GND", "CS", "SDA"].every(pin => item.pinIds?.includes(pin))));
     const result = await call(extension, "render_wiring_diagram", { dryRun: true, spec: { title: "Registered source", boards: [{ id: "s", kind: "example-topology-source" }, { id: "c", template: "example/workflow-controller" }], wires: [{ from: "s.A", to: "c.VCC" }, { from: "s.GND", to: "c.GND" }] } });
     assert.equal(result.structuredContent.valid, true);
   });

@@ -1,0 +1,277 @@
+{
+  "stats": {
+    "referenceQueries": 26,
+    "complexCircuits": 6,
+    "boards": 217,
+    "wires": 504,
+    "exportedHtml": 6,
+    "exportedSvg": 6,
+    "edits": 6,
+    "historyOperations": 12,
+    "atomicRejections": 6,
+    "targetedReads": 6,
+    "restoredCircuits": 6,
+    "savedLibraryParts": 64,
+    "retainedSafetyErrors": 1,
+    "retainedSafetyDiagnostics": 4
+  },
+  "cases": [
+    {
+      "id": "reference-stock-esp",
+      "boardCount": 29,
+      "wireCount": 55,
+      "warnings": 0,
+      "errors": 0,
+      "diagnosticRules": [
+        "board-pin-constraints"
+      ]
+    },
+    {
+      "id": "reference-stock-pico",
+      "boardCount": 37,
+      "wireCount": 64,
+      "warnings": 3,
+      "errors": 0,
+      "diagnosticRules": [
+        "power-budget-limit",
+        "i2c-address-conflict",
+        "i2c-address-conflict"
+      ]
+    },
+    {
+      "id": "reference-saved-custom-mixed",
+      "boardCount": 26,
+      "wireCount": 58,
+      "warnings": 0,
+      "errors": 0,
+      "diagnosticRules": []
+    },
+    {
+      "id": "reference-custom-3-8",
+      "boardCount": 13,
+      "wireCount": 33,
+      "warnings": 0,
+      "errors": 0,
+      "diagnosticRules": []
+    },
+    {
+      "id": "reference-custom-12-24",
+      "boardCount": 38,
+      "wireCount": 99,
+      "warnings": 0,
+      "errors": 0,
+      "diagnosticRules": []
+    },
+    {
+      "id": "reference-custom-24-48",
+      "boardCount": 74,
+      "wireCount": 195,
+      "warnings": 0,
+      "errors": 0,
+      "diagnosticRules": []
+    }
+  ],
+  "terminalDiscovery": [
+    {
+      "id": "espressif/esp32-devkit-v1",
+      "pinIds": [
+        "EN",
+        "VP",
+        "VN",
+        "GPIO34",
+        "GPIO35",
+        "GPIO32",
+        "GPIO33",
+        "GPIO25",
+        "GPIO26",
+        "GPIO27",
+        "GPIO14",
+        "GPIO12",
+        "GPIO13",
+        "GND_L",
+        "VIN",
+        "GPIO23",
+        "GPIO22",
+        "TX0",
+        "RX0",
+        "GPIO21",
+        "GPIO19",
+        "GPIO18",
+        "GPIO5",
+        "GPIO17",
+        "GPIO16",
+        "GPIO4",
+        "GPIO2",
+        "GPIO15",
+        "GND",
+        "3V3",
+        "USB"
+      ]
+    },
+    {
+      "id": "invensense/mpu6050-gy521",
+      "pinIds": [
+        "VCC",
+        "GND",
+        "SCL",
+        "SDA",
+        "XDA",
+        "XCL",
+        "AD0",
+        "INT"
+      ]
+    },
+    {
+      "id": "sitronix/st7789-tft-13",
+      "pinIds": [
+        "GND",
+        "VCC",
+        "SCL",
+        "SDA",
+        "RES",
+        "DC",
+        "BLK"
+      ]
+    },
+    {
+      "id": "solomon/ssd1306-oled-096",
+      "pinIds": [
+        "GND",
+        "VCC",
+        "SCL",
+        "SDA"
+      ]
+    },
+    {
+      "id": "bosch/bme280-breakout",
+      "pinIds": [
+        "VCC",
+        "GND",
+        "SCL",
+        "SDA",
+        "CSB",
+        "SDO"
+      ]
+    },
+    {
+      "id": "resistor-10k",
+      "pinIds": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "id": "led-red",
+      "pinIds": [
+        "A",
+        "K"
+      ]
+    },
+    {
+      "id": "raspberrypi/pico",
+      "pinIds": [
+        "GP0",
+        "GP1",
+        "GND_3",
+        "GP2",
+        "GP3",
+        "GP4",
+        "GP5",
+        "GND_8",
+        "GP6",
+        "GP7",
+        "GP8",
+        "GP9",
+        "GND_13",
+        "GP10",
+        "GP11",
+        "GP12",
+        "GP13",
+        "GND_18",
+        "GP14",
+        "GP15",
+        "VBUS",
+        "VSYS",
+        "GND",
+        "3V3_EN",
+        "3V3",
+        "ADC_VREF",
+        "GP28",
+        "AGND",
+        "GP27",
+        "GP26",
+        "RUN",
+        "GP22",
+        "GND_28",
+        "GP21",
+        "GP20",
+        "GP19",
+        "GP18",
+        "GND_23",
+        "GP17",
+        "GP16",
+        "USB",
+        "SWCLK",
+        "GND_DBG",
+        "SWDIO"
+      ]
+    },
+    {
+      "id": "example/dev-board",
+      "pinIds": [
+        "GND",
+        "3V3",
+        "IO1",
+        "USB"
+      ]
+    },
+    {
+      "id": "example/i2c-sensor",
+      "pinIds": [
+        "VCC",
+        "GND",
+        "SDA",
+        "SCL"
+      ]
+    },
+    {
+      "id": "example-topology-source",
+      "pinIds": [
+        "GND",
+        "USB",
+        "BARREL",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "id": "example/workflow-controller",
+      "pinIds": [
+        "VCC",
+        "GND",
+        "CS",
+        "SDA",
+        "SCL"
+      ]
+    },
+    {
+      "id": "example-topology-bridge",
+      "pinIds": [
+        "A_IN",
+        "B_IN",
+        "A_OUT",
+        "B_OUT"
+      ]
+    },
+    {
+      "id": "example-workflow-peripheral",
+      "pinIds": [
+        "VCC",
+        "GND",
+        "CS",
+        "SDA"
+      ]
+    }
+  ],
+  "limitations": "Tests wiring/state/export/information sufficiency, not peripheral firmware or physical devices. Duplicate I2C addresses intentionally exercise retained safety warnings."
+}

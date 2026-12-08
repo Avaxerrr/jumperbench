@@ -28,12 +28,29 @@ function dataOf(reply: Reply): Record<string, unknown> {
 export function createSharedBridge(mode: "live-server" | "mcp-app", local: LocalStorageHelpers): JumperBenchBridge {
   const app = mode === "mcp-app" ? new App({ name: "JumperBench", version: "0.1.0" }, {}) : null;
   let hostConnected = false;
+  let connecting: Promise<void> | undefined;
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  let stopped = false;
+  let stopController = new AbortController();
   let retryConnection: (() => Promise<void>) | undefined;
   let canSendMessage = false;
   let canUpdateContext = false;
   const call = async (name: string, args: Record<string, unknown>) => {
     if (!app) throw new Error("MCP host unavailable");
-    const request = app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+    const request = (async () => {
+      const signal = stopController.signal;
+      if (signal.aborted) throw new Error("MCP bridge stopped");
+      await new Promise<void>((resolve, reject) => {
+        const onStop = () => reject(new Error("MCP bridge stopped"));
+        signal.addEventListener("abort", onStop, { once: true });
+        (async () => { await started; if (connecting) await connecting; })()
+          .then(resolve, reject).finally(() => signal.removeEventListener("abort", onStop));
+      });
+      if (stopped || signal.aborted) throw new Error("MCP bridge stopped");
+      if (!hostConnected) throw new Error("MCP host is not connected. Try reconnecting.");
+      return app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+    })();
     if (!name.startsWith("get_") && name !== "list_saved_circuits") return request;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { return await Promise.race([request, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Server request timed out. Try reconnecting.")), 10000); })]); }
@@ -106,6 +123,8 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     get canSendMessage() { return canSendMessage; },
     get canUpdateContext() { return canUpdateContext; },
     async start(callbacks) {
+      if (stopped) stopController = new AbortController();
+      stopped = false;
       if (!app) {
         callbacks.onTheme(window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         sync.start(callbacks); return;
@@ -123,22 +142,29 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
         if (context.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
         if (context.styles?.variables) applyHostStyleVariables(context.styles.variables);
       };
-      retryConnection = async () => {
-        try {
-          await app.connect();
-          hostConnected = true;
-          const context = app.getHostContext();
-          if (context?.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
-          const capabilities = app.getHostCapabilities();
-          canSendMessage = !!capabilities?.message; canUpdateContext = !!capabilities?.updateModelContext;
-          callbacks.onCapabilitiesChange?.({ canSendMessage, canUpdateContext });
-          ready = true; sync.start(callbacks);
-          if (pendingOpen) sync.accept(pendingOpen, true);
-        } catch {
-          callbacks.onSyncStatus?.({ state: "disconnected", message: "Could not connect to the MCP host. Local work is retained. Try Reconnect." });
-        }
+      retryConnection = () => {
+        if (connecting) return connecting;
+        connecting = (async () => {
+          try {
+            await app.connect();
+            if (stopped) return;
+            hostConnected = true;
+            const context = app.getHostContext();
+            if (context?.theme) { applyDocumentTheme(context.theme); callbacks.onTheme(context.theme === "dark" ? "dark" : "light"); }
+            const capabilities = app.getHostCapabilities();
+            canSendMessage = !!capabilities?.message; canUpdateContext = !!capabilities?.updateModelContext;
+            callbacks.onCapabilitiesChange?.({ canSendMessage, canUpdateContext });
+            ready = true; sync.start(callbacks);
+            if (pendingOpen) sync.accept(pendingOpen, true);
+          } catch {
+            if (!stopped) callbacks.onSyncStatus?.({ state: "disconnected", message: "Could not connect to the MCP host. Local work is retained. Try Reconnect." });
+          }
+        })().finally(() => { connecting = undefined; });
+        return connecting;
       };
-      await retryConnection();
+      const connection = retryConnection();
+      markStarted();
+      await connection;
     },
     async saveState(id, state) { local.writeState(id, state); sync.save(id, state); },
     loadLocalState: local.readState,
@@ -170,6 +196,6 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
       if (typeof result.deletedDiagramId === "string") sync.markDeleted(result.deletedDiagramId);
       return result;
     },
-    stop: () => sync.stop(),
+    stop: () => { stopped = true; stopController.abort(); markStarted(); sync.stop(); },
   };
 }

@@ -1,0 +1,111 @@
+{
+  "checks": [
+    "stock13parts27wires rendered; actual inspector edit saved; modeled power current positive; meter3.30V, trace and Fit work",
+    "custom11parts25wires rendered; registered property edit saved; external MCP edit synced; deliberate CS conflict displayed and undo clears it; powered source/load simulation active",
+    "stock/custom circuit switching and real iframe reload preserve both circuits and saved edits"
+  ],
+  "stock": {
+    "parts": 13,
+    "wires": 27,
+    "power": "Power ON\n4.4 mA"
+  },
+  "custom": {
+    "parts": 11,
+    "wires": 25,
+    "power": "Power ON\n64.2 mA"
+  },
+  "host": {
+    "initialized": 2,
+    "errors": [],
+    "failed": []
+  },
+  "console": {
+    "total": 76,
+    "exceptions": 0,
+    "noteworthy": [
+      {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "security",
+            "level": "warning",
+            "text": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+            "timestamp": 1796719867718.64,
+            "url": "about:blank"
+          }
+        },
+        "sessionId": "E7A530FCFECEA339BB3182F85736370C"
+      },
+      {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "security",
+            "level": "warning",
+            "text": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+            "timestamp": 1796719867790.418,
+            "url": "http://127.0.0.1:64971/app.html"
+          }
+        },
+        "sessionId": "E7A530FCFECEA339BB3182F85736370C"
+      },
+      {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "security",
+            "level": "warning",
+            "text": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+            "timestamp": 1796719876276.265,
+            "url": "http://127.0.0.1:64971/app.html"
+          }
+        },
+        "sessionId": "E7A530FCFECEA339BB3182F85736370C"
+      },
+      {
+        "method": "Runtime.consoleAPICalled",
+        "params": {
+          "type": "warning",
+          "args": [
+            {
+              "type": "string",
+              "value": "[ext-apps] AppBridge received a second ui/initialize. The View may be double-mounting (e.g. React StrictMode in dev) without closing the previous App instance. Responding normally; the latest appInfo/appCapabilities replace the previous values."
+            }
+          ],
+          "executionContextId": 2,
+          "timestamp": 1796719876470.262,
+          "stackTrace": {
+            "callFrames": [
+              {
+                "functionName": "_onAppsInitialize",
+                "scriptId": "3",
+                "url": "http://127.0.0.1:64971/host.js",
+                "lineNumber": 18173,
+                "columnNumber": 40
+              },
+              {
+                "functionName": "",
+                "scriptId": "3",
+                "url": "http://127.0.0.1:64971/host.js",
+                "lineNumber": 17973,
+                "columnNumber": 17
+              },
+              {
+                "functionName": "stored",
+                "scriptId": "3",
+                "url": "http://127.0.0.1:64971/host.js",
+                "lineNumber": 13383,
+                "columnNumber": 10
+              }
+            ]
+          }
+        },
+        "sessionId": "E7A530FCFECEA339BB3182F85736370C"
+      }
+    ]
+  },
+  "screenshots": [
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-complex-browser-results\\complex-stock-powered.png",
+    "C:\\Users\\Work\\AppData\\Local\\Temp\\jumperbench-complex-browser-results\\complex-custom-powered.png"
+  ]
+}
