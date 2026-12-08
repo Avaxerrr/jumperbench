@@ -8,6 +8,7 @@ vi.mock("../canvas/useCanvasInteraction.js", () => ({ useCanvasInteraction: (opt
   marqueeRect: null, knifeTrail: null, knifeHitWireIds: new Set(), wiringFromRef: null, cursorWorld: null,
   svgRef: { current: null }, worldGroupRef: { current: null }, isCircuitOffscreen: false,
   fitToCircuit() {}, zoomIn() {}, zoomOut() {}, setToolMode() {}, clearBoardSelection() {}, startBoardDrag() {},
+  activateTool() {},
   focusSelection() {}, consumeSuppressContextMenu() { return false; }, wasDragged() { return false; },
   handleCanvasPointerCancel() {}, clientToWorld(x: number, y: number) { return { x, y }; },
   startGroupDrag() {}, handleWheel() {}, handleCanvasPointerDown() {}, handleCanvasPointerMove() {}, handleCanvasPointerUp() {},

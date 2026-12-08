@@ -120,6 +120,7 @@ interface DiagramCanvasProps {
   onConnectPins: (fromRef: string, toRef: string) => boolean;
   onTracePin: (pinRef: string | null) => void;
   onExitTraceMode: () => void;
+  onExitDiagnostics?: () => void;
   onToggleTraceThroughPassives: () => void;
   onToggleSimPower: () => void;
   onToggleProbeMode: () => void;
@@ -193,6 +194,7 @@ export function DiagramCanvas({
   onConnectPins,
   onTracePin,
   onExitTraceMode,
+  onExitDiagnostics,
   onToggleTraceThroughPassives,
   onToggleSimPower,
   onToggleProbeMode,
@@ -258,6 +260,8 @@ export function DiagramCanvas({
     onViewportChange,
     computed,
     lens,
+    diagnosticMode: probeMode ? "probe" : traceMode ? "trace" : null,
+    onExitDiagnostics,
     effectiveDragLocked,
     selectedWireId,
     selectedBoardIds,
@@ -415,7 +419,7 @@ export function DiagramCanvas({
   };
   const arrangeContents = (ids: readonly string[], mode: "grid" | "row" | "column") => {
     if (effectiveDragLocked) return;
-    onMoveBoards(arrangeSelectedBoards(computed.boards, new Set(ids), mode), true);
+    onMoveBoards(arrangeSelectedBoards(computed.boards, new Set(ids), mode, computed.diagram.canvasGroups), true);
   };
   const alignmentWouldOverlap = (axis: "left" | "top") => {
     const targets = computed.boards.filter(board => selectedBoardIds.has(board.board.id));
@@ -885,7 +889,7 @@ export function DiagramCanvas({
             <button
               type="button"
               class={`jb-btn jb-btn-icon-sm ${interaction.toolMode === "select" ? "jb-btn-active-soft" : "jb-btn-ghost"}`}
-              onClick={() => interaction.setToolMode("select")}
+              onClick={() => interaction.activateTool("select")}
               title="Select / Lasso tool (V) — Left-Drag selects parts, Right-Drag or Space+Drag pans"
               aria-label="Lasso select tool"
               aria-pressed={interaction.toolMode === "select"}
@@ -895,7 +899,7 @@ export function DiagramCanvas({
             <button
               type="button"
               class={`jb-btn jb-btn-icon-sm ${interaction.toolMode === "pan" ? "jb-btn-active-soft" : "jb-btn-ghost"}`}
-              onClick={() => interaction.setToolMode("pan")}
+              onClick={() => interaction.activateTool("pan")}
               title="Hand Pan tool (H) — Left-Drag pans canvas, Shift+Drag selects parts"
               aria-label="Pan tool"
               aria-pressed={interaction.toolMode === "pan"}
@@ -906,7 +910,7 @@ export function DiagramCanvas({
             <button type="button" class={`jb-btn jb-btn-icon-sm ${interaction.toolMode === "knife" ? "jb-btn-active-soft" : "jb-btn-ghost"}`}
               aria-label="Wire cutting tool" aria-pressed={interaction.toolMode === "knife"}
               title={`Wire cutting tool (${shortcutLabel("knife")}) — drag across wires, release to disconnect`}
-              onClick={() => { interaction.setWiringFromRef(null); interaction.setToolMode("knife"); }}>
+              onClick={() => interaction.activateTool("knife")}>
               <IconScissors size={14} />
             </button>
             <div class="jb-divider-v" />

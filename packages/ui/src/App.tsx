@@ -36,6 +36,7 @@ export function App() {
   const [deviceFirmwareOpen, setDeviceFirmwareOpen] = useState(false);
   const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
   const [groupDraft, setGroupDraft] = useState<{ sheetId: string; group: CanvasGroup } | null>(null);
+  const [wireBoardContext, setWireBoardContext] = useState<{ scope: string; boardId: string } | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeMounted, setCodeMounted] = useState(false);
 
@@ -79,6 +80,7 @@ export function App() {
     traceMode,
     toggleTraceMode,
     exitTraceMode,
+    exitDiagnostics,
     setTracedPinRef,
     traceThroughPassives,
     setTraceThroughPassives,
@@ -173,8 +175,11 @@ export function App() {
 
   const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
     currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });
-  const setSelectedBoardIds = connectionSelection.selectBoards;
-  useLayoutEffect(() => { setGroupDraft(null); }, [activeSheetId, lens]);
+  const connectionScope = `${activeSheetId}:${lens}`;
+  const setSelectedBoardIds: typeof connectionSelection.selectBoards = next => {
+    setWireBoardContext(null); connectionSelection.selectBoards(next);
+  };
+  useLayoutEffect(() => { setGroupDraft(null); setWireBoardContext(null); }, [activeSheetId, lens]);
 
   if (parseError) {
     return (
@@ -234,7 +239,11 @@ export function App() {
       const index = buildOrderedWires.findIndex(wire => wire.wire.id === wireId);
       if (index >= 0) setBuildStepIndex(index);
     } else {
-      if (wireId) connectionSelection.clear();
+      if (wireId) {
+        if (selectedBoardIds.size === 1) setWireBoardContext({ scope: connectionScope, boardId: [...selectedBoardIds][0]! });
+        else if (!selectedWireId) setWireBoardContext(null);
+        connectionSelection.clear();
+      }
       setSelectedWireId(wireId);
     }
   };
@@ -334,9 +343,10 @@ export function App() {
   const inspectedBoard =
     selectedBoardIds.size === 1
       ? computed.diagram.boardMap.get(Array.from(selectedBoardIds)[0]!) ?? null
-      : null;
+      : !connectionSelection.selectedGroupId && wireBoardContext?.scope === connectionScope
+        ? computed.diagram.boardMap.get(wireBoardContext.boardId) ?? null : null;
 
-  const clearConnectionView = () => { connectionSelection.clear(); setSelectedWireId(null); setHoveredWireId(null); };
+  const clearConnectionView = () => { setWireBoardContext(null); connectionSelection.clear(); setSelectedWireId(null); setHoveredWireId(null); };
 
   return (
     <div class="jb-shell">
@@ -421,7 +431,7 @@ export function App() {
             buildActiveWireId={buildActiveWireId}
             connectionBoardIds={connectionSelection.boardIds}
             selectedCanvasGroupId={connectionSelection.selectedGroupId}
-            onSelectGroup={connectionSelection.selectGroup}
+            onSelectGroup={group => { setWireBoardContext(null); connectionSelection.selectGroup(group); }}
             onShowConnections={() => { if (!connectionSelection.showAllConnections) connectionSelection.toggle(); }}
             onClearConnections={clearConnectionView}
             onCreateGroup={boardIds => setGroupDraft({ sheetId: activeSheetId, group: {
@@ -481,6 +491,7 @@ export function App() {
             onConnectPins={connectPins}
             onTracePin={setTracedPinRef}
             onExitTraceMode={exitTraceMode}
+            onExitDiagnostics={exitDiagnostics}
             onToggleTraceThroughPassives={() => setTraceThroughPassives((v) => !v)}
             onToggleSimPower={toggleSimPower}
             onToggleProbeMode={handleToggleProbeMode}
@@ -504,7 +515,12 @@ export function App() {
                 setSelectedWireId(null);
               }}
               onHoverTab={setHoveredTab}
-              onClearSelection={() => setSelectedWireId(null)}
+              onClearSelection={() => {
+                setSelectedWireId(null);
+                if (wireBoardContext?.scope === connectionScope && computed.diagram.boardMap.has(wireBoardContext.boardId)) {
+                  setSelectedBoardIds(new Set([wireBoardContext.boardId]));
+                }
+              }}
               onOpenAddPart={() => {
                 setPendingDropPos(null);
                 setAddPartOpen(true);

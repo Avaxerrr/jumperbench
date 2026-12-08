@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeSelectedBoards, computeDiagram, getDrawingBounds, normalizeWiringSpec } from "../index.js";
+import { arrangeSelectedBoards, computeDiagram, getCanvasGroupBounds, getDrawingBounds, normalizeWiringSpec } from "../index.js";
 
 const diagram = normalizeWiringSpec({ title: "Scoped layout", boards: [
   { id: "uno", template: "arduino/uno-r3" },
@@ -63,5 +63,42 @@ describe("arranging group contents or an explicit selection", () => {
     expect(arrangeSelectedBoards(original.boards, new Set())).toEqual({});
     expect(arrangeSelectedBoards(original.boards, new Set(["missing"]))).toEqual({});
     expect(arrangeSelectedBoards([], new Set(["uno"]))).toEqual({});
+  });
+
+  it("keeps a rearranged group's heading clear of a fixed outside component", () => {
+    const framed = normalizeWiringSpec({ title: "Group heading clearance", boards: ["a", "b", "outside"].map(id => ({ id, kind: "module", pins: { left: ["P"] } })),
+      wires: [], canvasGroups: [{ id: "g", name: "Group", boardIds: ["a", "b"] }] });
+    const positions = { a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, outside: { x: 250, y: 0 } };
+    const original = computeDiagram(framed, { boardPositionOverrides: positions });
+    const moves = arrangeSelectedBoards(original.boards, new Set(["a", "b"]), "row", framed.canvasGroups);
+    const result = computeDiagram(framed, { boardPositionOverrides: { ...positions, ...moves } });
+    const frame = getCanvasGroupBounds(framed.canvasGroups![0]!, result.boards)!;
+    const obstacle = getDrawingBounds(result.boards.filter(board => board.board.id === "outside"));
+    expect(frame.y).toBeGreaterThanOrEqual(obstacle.y + obstacle.height + 40);
+    expect(result.boards.find(board => board.board.id === "outside")!.rect).toEqual(original.boards.find(board => board.board.id === "outside")!.rect);
+    expect(moves.outside).toBeUndefined();
+  });
+
+  it("keeps arranged contents clear of fixed group frames as well as their components", () => {
+    const framed = normalizeWiringSpec({ title: "Fixed frame clearance", boards: ["a", "b", "outside"].map(id => ({ id, kind: "module", pins: { left: ["P"] } })),
+      wires: [], canvasGroups: [{ id: "g", name: "Moving group", boardIds: ["a", "b"] }, { id: "other", name: "Fixed group", boardIds: ["outside"] }] });
+    const positions = { a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, outside: { x: 250, y: 0 } };
+    const original = computeDiagram(framed, { boardPositionOverrides: positions });
+    const moves = arrangeSelectedBoards(original.boards, new Set(["a", "b"]), "row", framed.canvasGroups);
+    const result = computeDiagram(framed, { boardPositionOverrides: { ...positions, ...moves } });
+    const moving = getCanvasGroupBounds(framed.canvasGroups![0]!, result.boards)!;
+    const fixed = getCanvasGroupBounds(framed.canvasGroups![1]!, result.boards)!;
+    expect(moving.y).toBeGreaterThanOrEqual(fixed.y + fixed.height + 40);
+    expect(getCanvasGroupBounds(framed.canvasGroups![1]!, original.boards)).toEqual(fixed);
+    expect(moves.outside).toBeUndefined();
+  });
+
+  it("keeps partial-member and ordinary selections scoped to the chosen components", () => {
+    const original = computeDiagram(diagram, { boardPositionOverrides: { uno: { x: 0, y: 0 }, r: { x: 900, y: 0 }, cap: { x: 1800, y: 0 } } });
+    const ids = new Set(["uno"]);
+    const ordinary = arrangeSelectedBoards(original.boards, ids, "grid");
+    const partial = arrangeSelectedBoards(original.boards, ids, "grid", [{ id: "g", name: "Partial", boardIds: ["uno", "r"] }]);
+    expect(partial).toEqual(ordinary);
+    expect(Object.keys(partial)).toEqual(["uno"]);
   });
 });

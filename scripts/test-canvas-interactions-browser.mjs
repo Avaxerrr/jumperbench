@@ -319,6 +319,43 @@ try {
   await send({ op: "resize", width: 1440, height: 1000 }); await canvasFocus(); await key("f", "KeyF", 70);
   checks.push("K preview, Esc cancellation, pointercancel, release-only atomic cut, persistent tool, single undo");
 
+  phase = "cutting and diagnostic tools are exclusive";
+  for (const diagnostic of [
+    { key: "m", code: "KeyM", vk: 77, selector: 'button[title^="2-Probe Multimeter"]', active: "jb-lens-btn-sim" },
+    { key: "t", code: "KeyT", vk: 84, selector: 'button[title^="Trace Net:"]', active: "jb-lens-btn-trace" },
+  ]) {
+    const assertDiagnosticPinWorks = async () => {
+      await click('[data-pin-ref="hub.P2"]');
+      if (diagnostic.key === "m") await until("d.querySelector('.jb-probe-red')?.parentElement?.textContent.includes('hub.P2')", "Meter places the red probe after leaving K");
+      else await until("d.querySelector('.jb-trace-bar')?.textContent.includes('Traced hub.P2')", "Trace follows the clicked pin after leaving K");
+      assert.equal(await dom("return Boolean(d.querySelector('.jb-wiring-banner'));"), false, "Diagnostic pin clicks must not start a wire");
+      assert.deepEqual(ids(await snapshot()), allIds);
+    };
+    for (const route of ["keyboard", "toolbar"]) {
+      await canvasFocus(); await key("k", "KeyK", 75);
+      if (route === "keyboard") await key(diagnostic.key, diagnostic.code, diagnostic.vk);
+      else await click(diagnostic.selector);
+      await until("d.querySelector('[aria-label=\"Wire cutting tool\"]')?.getAttribute('aria-pressed')==='false'", `${route} diagnostic exits K`);
+      await until(`d.querySelector(${JSON.stringify(diagnostic.selector)})?.classList.contains(${JSON.stringify(diagnostic.active)})`, `${route} diagnostic becomes active`);
+      await assertDiagnosticPinWorks();
+      if (route === "keyboard") { await canvasFocus(); await key("k", "KeyK", 75); }
+      else await click('[aria-label="Wire cutting tool"]');
+      await until(`!d.querySelector(${JSON.stringify(diagnostic.selector)})?.classList.contains(${JSON.stringify(diagnostic.active)})`, `${route} cutting activation exits diagnostic`);
+      assert.equal(await dom("return d.querySelector('[aria-label=\"Wire cutting tool\"]').getAttribute('aria-pressed');"), "true");
+      assert.deepEqual(ids(await snapshot()), allIds);
+    }
+    // A keyboard tool switch while the mouse is held must discard the preview.
+    cutLine = await cutLineForWire(); await stroke();
+    await until("Boolean(d.querySelector('.jb-knife-trail'))", "pending cut before diagnostic switch");
+    await key(diagnostic.key, diagnostic.code, diagnostic.vk);
+    await until("!d.querySelector('.jb-knife-trail')", "diagnostic switch discards pending cut");
+    await pointer(cutLine.end, "mouseReleased");
+    assert.deepEqual(ids(await snapshot()), allIds, "Releasing after switching tools must never commit the old cut");
+    await assertDiagnosticPinWorks();
+    await canvasFocus(); await key("v", "KeyV", 86);
+  }
+  checks.push("K and Meter/Trace exclude each other via keyboard and toolbar; pending cuts cancel and subsequent probe/trace pin clicks work");
+
   phase = "retired destructive gestures and dialog keyboard";
   await boardClick("a"); await pointClick(await wirePoint("external-a"));
   await canvasFocus(); await key("Delete", "Delete", 46);

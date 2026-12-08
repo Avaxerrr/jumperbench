@@ -4,6 +4,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeDiagram, normalizeWiringSpec } from "@jumperbench/core";
 import { useCanvasInteraction } from "../canvas/useCanvasInteraction.js";
+import { useBenchLenses } from "../../state/useBenchLenses.js";
 
 const root = document.createElement("div"); document.body.append(root);
 const computed = computeDiagram(normalizeWiringSpec({ title: "Shortcuts and cutting", boards: [
@@ -15,12 +16,15 @@ let current: ReturnType<typeof useCanvasInteraction>;
 const callbacks = { onOpenQuickAdd: vi.fn(), onOpenAddPart: vi.fn(), onCreateGroup: vi.fn(), onUngroup: vi.fn(),
   onEditSelection: vi.fn(), onBreakWires: vi.fn(), onBreakWire: vi.fn(), onDeleteBoards: vi.fn(), onFlipBoard: vi.fn(),
   onClearConnections: vi.fn(), onToggleSimPower: vi.fn(), onToggleProbeMode: vi.fn(), onToggleTraceMode: vi.fn(),
+  onExitDiagnostics: vi.fn(),
   onToggleShortcuts: vi.fn(), setSelectedBoardIds: vi.fn(), onMoveBoards: vi.fn(), onSelectSingleBoard: vi.fn() };
 const initial = { sheetId: "one", lens: "workbench" as "workbench" | "build", selectedBoardIds: new Set<string>(),
+  diagnosticMode: null as "probe" | "trace" | null,
   selectedGroupId: null as string | null, selectedGroupBoardIds: [] as string[], selectedWireId: null as string | null };
 let props = { ...initial };
+let activeDiagram = computed;
 function Harness() {
-  current = useCanvasInteraction({ ...props, ...callbacks, computed, savedViewport: { zoom: 1, pan: { x: 0, y: 0 } },
+  current = useCanvasInteraction({ ...props, ...callbacks, computed: activeDiagram, savedViewport: { zoom: 1, pan: { x: 0, y: 0 } },
     onViewportChange() {}, effectiveDragLocked: false });
   return null;
 }
@@ -33,7 +37,7 @@ const stroke = () => {
   act(() => current.handleCanvasPointerDown(pointer(50, 0)));
   act(() => current.handleCanvasPointerMove(pointer(50, 80)));
 };
-beforeEach(() => { vi.clearAllMocks(); props = { ...initial, selectedBoardIds: new Set() }; mount(); });
+beforeEach(() => { vi.clearAllMocks(); props = { ...initial, selectedBoardIds: new Set() }; activeDiagram = computed; mount(); });
 afterEach(() => { act(() => render(null, root)); root.replaceChildren(); });
 
 describe("canvas keyboard commands", () => {
@@ -111,6 +115,31 @@ describe("canvas keyboard commands", () => {
 });
 
 describe("explicit wire cutting", () => {
+  it("discards a pending cut if a concurrent update changes the circuit geometry", () => {
+    press("k"); stroke();
+    const added = { ...computed.wires[0]!, wire: { ...computed.wires[0]!.wire, id: "unpreviewed" } };
+    activeDiagram = { ...computed, wires: [...computed.wires, added] }; mount();
+    expect(current.knifeHitWireIds.size).toBe(0); expect(current.knifeTrail).toBeNull();
+    act(() => current.handleCanvasPointerUp(pointer(50, 80)));
+    expect(callbacks.onBreakWires).not.toHaveBeenCalled();
+  });
+  for (const [shortcut, callback] of [["m", "onToggleProbeMode"], ["t", "onToggleTraceMode"]] as const) {
+    it(`switches from cutting to ${shortcut} without leaving a pending destructive gesture`, () => {
+      press("k"); stroke(); press(shortcut);
+      expect(current.toolMode).toBe("select"); expect(current.knifeTrail).toBeNull();
+      expect(callbacks[callback]).toHaveBeenCalledOnce();
+      act(() => current.handleCanvasPointerUp(pointer(50, 80)));
+      expect(callbacks.onBreakWires).not.toHaveBeenCalled();
+    });
+  }
+  for (const diagnosticMode of ["probe", "trace"] as const) {
+    it(`cancels cutting when an external toolbar enables ${diagnosticMode}`, () => {
+      press("k"); stroke(); props = { ...props, diagnosticMode }; mount();
+      expect(current.toolMode).toBe("select"); expect(current.knifeTrail).toBeNull();
+      act(() => current.handleCanvasPointerUp(pointer(50, 80)));
+      expect(callbacks.onBreakWires).not.toHaveBeenCalled();
+    });
+  }
   it("previews crossed wires and commits both in one batch on release, keeping the tool active", () => {
     press("k"); stroke();
     expect(current.knifeHitWireIds).toEqual(new Set(computed.wires.map(wire => wire.wire.id)));
@@ -155,4 +184,25 @@ describe("explicit wire cutting", () => {
     act(() => current.handleCanvasPointerUp(pointer(50, 80, 2)));
     expect(callbacks.onBreakWires).not.toHaveBeenCalled(); expect(current.knifeTrail).toBeNull();
   });
+});
+
+it("keeps diagnostic and canvas tools mutually exclusive through the real bench state", () => {
+  let bench: ReturnType<typeof useBenchLenses>;
+  function CombinedHarness() {
+    bench = useBenchLenses({ computed, visibleWireIds: new Set(computed.wires.map(wire => wire.wire.id)),
+      wiredKeys: new Set(), setWireChecked() {}, onClearSelection() {}, onResetTabToAll() {}, showToast() {} });
+    current = useCanvasInteraction({ ...initial, ...callbacks, computed, savedViewport: { zoom: 1, pan: { x: 0, y: 0 } },
+      onViewportChange() {}, effectiveDragLocked: false, diagnosticMode: bench.probeMode ? "probe" : bench.traceMode ? "trace" : null,
+      onToggleProbeMode: bench.toggleProbeMode, onToggleTraceMode: bench.toggleTraceMode, onExitDiagnostics: bench.exitDiagnostics });
+    return null;
+  }
+  act(() => render(<CombinedHarness />, root));
+  press("k"); press("m"); expect(bench!.probeMode).toBe(true); expect(current.toolMode).toBe("select");
+  act(() => current.activateTool("knife"));
+  expect(bench!.probeMode).toBe(false); expect(current.toolMode).toBe("knife");
+  act(() => bench!.toggleTraceMode());
+  expect(bench!.traceMode).toBe(true); expect(current.toolMode).toBe("select");
+  press("k"); expect(bench!.traceMode).toBe(false); expect(current.toolMode).toBe("knife");
+  press("t"); expect(bench!.traceMode).toBe(true); expect(current.toolMode).toBe("select");
+  press("v"); expect(bench!.traceMode).toBe(false); expect(current.toolMode).toBe("select");
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
 import { findWiresCrossedByPolyline, getCanvasDrawingBounds } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
@@ -13,6 +13,8 @@ interface UseCanvasInteractionOptions {
   onViewportChange: (viewport: BenchViewport) => void;
   computed: ComputedDiagram;
   lens: BenchLens;
+  diagnosticMode?: "probe" | "trace" | null;
+  onExitDiagnostics?: () => void;
   effectiveDragLocked: boolean;
   selectedWireId: string | null;
   selectedBoardIds: Set<string>;
@@ -54,6 +56,8 @@ export function useCanvasInteraction({
   onViewportChange,
   computed,
   lens,
+  diagnosticMode,
+  onExitDiagnostics,
   effectiveDragLocked,
   selectedWireId,
   selectedBoardIds,
@@ -177,6 +181,26 @@ export function useCanvasInteraction({
     setDragOffsets(null);
     setSpaceHeld(false);
   }, []);
+
+  const activateTool = useCallback((mode: CanvasToolMode) => {
+    cancelCanvasInteraction();
+    setWiringFromRef(null);
+    onExitDiagnostics?.();
+    setToolMode(mode);
+  }, [cancelCanvasInteraction, onExitDiagnostics]);
+
+  // Toolbar diagnostic controls live outside the canvas. Cancel before the next
+  // pointer event so a pending cut cannot survive switching to Meter or Trace.
+  useLayoutEffect(() => {
+    if (!diagnosticMode) return;
+    cancelCanvasInteraction();
+    setWiringFromRef(null);
+    setToolMode("select");
+  }, [diagnosticMode, cancelCanvasInteraction]);
+
+  // A stroke belongs to the geometry it previewed. A concurrent circuit update
+  // must never turn newly added or rerouted wires into unpreviewed deletions.
+  useLayoutEffect(() => { cancelCanvasInteraction(); }, [computed, cancelCanvasInteraction]);
 
   useEffect(() => {
     const cancel = () => cancelCanvasInteraction();
@@ -385,12 +409,16 @@ export function useCanvasInteraction({
             onDeleteBoards(ids);
           } else return;
           break;
-        case "select": cancelCanvasInteraction(); setToolMode("select"); break;
-        case "pan": cancelCanvasInteraction(); setToolMode("pan"); break;
-        case "knife": cancelCanvasInteraction(); setWiringFromRef(null); setToolMode("knife"); break;
+        case "select": activateTool("select"); break;
+        case "pan": activateTool("pan"); break;
+        case "knife": activateTool("knife"); break;
         case "power": if (!onToggleSimPower) return; onToggleSimPower(); break;
-        case "probe": if (!onToggleProbeMode) return; onToggleProbeMode(); break;
-        case "trace": if (!onToggleTraceMode) return; onToggleTraceMode(); break;
+        case "probe":
+          if (!onToggleProbeMode) return;
+          cancelCanvasInteraction(); setWiringFromRef(null); setToolMode("select"); onToggleProbeMode(); break;
+        case "trace":
+          if (!onToggleTraceMode) return;
+          cancelCanvasInteraction(); setWiringFromRef(null); setToolMode("select"); onToggleTraceMode(); break;
         case "group": if (selectedBoardIds.size < 2 || !onCreateGroup) return; onCreateGroup(); break;
         case "ungroup": if (!selectedGroupId || !onUngroup) return; onUngroup(); break;
         case "edit": if ((!selectedGroupId && selectedBoardIds.size !== 1 && !selectedWireId) || !onEditSelection) return; onEditSelection(); break;
@@ -412,7 +440,7 @@ export function useCanvasInteraction({
     onOpenAddPart, onOpenQuickAdd, onCreateGroup, onUngroup, onEditSelection,
     onToggleProbeMode, onToggleShortcuts, onClearConnections, onToggleSimPower,
     onToggleTraceMode, selectedBoardIds, selectedGroupId, selectedWireId, setSelectedBoardIds,
-    wiringFromRef, toolMode, cancelCanvasInteraction]);
+    wiringFromRef, toolMode, cancelCanvasInteraction, activateTool]);
 
   // Detect when user has panned/zoomed into empty space and all boards are offscreen
   const isCircuitOffscreen = useMemo(() => {
@@ -749,6 +777,7 @@ export function useCanvasInteraction({
     pan,
     toolMode,
     setToolMode,
+    activateTool,
     spaceHeld,
     selectedBoardIds,
     setSelectedBoardIds,

@@ -95,6 +95,14 @@ export function useBenchLenses({
     setTracedPinRef(null);
   }, []);
 
+  const exitDiagnostics = useCallback(() => {
+    setTraceModeState(false);
+    setTracedPinRef(null);
+    setProbeModeState(false);
+    setProbeRedPin(null);
+    setProbeBlackPin(null);
+  }, []);
+
   const advanceAfterChecking = useCallback((index: number, completed: Set<string>) => {
     for (let offset = 1; offset <= buildOrderedWires.length; offset++) {
       const next = (index + offset) % buildOrderedWires.length;
@@ -212,6 +220,7 @@ export function useBenchLenses({
     traceMode,
     toggleTraceMode,
     exitTraceMode,
+    exitDiagnostics,
     tracedPinRef,
     setTracedPinRef,
     traceThroughPassives,

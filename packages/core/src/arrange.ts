@@ -1,5 +1,7 @@
 import type { Point, PositionedBoard } from "./layout.js";
 import { getDrawingBounds } from "./layout.js";
+import { getCanvasDrawingBounds, getCanvasGroupBounds } from "./canvasGroups.js";
+import type { CanvasGroup } from "./schema.js";
 
 export type Arrangement = "grid" | "row" | "column" | "auto";
 
@@ -45,11 +47,15 @@ export function arrangeSelectedBoards(
   boards: readonly PositionedBoard[],
   boardIds: ReadonlySet<string>,
   mode: Exclude<Arrangement, "auto"> = "grid",
+  canvasGroups: readonly CanvasGroup[] = [],
 ): Record<string, Point> {
   const targets = boards.filter(board => boardIds.has(board.board.id));
   if (!targets.length) return {};
   const moves = arrangeBoards(targets, mode);
-  const originalBounds = getDrawingBounds(targets);
+  // A selected frame moves as a whole; its heading and padding need the same
+  // clearance as its components. Partial member selections remain component edits.
+  const movingGroups = canvasGroups.filter(group => group.boardIds.every(id => boardIds.has(id)));
+  const originalBounds = getCanvasDrawingBounds(targets, [], movingGroups);
   const translated = targets.map(board => {
     const position = moves[board.board.id]!;
     const dx = position.x - board.rect.x, dy = position.y - board.rect.y;
@@ -59,10 +65,15 @@ export function arrangeSelectedBoards(
       pins: board.pins.map(pin => ({ ...pin, x: pin.x + dx, y: pin.y + dy })),
     };
   });
-  const arrangedBounds = getDrawingBounds(translated);
+  const arrangedBounds = getCanvasDrawingBounds(translated, [], movingGroups);
   const dx = Math.round((originalBounds.x - arrangedBounds.x) / 10) * 10;
   let dy = Math.round((originalBounds.y - arrangedBounds.y) / 10) * 10;
   const obstacles = boards.filter(board => !boardIds.has(board.board.id)).map(board => getDrawingBounds([board]));
+  for (const group of canvasGroups) {
+    if (group.boardIds.some(id => boardIds.has(id))) continue;
+    const bounds = getCanvasGroupBounds(group, boards);
+    if (bounds) obstacles.push(bounds);
+  }
   const clearance = 40;
   // Every iteration passes at least one obstacle's bottom edge, so this terminates
   // even when the original selection is completely surrounded by other parts.
