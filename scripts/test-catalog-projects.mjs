@@ -141,6 +141,19 @@ async function* fixtures() {
   p.pair("five", "dust", [["V5", "VCC"], ["GND", "GND"]]); p.pair("cpu", "dust", [["P1_8", "RXD"], ["P1_10", "TXD"]]);
   p.pair("supply", "dust", [["V5", "SET"], ["V5", "RESET"]]); p.pair("supply", "pot", [["V5", "VCC"], ["GND", "GND"]]); p.wire("pot", "OUT", "adc", "AIN0");
   p.simulationInput = { gpioDrive: { "cpu.P1_11": "high" } }; p.analogCheck = ["pot", "OUT", 1.65]; yield p;
+
+  p = project("icm42688", "Pico and bare ICM-42688-P I2C wiring", ["Exact LGA-14 uses external 3.3V ties for VDD, VDDIO and CS, AD0 LOW for assumed 0x68, mandatory pin7 grounding and unused FSYNC grounding. Reserved 2/3/10/11 remain open.", "Two 10k pull-ups go to VDDIO. Generic capacitors declare 0.1uF + 2.2uF at VDD and 10nF at VDDIO; real assembly requires the datasheet X7R tolerances and placement.", "No motion samples, interrupt pulses, firmware or I2C transactions are simulated; INT1 is only a wired reference output."]);
+  await p.add("cpu", PICO); await p.add("usb", "supply-usb-5v"); await p.add("imu", "tdk/icm-42688-p-lga14", {}, true);
+  p.wire("usb", "USB", "cpu", "USB");
+  p.pair("cpu", "imu", [["3V3", "VDD"], ["3V3", "VDDIO"], ["3V3", "AP_CS"], ["GND", "GND"], ["GND", "RESV_7"], ["GND", "AP_SDO"], ["GND", "INT2"], ["GP4", "AP_SDA"], ["GP5", "AP_SCL"], ["GP6", "INT1"]]);
+  for (const [alias, terminal] of [["sdaPullup", "AP_SDA"], ["sclPullup", "AP_SCL"]]) {
+    await p.add(alias, "resistor-10k"); p.wire("cpu", "3V3", alias, "A"); p.wire(alias, "B", "imu", terminal);
+  }
+  for (const [alias, uf, rail] of [["vdd100n", 0.1, "VDD"], ["vdd2u2", 2.2, "VDD"], ["io10n", 0.01, "VDDIO"]]) {
+    await p.add(alias, "capacitor-100uf", { props: { capacitanceUf: uf, ratedVoltageV: 10 } });
+    p.wire("imu", rail, alias, "POS"); p.wire("cpu", "GND", alias, "NEG");
+  }
+  yield p;
 }
 
 function simulate(p, spec) {
@@ -211,7 +224,7 @@ try {
     const reopened = (await call("read_wiring_diagram", { diagramId: previous.diagramId ?? previous.spec.id })).structuredContent;
     assert.equal(reopened.revision, previous.revision); assert.deepEqual(reopened.spec, previous.spec); stats.reloads++;
   }
-  const report = { status: "passed", scope: "Eight finite application wiring projects using production MCP discovery/render/read/edit and isolated persistence; all endpoints derive from returned canonical pinIds.",
+  const report = { status: "passed", scope: "Nine finite application wiring projects using production MCP discovery/render/read/edit and isolated persistence; all endpoints derive from returned canonical pinIds.",
     stats, catalog: [...references.values()].map(({ id, pinIds, component }) => ({ id, pinIds, capabilities: component.capabilities })), cases };
   if (args.length) { const out = path.resolve(args[1]); await fs.mkdir(path.dirname(out), { recursive: true }); await fs.writeFile(out, JSON.stringify(report, null, 2) + "\n"); }
   console.log(JSON.stringify(report, null, 2));

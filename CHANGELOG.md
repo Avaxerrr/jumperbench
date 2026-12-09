@@ -10,7 +10,9 @@ batch; it does not mean packages or a Git tag have been published.
 
 - Source-linked MCU/SBC header profiles, u-blox GNSS parts and common sensor,
   display, storage, bus, radio, driver and power assemblies. The prepared catalog
-  now has 183 selectable entries across 33 families, with per-part support limits.
+  now has 184 selectable entries across 33 families, with per-part support limits.
+- Exact TDK InvenSense ICM-42688-P LGA-14 wiring reference, with independent
+  supplies, reserved-pad requirements, shared bus functions and a 3.3V I/O profile.
 - Static contact/input, RGB LED, bridge/load-cell and winding models; 400/830-point
   breadboards with interior sockets and explicit rail splits; connector and manual
   fuse paths; common passive values and a nominal USB supply fixture.

@@ -9,8 +9,8 @@ memory option, clone, breakout or component sold under a similar name.
 
 ## Implemented coverage
 
-The prepared catalog contains **183 selectable entries** across **33 component
-families**, including **126 board/module profiles**. These counts describe different
+The prepared catalog contains **184 selectable entries** across **33 component
+families**, including **127 board/module profiles**. These counts describe different
 things: value presets share families, and a manufacturer profile can also supply a
 historical palette entry. This is a local implementation, not a published release.
 
@@ -20,14 +20,16 @@ storage, buses, radios, motor drivers, power and protection references; and gene
 input, passive and construction models. Exact assemblies and bare ICs remain
 separate entries. Source links and model restrictions are recorded with each part.
 
-Validation passed **1,241 tests across 94 files**, workspace typechecks, catalog
+Validation passed **1,257 tests across 95 files**, workspace typechecks, catalog
 validation, production/demo builds and demo isolation/version checks. Native
 browser checks exercised 37 representative Add Part flows, 15 integration checks
 and seven targeted breadboard checks, including both themes, custom sizing,
 interior socket wiring, persistence and mobile search, with zero recorded errors.
+The ICM-42688-P follow-up also passed four targeted browser checks for native
+search/Add Part, fourteen-pad rendering, both themes, persistence and mobile layout.
 
-Eight production MCP project workflows covered 31 discovery queries, 45 parts,
-122 wires, 16 HTML and 16 SVG exports, eight edits and eight server-restart reloads.
+Nine production MCP project workflows covered 33 discovery queries, 53 parts,
+143 wires, 18 HTML and 18 SVG exports, nine edits and nine server-restart reloads.
 These verify wiring, state, exports and supported DC approximations. They do not
 execute firmware, peripheral protocols or physical hardware. The SG90 signal-level
 warning in the climate fixture remains visible.
@@ -40,8 +42,9 @@ pins, stock links, output-only rails and legacy/discontinued status remain expli
 
 The partial SunFounder ULN2003 carrier research is withheld because its internal
 motor/jumper mapping is unverified. The verified TI ULN2003A DIP and named
-Keyestudio motor leads provide the documented wiring alternative. “ICP” remains
-unidentified; no guessed model is included.
+Keyestudio motor leads provide the documented wiring alternative. The owner
+identified the earlier “ICP” shorthand as ICM-42688-P; its exact LGA-14 reference
+is now included.
 
 ## Historical baseline
 
@@ -142,14 +145,16 @@ below selects a research target; it does not specify a universal clone pinout.
 | Air quality | [x] Adafruit SCD41 #5190; [x] Plantower PMS5003 cable module | Supply/peak current and cable orientation; CO2 and particulate readings remain unmodelled. [SCD4x documentation](https://sensirion.com/products/downloads) |
 | Light | [x] Adafruit CdS photocell #161 wiring reference; [x] Adafruit VEML7700 #4162 QT | LDR can use a declared resistive approximation; a digital lux sensor needs protocol support for readings |
 | Presence / distance | [x] Panasonic EKMC1601111 bare PIR; [x] Adafruit regulated PIR #189 (selected component-back view); [x] Adafruit VL53L0X #3317 QT; [x] generic reed-contact preset; [x] legacy Allegro A3144EUA bare Hall switch | Open-drain outputs need pull-ups; configurable address and XSHUT do not imply protocol emulation. [VL53L0X data sheet](https://www.st.com/resource/en/datasheet/vl53l0x.pdf) |
-| Motion / orientation | [x] Adafruit ADXL345 #1231 QT; [x] LSM6DSOX #4438 | Existing MPU-6050 remains available; choose a newer documented complementary IMU. [LSM6DSOX data sheet](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf) |
+| Motion / orientation | [x] Adafruit ADXL345 #1231 QT; [x] LSM6DSOX #4438; [x] TDK InvenSense ICM-42688-P LGA-14 | Existing MPU-6050 remains available. ICM-42688-P is a bare six-axis IMU, with separate VDD/VDDIO, externally grounded reserved pin 7 and a selected 3.3V I/O profile; no motion/protocol simulation. [LSM6DSOX data sheet](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf), [ICM-42688-P DS-000347 rev 1.6](https://product.tdk.cn/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf) |
 | Measurement | [x] Adafruit ADS1115 #1085 QT; [x] INA219 #904 QT; [x] SparkFun HX711 SEN-13879; [x] generic four-wire 350Ω bridge load-cell reference | ADC/reference limits, shunt/bus rails and bridge excitation are distinct. [ADS1115](https://www.ti.com/product/ADS1115), [INA219](https://www.ti.com/product/INA219) |
 
 The user's shorthand “F10S” and “N10S” is consistent with research targets
 MAX-F10S and MAX-M10S, but **N10S is not added as a verified model or alias**.
-“ICP” remains unidentified; no part, guessed full name or alias is created from
-it. Identification needs an exact model or product reference. This does not block
-the other catalog categories.
+The owner clarified “ICP” as **ICM-42688-P**. Its exact bare-chip profile is
+included under `tdk/icm-42688-p-lga14`; no fictional ICP model/alias or unverified
+breakout pinout is created. I2C address 0x68 assumes an external AD0 LOW strap;
+the CS, pull-up, bypass and multiplexed interrupt/sync requirements are documented
+with the part.
 
 ## Inputs, outputs and interfaces checklist
 
