@@ -8,6 +8,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Exact ESP32-S2-Saola-1M v1.2 (legacy/EOL), ESP8684-DevKitM-1-H4X v1.1
+  (ESP32-C2) and ESP32-H2-DevKitM-1-N4S v1.3 profiles, including assembly-specific
+  ADC, crystal, USB, UART and GPIO restrictions.
+
 - Three source-verified ESP32 carrier profiles: DevKitC V4 WROOM-32E-N4,
   C3-DevKitM-1-N4X and C6-DevKitC-1-N8 v1.2, with matching connector artwork.
 
@@ -44,6 +48,9 @@ batch; it does not mean packages or a Git tag have been published.
   internal dependency ranges and the npm lockfile.
 
 ### Fixed
+
+- MCP wire removal resolves pin aliases and case consistently with wire creation,
+  including direction-insensitive endpoint selectors.
 
 - ESP32 GPIO controls respect input-only, reset and reserved terminals; S3 GPIO46
   output and C3 boot/ADC caveats follow current manufacturer documentation.

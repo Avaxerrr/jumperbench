@@ -392,6 +392,19 @@ export function isPowerRole(role: PinRole): boolean {
   );
 }
 
+/** Shared canonical-ID / case-insensitive alias matching for wiring and edits. */
+export function resolveBoardPin(
+  board: NormalizedBoard,
+  pinToken: string,
+  pinMap?: ReadonlyMap<string, NormalizedPin>,
+): NormalizedPin | undefined {
+  const exact = pinMap?.get(`${board.id}.${pinToken}`) ?? board.pins.find(p => p.id === pinToken);
+  if (exact) return exact;
+  const upper = pinToken.toUpperCase();
+  return board.pins.find(p => p.id.toUpperCase() === upper) ??
+    board.pins.find(p => p.aliases.some(a => a.toUpperCase() === upper));
+}
+
 export function parsePinRef(ref: string): { boardId: string; pinId: string } {
   const sepIndex = ref.includes(".") ? ref.indexOf(".") : ref.indexOf(":");
   if (sepIndex <= 0 || sepIndex === ref.length - 1) {
@@ -588,23 +601,14 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       );
     }
 
-    const resolveBoardPin = (board: NormalizedBoard, pinToken: string): NormalizedPin | undefined => {
-      const exact = pinMap.get(`${board.id}.${pinToken}`);
-      if (exact) return exact;
-      const upper = pinToken.toUpperCase();
-      return (
-        board.pins.find((p) => p.id.toUpperCase() === upper) ??
-        board.pins.find((p) => p.aliases.some((a) => a.toUpperCase() === upper))
-      );
-    };
 
-    const fromPin = resolveBoardPin(fromBoard, fromParsed.pinId);
+    const fromPin = resolveBoardPin(fromBoard, fromParsed.pinId, pinMap);
     if (!fromPin) {
       throw new Error(
         `Wire #${index + 1} references unknown pin "${fromParsed.pinId}" on board "${fromParsed.boardId}". Available pins: ${fromBoard.pins.map((p) => p.id).join(", ")}.`,
       );
     }
-    const toPin = resolveBoardPin(toBoard, toParsed.pinId);
+    const toPin = resolveBoardPin(toBoard, toParsed.pinId, pinMap);
     if (!toPin) {
       throw new Error(
         `Wire #${index + 1} references unknown pin "${toParsed.pinId}" on board "${toParsed.boardId}". Available pins: ${toBoard.pins.map((p) => p.id).join(", ")}.`,

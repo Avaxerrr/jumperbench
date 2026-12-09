@@ -28,6 +28,7 @@ import {
   listBoardDatabaseEntries,
   normalizeWiringSpec,
   parsePinRef,
+  resolveBoardPin,
   removeBoardsFromSpec,
   removeWiresFromSpec,
   renderDiagramSvg,
@@ -543,10 +544,13 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         const wireIdsToRemove = new Set<string>();
 
         const canonicalPair = (a: string, b: string) => {
-          const pa = parsePinRef(a);
-          const pb = parsePinRef(b);
-          const ra = `${pa.boardId}.${pa.pinId}`;
-          const rb = `${pb.boardId}.${pb.pinId}`;
+          const resolveRef = (raw: string) => {
+            const parsed = parsePinRef(raw);
+            const board = currentNormalized.boardMap.get(parsed.boardId);
+            return (board && resolveBoardPin(board, parsed.pinId, currentNormalized.pinMap)?.ref) ?? `${parsed.boardId}.${parsed.pinId}`;
+          };
+          const ra = resolveRef(a);
+          const rb = resolveRef(b);
           return ra < rb ? `${ra}<->${rb}` : `${rb}<->${ra}`;
         };
 

@@ -7,7 +7,7 @@ export function registerEsp32DevkitSilhouettes(): void {
   for (const dual of [false, true]) {
     registerBoardSilhouette({
       id: dual ? "esp32-c6-devkitc" : "esp32-devkitc",
-      label: dual ? "ESP32-C6 DevKitC (dual USB-C overview)" : "ESP32 DevKitC / C3 DevKitM (Micro-USB overview)",
+      label: dual ? "ESP32-C6 / H2 DevKit (dual USB-C overview)" : "Espressif DevKit / Saola (Micro-USB overview)",
       proportions: { width: 206, minHeight: 350, pinPitch: 24 },
       connectors: pb => {
         const cx = pb.rect.x + pb.rect.width / 2;
