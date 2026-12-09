@@ -751,6 +751,8 @@
 /* Keep every category and card inside the catalog, including long model names. */
 .jb-catalog-modal {
   width: 800px;
+  height: 720px;
+  max-height: 86dvh;
   overflow: hidden;
 }
 
@@ -766,14 +768,20 @@
 }
 
 .jb-catalog-modal .jb-modal-body {
+  flex: 1;
   min-height: 0;
   min-width: 0;
+  scrollbar-gutter: stable;
 }
 
 .jb-catalog-modal .jb-template-grid {
+  flex: 1 0 160px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   min-width: 0;
-  max-height: 320px;
+  min-height: 160px;
+  max-height: none;
+  scrollbar-gutter: stable;
   overscroll-behavior-y: contain;
 }
 
@@ -798,6 +806,7 @@
 }
 
 .jb-catalog-modal .jb-field-row {
+  flex-shrink: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 

@@ -69,6 +69,9 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Fixed
 
+- The part catalog keeps a consistent size and position across categories and
+  search results, with a scrollable list and a height that fits the viewport.
+
 - The part catalog wraps category buttons and long component names within the
   modal, with a single-column layout on narrow screens and no horizontal scrolling.
 
