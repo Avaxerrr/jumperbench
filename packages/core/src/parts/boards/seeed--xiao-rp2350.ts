@@ -1,5 +1,6 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO-RP2350/img/XIAO_RP2350_front_pinout.png
 import { xiaoHeader } from "./xiaoProfile.js";
-export const board = xiaoHeader({
+export const board = xiaoHeader({ color: "#242629",
   "id": "seeed/xiao-rp2350",
   "model": "XIAO RP2350",
   "chip": "RP2350",

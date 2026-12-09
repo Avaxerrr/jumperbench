@@ -11,6 +11,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.analog.com/media/en/technical-documentation/data-sheets/max7219-max7221.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "MAX7219CNG (PDIP-24)", subtitle: "Display wiring reference", kind: "module", voltage: "4V-5.5V",
         pins: {
             left: [

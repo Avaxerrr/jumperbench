@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "P package · top view, notch up", silkscreenModel: "MCP2515", datasheetUrl: "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP2515-Family-Data-Sheet-DS20001801K.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "MCP2515-I/P (PDIP-18)", subtitle: "Interface wiring reference", kind: "module", voltage: "2.7V-5.5V",
         pins: {
             left: [

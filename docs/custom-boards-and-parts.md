@@ -72,6 +72,16 @@ A board database record generates its catalog entry automatically; no second
 catalog record or UI/MCP edit is needed. Explicit historical catalog aliases remain
 supported. Add Part, Quick Add and MCP share catalog discovery/search.
 
+For source-linked PCB artwork, set the record's `spec.color` to an approximate
+photo-verified solder-mask color and cite that appearance source separately from
+the pinout source. Revised overview/PCB renderers choose contrasting label colors;
+an explicit instance color overrides the default. Use `ic-package` for a bare IC
+pinout or `package-reference` for another non-PCB assembly when a fabricated
+breakout would be misleading. These are schematic terminal overviews, not exact
+package outlines. `module-overview` presents a verified PCB's wiring terminals
+without inventing chip placement, heatsinks or mounting holes. See
+[appearance coverage and limits](component-appearance.md).
+
 For AI wiring, a narrow `get_jumperbench_reference` component query includes
 effective `pinIds` when at most five catalog entries match. This resolves inherited
 defaults as well as explicit template pinouts, so custom families need no extra

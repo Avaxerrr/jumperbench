@@ -2,7 +2,7 @@ import { pin, tag, type BoardDatabaseEntry } from "../../database/types.js";
 interface EspHeaderConfig {
   id: string; model: string; revision: string; sku: string; chip: string; memory: string; source: string;
   left: Array<string | number>; right: Array<string | number>; adc: number[]; straps: number[];
-  notes: string[];
+  notes: string[]; color?: string;
   tx: number; rx: number;
 }
 /** Exact two single-row J1/J3 header tables; antenna end at top. */
@@ -21,7 +21,7 @@ export function espHeader(c: EspHeaderConfig): BoardDatabaseEntry {
   return {
     id: c.id, manufacturer: "Espressif", model: c.model, revision: c.revision, sku: c.sku, datasheetUrl: c.source, silkscreenModel: c.chip,
     definition: { terminals: { fixed: true }, power: { usb: true }, firmwareExport: false },
-    spec: { name: `${c.model} (${c.revision})`, subtitle: `${c.chip} · ${c.memory}`, kind: "mcu", visual: "controller-header", voltage: "3.3V", pins: {
+    spec: { name: `${c.model} (${c.revision})`, subtitle: `${c.chip} · ${c.memory}`, kind: "mcu", visual: "controller-header", color: c.color, voltage: "3.3V", pins: {
       left: header(c.left, "J1"), right: header(c.right, "J3"), bottom: [
         pin("USB_UART", "USB UART", { role: "usb_power", voltage: "5V", aliases: ["USB", "USB_PWR"], note: "USB-C to USB/UART bridge; nominal 5V power/data cable." }),
         pin("USB_NATIVE", "USB native", { role: "usb_power", voltage: "5V", note: "USB-C native Serial/JTAG, shares its chip GPIO signals. Protocols and host USB power distribution are not simulated." }),

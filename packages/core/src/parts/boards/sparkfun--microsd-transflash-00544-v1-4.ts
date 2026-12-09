@@ -14,6 +14,10 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://sparkfun.com/datasheets/BreakoutBoards/microSD-Breakout-v14.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.sparkfun.com/sparkfun-microsd-transflash-breakout.html (selected product photograph; coarse PCB hue only).
+        color: "#B91C1C",
         name: "microSD Transflash Breakout (BOB-00544 v1.4)",
         subtitle: "Removable storage · Reference only",
         kind: "module",

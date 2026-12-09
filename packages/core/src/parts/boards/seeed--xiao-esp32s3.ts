@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/img/xiaoesp32s3.jpg
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -11,6 +12,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "XIAO-ESP32S3",
     electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
+        color: "#242629",
         name: "Seeed XIAO ESP32-S3",
         subtitle: "Dual-Core · 8MB PSRAM · 14 Pads",
         kind: "mcu",

@@ -12,6 +12,10 @@ export const board: BoardDatabaseEntry = {
     revision: "Published Eagle · stock CS/INT/RST/TERM jumpers", silkscreenModel: "MCP2515 + TJA1051T/3", datasheetUrl: "https://www.adafruit.com/product/5709",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/5709 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
         name: "CAN Bus FeatherWing MCP2515 (#5709)", subtitle: "Carrier wiring reference", kind: "module", voltage: "3.3V",
         pins: {
             bottom: [

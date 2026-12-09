@@ -1,5 +1,6 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO_ESP32C5/Getting_started/Seeed-Studio-XIAO-ESP32C5_Start.jpg
 import { xiaoHeader } from "./xiaoProfile.js";
-export const board = xiaoHeader({
+export const board = xiaoHeader({ color: "#242629",
   "id": "seeed/xiao-esp32c5",
   "straps": { "2": "GPIO25 samples the SDIO clock-edge strap at reset; external pulls change that configuration.", "3": "GPIO7 samples the JTAG-source strap at reset; consult ESP32-C5 datasheet v1.5 before adding external pulls." },
   "model": "XIAO ESP32-C5",

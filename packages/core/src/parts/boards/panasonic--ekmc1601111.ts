@@ -19,10 +19,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Panasonic EKMC1601111",
     "subtitle": "PIR motion · sourcing output · legacy catalog",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "package-reference",
     "voltage": "3.3V",
     "pins": {
       "left": [

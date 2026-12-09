@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://store.arduino.cc/cdn/shop/files/A000066_03.front_934x700.jpg?v=1727098250
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -11,6 +12,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "UNO R3",
     electrical: { typicalMa: 45, peakMa: 50, railOutputMaxMa: { "3v3": 50, "5v": 450 }, hasUsbPower: true },
     spec: {
+        color: "#008A8A",
         name: "Arduino Uno R3",
         subtitle: "ATmega328P · 5V Logic",
         kind: "mcu",

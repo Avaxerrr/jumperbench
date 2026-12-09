@@ -1,10 +1,16 @@
 import type { PositionedBoard } from "../layout.js";
 import { mountingHole, qfnChip, smdCap, smdResistor, smdStatusLed } from "./helpers.js";
 import { registerBoardSilhouette } from "./registry.js";
+import { getPcbPalette, getPcbStyle } from "./pcbPalette.js";
 
 const blueStyle = () => ({ darkSurface: true, headerText: "#F8FAFC", badgeBg: "#163D66", badgeText: "#DBEAFE", pinLabelColor: "#EFF6FF" });
 function pcb(pb: PositionedBoard, color = "#123D63", border = "#60A5FA") {
   const { x, y, width: w, height: h } = pb.rect;
+  if (pb.board.color) {
+    const palette = getPcbPalette(pb.board, color);
+    color = palette.body;
+    border = palette.border;
+  }
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${color}" stroke="${border}" stroke-width="1.8" />` +
     `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${pb.headerHeight}" rx="6" fill="#000" opacity="0.2" />` +
     [mountingHole(x + 10, y + pb.headerHeight + 10, 4), mountingHole(x + w - 10, y + pb.headerHeight + 10, 4),
@@ -55,7 +61,7 @@ export function registerPhysicalModuleSilhouettes() {
   for (const oled of [true, false]) registerBoardSilhouette({
     id: oled ? "display-ssd1306" : "display-st7789", label: oled ? "SSD1306 Landscape OLED" : "ST7789 Square TFT", priority: 32,
     proportions: { width: oled ? 280 : 286, minHeight: oled ? 190 : 266, pinPitch: 24 },
-    match: (board, text) => oled ? /ssd1306/.test(`${board.template} ${text}`) : /st7789/.test(`${board.template} ${text}`), style: blueStyle,
+    match: (board, text) => oled ? /ssd1306/.test(`${board.template} ${text}`) : /st7789/.test(`${board.template} ${text}`), style: board => board.color ? getPcbStyle(board) : blueStyle(),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const availableW = w - 94, availableH = h - pb.headerHeight - 32;
@@ -73,7 +79,7 @@ export function registerPhysicalModuleSilhouettes() {
   for (const imu of [true, false]) registerBoardSilhouette({
     id: imu ? "sensor-gy521" : "sensor-bme280", label: imu ? "GY-521 IMU Breakout" : "BME280 Metal Sensor Breakout", priority: 32,
     proportions: { width: imu ? 246 : 230, minHeight: 208, pinPitch: 22 },
-    match: (board, text) => imu ? /gy-?521|mpu-?6050/.test(`${board.template} ${text}`) : /bme280|bmp280/.test(`${board.template} ${text}`), style: blueStyle,
+    match: (board, text) => imu ? /gy-?521|mpu-?6050/.test(`${board.template} ${text}`) : /bme280|bmp280/.test(`${board.template} ${text}`), style: board => board.color ? getPcbStyle(board) : blueStyle(),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const cx = x + w * 0.72, cy = y + pb.headerHeight + (h - pb.headerHeight) * 0.45;

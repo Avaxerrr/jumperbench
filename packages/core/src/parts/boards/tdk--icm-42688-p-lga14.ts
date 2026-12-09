@@ -27,9 +27,10 @@ export const board: BoardDatabaseEntry = {
     i2cAddrHint: "0x68 assumes AP_AD0 is externally tied LOW; HIGH selects 0x69. Tie AP_CS to VDDIO for I2C/I3C. No onboard straps or pull-ups; static checks do not evaluate strap voltages or protocol mode.",
   },
   spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     name: "TDK InvenSense ICM-42688-P (LGA-14)",
     subtitle: "6-axis IMU · bare IC · 3.3V I/O reference",
-    kind: "sensor", visual: "generic", voltage: "1.71V-3.6V",
+    kind: "sensor", visual: "ic-package", voltage: "1.71V-3.6V",
     pins: {
       left: [
         pin("AP_SDO", "SDO / AD0", { role: "spi_miso", row: "1", voltage: signal, aliases: ["AP_AD0", "AD0", "SDO", "MISO"], note: "SPI data output or I2C/I3C address LSB input; tie LOW for the catalog's assumed 0x68 address. No address strap is modeled." }),

@@ -1,8 +1,8 @@
-import { getBoardDatabaseEntry } from "../boardDatabase.js";
 import { escapeXml, qfnChip, smdTactileButton } from "./helpers.js";
 import { boardConnector, registerBoardSilhouette } from "./registry.js";
+import { getPcbPalette } from "./pcbPalette.js";
 
-/** Connector/header overviews, not component-placement drawings. Pin positions remain exact. */
+/** Schematic connector/header overviews, not component-placement drawings or footprints. */
 export function registerCatalogControllerSilhouettes(): void {
   registerBoardSilhouette({
     id:"usb-power-source",label:"USB power source",proportions:{width:180,minHeight:120},
@@ -21,19 +21,22 @@ export function registerCatalogControllerSilhouettes(): void {
           const type = id === "controller-mini-usb" ? "mini-usb" : id === "controller-micro-usb" ? "micro-usb" : id === "controller-usb-b" ? "usb-b" : "usb-c";
           return ports.map((p,i) => boardConnector(p.id, pb.rect.x + pb.rect.width * (i+1)/(ports.length+1), p.side === "top" ? pb.rect.y-4 : pb.rect.y+pb.rect.height+4, 30, 14, type));
         } : undefined,
-      style: () => ({ darkSurface: true, headerText: "#FFFFFF", badgeBg: "#166534", badgeText: "#DCFCE7", pinLabelColor: "#F0FDF4" }),
+      style: board => {
+        const p = getPcbPalette(board);
+        return { darkSurface: p.darkSurface, headerText: p.text, badgeBg: p.header, badgeText: p.text, pinLabelColor: p.text };
+      },
       render(pb) {
         const { x, y, width: w, height: h } = pb.rect;
         const cx = x + w / 2, bodyY = y + pb.headerHeight, cy = bodyY + (h - pb.headerHeight) / 2;
-        const chip = getBoardDatabaseEntry(pb.board.template)?.silkscreenModel ?? "HEADER";
+        const palette = getPcbPalette(pb.board);
         const wireless = /-w$/.test(id);
         return [
-          `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#0B5330" stroke="#4ADE80" stroke-width="1.5"/>`,
-          `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${pb.headerHeight}" rx="5" fill="#166534"/>`,
-          qfnChip(cx, cy, Math.min(36, w * .23), { label: escapeXml(chip), pinsPerSide: 7 }),
+          `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.5"/>`,
+          `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${pb.headerHeight}" rx="5" fill="${palette.header}"/>`,
+          qfnChip(cx, cy, Math.min(36, w * .23), { label: sbc ? "SoC" : "MCU", pinsPerSide: 7 }),
           pico ? smdTactileButton(cx, bodyY + 20, "BOOTSEL", "#F8FAFC") : "",
           wireless ? `<rect x="${cx - 23}" y="${cy + 45}" width="46" height="34" rx="2" fill="#A1A1AA" stroke="#D4D4D8"/><text x="${cx}" y="${cy + 65}" text-anchor="middle" fill="#18181B" font-size="8">RADIO</text>` : "",
-          `<text x="${cx}" y="${y + h - 20}" text-anchor="middle" fill="#DCFCE7" font-size="8">${sbc ? "HEADER REFERENCE" : "PINOUT OVERVIEW"}</text>`,
+          `<text x="${cx}" y="${y + h - 20}" text-anchor="middle" fill="${palette.text}" font-size="8">${sbc ? "HEADER REFERENCE" : "PINOUT OVERVIEW"}</text>`,
         ].join("");
       },
     });

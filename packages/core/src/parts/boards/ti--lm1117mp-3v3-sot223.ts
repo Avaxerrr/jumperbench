@@ -16,6 +16,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.ti.com/lit/ds/symlink/lm1117.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "LM1117MP-3.3/NOPB (SOT-223)",
         subtitle: "Fixed 3.3V LDO · Pin 4 = output tab · Reference only",
         kind: "module",

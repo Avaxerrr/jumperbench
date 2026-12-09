@@ -17,10 +17,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Analog Devices TMP36GT9Z (TO-92)",
     "subtitle": "Analog temperature output · TO-92 · 10mV/°C",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "ic-package",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

@@ -13,7 +13,9 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Luckfox Pico Ultra W (RV1106G3)", subtitle: "P1+P2:2×26-position reference · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate black solder mask from the exact Ultra W manufacturer photograph:
+        // https://wiki.luckfox.com/img/RV1106/overview/RV1106/Luckfox-Pico-Ultra-W.webp
+        kind: "sbc", visual: "sbc-header", color: "#23252B", voltage: "3.3V",
         pins: {
             // Both2x13 headers are unfolded in two sections: P1 then P2.
             // Odd positions run down the left and even down the right per section.

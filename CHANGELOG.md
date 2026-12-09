@@ -69,6 +69,11 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Fixed
 
+- MCU/SBC and module overviews use source-linked approximate PCB colors instead
+  of a shared green/blue default, with readable labels on light boards. Bare
+  packages and non-PCB assemblies use neutral terminal artwork; appearance
+  coverage and unverified legacy/source exceptions are documented separately.
+
 - The part catalog keeps a consistent size and position across categories and
   search results, with a scrollable list and a height that fits the viewport.
 

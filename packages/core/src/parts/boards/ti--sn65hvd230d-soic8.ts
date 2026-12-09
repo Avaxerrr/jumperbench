@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "D package · top view", silkscreenModel: "SN65HVD230", datasheetUrl: "https://www.ti.com/lit/ds/symlink/sn65hvd230.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "SN65HVD230D (SOIC-8)", subtitle: "Interface wiring reference", kind: "module", voltage: "3V-3.6V",
         pins: {
             left: [

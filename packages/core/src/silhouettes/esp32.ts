@@ -1,5 +1,6 @@
 import { castellatedNotches, mountingHole, qfnChip, rfShieldCan, smdCap, smdResistor, smdRgbLed, smdStatusLed, smdTactileButton } from "./helpers.js";
 import { registerBoardSilhouette, boardConnector as connector } from "./registry.js";
+import { getPcbPalette, getPcbStyle } from "./pcbPalette.js";
 
 export function registerEsp32Silhouettes(): void {
   registerBoardSilhouette({
@@ -13,24 +14,19 @@ export function registerEsp32Silhouettes(): void {
     priority: 32,
     proportions: { width: 176, minHeight: 224, pinPitch: 21 },
     match: (_board, text) => /super\s*mini|esp32[-\s]?c3\s*mini/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#F8FAFC",
-      badgeBg: "#334155",
-      badgeText: "#E2E8F0",
-      pinLabelColor: "#F1F5F9",
-    }),
+    style: board => getPcbStyle(board, "#10141C"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
+      const palette = getPcbPalette(pb.board, "#10141C");
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
       const bodyCy = bodyTop + bodyH / 2;
 
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#10141C" stroke="#475569" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#1E293B" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="${palette.header}" />`,
         // Iconic red ceramic chip Wi-Fi antenna near top-right
         `<rect x="${cx - 12}" y="${bodyTop + 10}" width="24" height="10" rx="2" fill="#DC2626" stroke="#FCA5A5" stroke-width="0.9" />`,
         // Central ESP32-C3 QFN silicon chip
@@ -54,15 +50,10 @@ export function registerEsp32Silhouettes(): void {
     priority: 30,
     proportions: { width: 176, minHeight: 168, pinPitch: 21 },
     match: (_board, text) => /\bxiao\b/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#F8FAFC",
-      badgeBg: "#334155",
-      badgeText: "#E2E8F0",
-      pinLabelColor: "#F1F5F9",
-    }),
+    style: board => getPcbStyle(board, "#10141C"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
+      const palette = getPcbPalette(pb.board, "#10141C");
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
@@ -78,9 +69,9 @@ export function registerEsp32Silhouettes(): void {
             : "XIAO";
 
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#10141C" stroke="url(#jb-gold-pad)" stroke-width="2.1" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${palette.body}" stroke="url(#jb-gold-pad)" stroke-width="2.1" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="10.5" fill="#1B2230" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="10.5" fill="${palette.header}" />`,
         `<line x1="${x + 10}" y1="${bodyTop}" x2="${x + w - 10}" y2="${bodyTop}" stroke="#EAB308" stroke-width="0.7" opacity="0.35" />`,
         castellatedNotches(pb),
         // Iconic matte-white Seeed Studio shield with exact revision silkscreen
@@ -107,15 +98,10 @@ export function registerEsp32Silhouettes(): void {
     priority: 25,
     proportions: { width: 196, minHeight: 332, pinPitch: 24 },
     match: (_board, text) => /esp32[-\s]?s3|wroom[-\s]?1|wroom[-\s]?1u/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#F8FAFC",
-      badgeBg: "#334155",
-      badgeText: "#E2E8F0",
-      pinLabelColor: "#F1F5F9",
-    }),
+    style: board => getPcbStyle(board, "#11161F"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
+      const palette = getPcbPalette(pb.board, "#11161F");
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
@@ -133,9 +119,9 @@ export function registerEsp32Silhouettes(): void {
             `<path d="M ${cx - 20} ${y - 3} V ${y - 9} H ${cx - 12} V ${y - 4.5} H ${cx - 4} V ${y - 9} H ${cx + 4} V ${y - 4.5} H ${cx + 12} V ${y - 9} H ${cx + 20} V ${y - 3}" fill="none" stroke="url(#jb-gold-pad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />`
           : `<circle cx="${cx}" cy="${y - 5}" r="6" fill="url(#jb-gold-pad)" stroke="#713F12" stroke-width="1.1" /><circle cx="${cx}" cy="${y - 5}" r="2.2" fill="#0F172A" />`,
         // Matte black PCB body with subtle specular sheen
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#11161F" stroke="#475569" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="#1A2232" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="${palette.header}" />`,
         `<line x1="${x + 8}" y1="${bodyTop}" x2="${x + w - 8}" y2="${bodyTop}" stroke="#334155" stroke-width="0.9" />`,
         // Subtle copper traces down center corridor
         `<path d="M ${cx - 8} ${shieldY + shieldH} V ${y + h - 30} M ${cx + 8} ${shieldY + shieldH} V ${y + h - 30}" stroke="#38BDF8" stroke-width="0.8" opacity="0.14" fill="none" />`,
@@ -169,15 +155,10 @@ export function registerEsp32Silhouettes(): void {
     priority: 20,
     proportions: { width: 190, minHeight: 316, pinPitch: 24 },
     match: (_board, text) => /esp32|wroom|esp8266|nodemcu/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#F8FAFC",
-      badgeBg: "#334155",
-      badgeText: "#E2E8F0",
-      pinLabelColor: "#F1F5F9",
-    }),
+    style: board => getPcbStyle(board, "#121824"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
+      const palette = getPcbPalette(pb.board, "#121824");
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
@@ -190,9 +171,9 @@ export function registerEsp32Silhouettes(): void {
       return [
         `<rect x="${cx - 25}" y="${y - 12}" width="50" height="14" rx="3" fill="#131924" stroke="#475569" stroke-width="1.3" />`,
         `<path d="M ${cx - 17} ${y - 3} V ${y - 8} H ${cx - 9} V ${y - 4.5} H ${cx - 1} V ${y - 8} H ${cx + 7} V ${y - 4.5} H ${cx + 15} V ${y - 3}" fill="none" stroke="url(#jb-gold-pad)" stroke-width="1.6" stroke-linecap="round" />`,
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#121824" stroke="#3B82F6" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="#1E3A8A" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="${palette.header}" />`,
         `<line x1="${x + 8}" y1="${bodyTop}" x2="${x + w - 8}" y2="${bodyTop}" stroke="#3B82F6" stroke-width="0.8" opacity="0.45" />`,
         rfShieldCan(shieldX, shieldY, shieldW, shieldH, "ESP32", "WROOM-32"),
         bodyH > 150

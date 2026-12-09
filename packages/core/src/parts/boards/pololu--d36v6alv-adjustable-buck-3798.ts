@@ -10,6 +10,10 @@ export const board: BoardDatabaseEntry = {
     revision: "D36V6ALV current product · manufacturer bottom view", silkscreenModel: "D36V6ALV", datasheetUrl: "https://www.pololu.com/product/3798",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.pololu.com/product/3798 (selected product photograph; coarse PCB hue only).
+        color: "#15803D",
         name: "D36V6ALV Adjustable Buck 2.5–7.5V (#3798)", subtitle: "Carrier wiring reference", kind: "module", voltage: "4V-50V",
         pins: {
             right: [

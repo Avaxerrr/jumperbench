@@ -1,3 +1,5 @@
+// PCB appearance only, related carrier photo in current guide: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/_images/esp32-h2-devkitm-1-45.png
+// Guide photos include v1.2; the selected v1.3 electrical assembly is defined by its own schematic references below.
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -30,6 +32,7 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/esp32-h2-devkitm-1/user_guide.html",
     silkscreenModel: "ESP32-H2-MINI-1",
     spec: {
+        color: "#242629",
         name: "ESP32-H2-DevKitM-1 (N4S v1.3)",
         subtitle: "4 MB flash · BLE / 802.15.4 · Dual USB-C",
         kind: "mcu",

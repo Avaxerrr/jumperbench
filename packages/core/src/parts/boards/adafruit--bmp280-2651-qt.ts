@@ -24,10 +24,12 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/2651 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit BMP280 STEMMA QT #2651",
     "subtitle": "Pressure + temperature · I2C/SPI · QT version",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

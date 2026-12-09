@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c2/_images/esp8684-devkitm-1-v1.1-isometric.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -30,6 +31,7 @@ export const board: BoardDatabaseEntry = {
     definition: { terminals: { fixed: true }, power: { usb: true } },
     // Chip/module RF figures and regulator headline ratings are not carrier budgets.
     spec: {
+        color: "#242629",
         name: "ESP8684-DevKitM-1 (H4X v1.1)",
         subtitle: "ESP32-C2 · 4 MB flash · 30-pin · Micro-USB",
         kind: "mcu", visual: "esp32-devkitc", voltage: "3.3V",

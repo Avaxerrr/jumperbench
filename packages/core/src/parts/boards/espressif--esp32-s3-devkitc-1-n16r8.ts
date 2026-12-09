@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/_images/ESP32-S3-DevKitC-1_v2-annotated-photo.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 // GPIO46 is I/O/T, not input-only: ESP32-S3 datasheet v2.2, p22.
@@ -15,6 +16,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "ESP32-S3-WROOM-1",
     electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
+        color: "#242629",
         name: "ESP32-S3-DevKitC-1 (N16R8)",
         subtitle: "16MB Flash · 8MB PSRAM · Dual Micro-USB",
         kind: "mcu",

@@ -1,5 +1,6 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/Seeeduino-XIAO/img/xiao-samd21-pre.jpg
 import { xiaoHeader } from "./xiaoProfile.js";
-export const board = xiaoHeader({
+export const board = xiaoHeader({ color: "#242629",
   "id": "seeed/xiao-samd21",
   "model": "XIAO SAMD21",
   "chip": "SAMD21G18",

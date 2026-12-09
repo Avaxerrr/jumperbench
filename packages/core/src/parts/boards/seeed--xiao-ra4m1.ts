@@ -1,5 +1,6 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO-R4AM1/img/2-102010551-Seeed-Studio-XIAO-RA4M1-45font.jpg
 import { xiaoHeader } from "./xiaoProfile.js";
-export const board = xiaoHeader({
+export const board = xiaoHeader({ color: "#242629",
   "id": "seeed/xiao-ra4m1",
   "model": "XIAO RA4M1",
   "chip": "RA4M1",

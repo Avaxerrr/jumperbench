@@ -12,7 +12,9 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Radxa ZERO 3W (v1.12)", subtitle: "40-position header reference · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate green solder mask from the named board's official product imagery:
+        // https://radxa.com/products/zeros/zero3w/
+        kind: "sbc", visual: "sbc-header", color: "#166534", voltage: "3.3V",
         pins: {
             left: [
                 pin("P1_1", "3V3", { role: "power_3v3", row: "P1.1", aliases: ["PIN1"], voltage: "3.3V" }),

@@ -1,5 +1,6 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO_MG24/Getting_Start/top.jpg
 import { xiaoHeader } from "./xiaoProfile.js";
-export const board = xiaoHeader({
+export const board = xiaoHeader({ color: "#242629",
   "id": "seeed/xiao-mg24",
   "model": "XIAO MG24",
   "chip": "EFR32MG24",

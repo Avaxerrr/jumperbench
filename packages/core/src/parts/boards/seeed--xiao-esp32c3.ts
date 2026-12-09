@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO_WiFi/board-pic.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 // Boot Table 3-3 and GPIO2 footnote: https://documentation.espressif.com/esp32-c3_datasheet_en.pdf
@@ -14,6 +15,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "XIAO-ESP32C3",
     electrical: { typicalMa: 50, peakMa: 300, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
+        color: "#242629",
         name: "Seeed XIAO ESP32-C3",
         subtitle: "RISC-V · Wi-Fi/BLE · 14 Pads",
         kind: "mcu",

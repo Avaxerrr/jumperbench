@@ -17,7 +17,9 @@ export const board: BoardDatabaseEntry = {
     // Deliberately no MCU firmware mapping, hardware adapter or invented power budget.
     spec: {
         name: "Compute Module 4 + CM4IO (3.3V)", subtitle: "40-pin header reference · no OS / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate green solder mask of the selected CM4IO carrier assembly:
+        // https://www.raspberrypi.com/products/compute-module-4-io-board/
+        kind: "sbc", visual: "sbc-header", color: "#166534", voltage: "3.3V",
         pins: {
             // One 2x20 physical header, displayed as odd/even logical breakout columns.
             left: [

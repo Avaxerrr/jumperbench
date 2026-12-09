@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/_images/esp32-p4x-function-ev-board-isometric_v1.6.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -34,6 +35,7 @@ export const board: BoardDatabaseEntry = {
     definition: { terminals: { fixed: true }, power: { usb: true } },
     // No board current draw or peripheral rail-current budget is asserted.
     spec: {
+        color: "#242629",
         name: "ESP32-P4X Function EV (sch v1.7)",
         subtitle: "J1 breakout · GPIO46–48 restricted · 16MB flash / 32MB PSRAM",
         kind: "mcu", visual: "esp32-p4-function", voltage: "3.3V",

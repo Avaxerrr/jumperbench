@@ -15,6 +15,8 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x50", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "24LC256-I/P (PDIP-8)",
         subtitle: "32KiB I2C EEPROM · Reference only",
         kind: "module",

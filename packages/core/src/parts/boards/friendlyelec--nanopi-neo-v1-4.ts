@@ -10,7 +10,9 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "NanoPi NEO (v1.4)", subtitle: "24-position header reference · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate blue solder mask from the exact NEO v1.4 manufacturer photograph:
+        // https://wiki.friendlyelec.com/wiki/images/a/a7/NanoPi-NEO-V1.4.jpg
+        kind: "sbc", visual: "sbc-header", color: "#1E40AF", voltage: "3.3V",
         pins: {
             left: [
                 pin("P1_1", "3V3", { role: "power_3v3", row: "P1.1", aliases: ["PIN1"], voltage: "3.3V" }),

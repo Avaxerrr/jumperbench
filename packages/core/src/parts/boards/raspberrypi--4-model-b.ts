@@ -16,7 +16,9 @@ export const board: BoardDatabaseEntry = {
     // Deliberately no MCU firmware mapping, hardware adapter or invented power budget.
     spec: {
         name: "Raspberry Pi 4 Model B", subtitle: "40-pin header reference · no OS / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate green solder mask from the official Raspberry Pi 4 board image:
+        // https://assets.raspberrypi.com/static/raspberry-pi-4-labelled-f5e5dcdf6a34223235f83261fa42d1e8.png
+        kind: "sbc", visual: "sbc-header", color: "#166534", voltage: "3.3V",
         pins: {
             // One 2x20 physical header, displayed as odd/even logical breakout columns.
             left: [

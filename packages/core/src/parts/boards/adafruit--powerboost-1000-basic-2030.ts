@@ -14,6 +14,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/2030 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "PowerBoost 1000 Basic (#2030)", subtitle: "Power wiring reference", kind: "module", voltage: "3.7V",
         pins: {
             top: [

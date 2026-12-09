@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s2/_images/esp32-s2-saola-1-v1.2-isometric.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -31,6 +32,7 @@ export const board: BoardDatabaseEntry = {
     // No measured carrier current draw or safe rail-output budget is asserted.
     definition: { terminals: { fixed: true }, power: { usb: true } },
     spec: {
+        color: "#242629",
         name: "ESP32-S2-Saola-1M (WROOM, v1.2)",
         subtitle: "Legacy / EOL · WROOM-N4 · 42-pin wiring profile",
         kind: "mcu", visual: "esp32-devkitc", voltage: "3.3V",

@@ -15,6 +15,8 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x20", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "MCP23017-I/SP (SPDIP-28)",
         subtitle: "I2C port expander · 14 inputs / 16 outputs · Reference only",
         kind: "module",

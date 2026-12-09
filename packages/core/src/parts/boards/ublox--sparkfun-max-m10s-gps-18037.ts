@@ -32,9 +32,11 @@ export const board: BoardDatabaseEntry = {
         stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
     },
     spec: {
+        // Appearance: https://www.sparkfun.com/sparkfun-gnss-receiver-breakout-max-m10s-qwiic.html (selected product photograph; coarse PCB hue only).
+        color: "#B91C1C",
         name: "SparkFun MAX-M10S GNSS (GPS-18037)",
         subtitle: "v1.0 · 3.3V · UART / I2C · SMA antenna",
-        kind: "sensor", visual: "breakout", voltage: "3.3V",
+        kind: "sensor", visual: "module-overview", voltage: "3.3V",
         pins: {
             left: [
                 pin("GND_J5_1", "GND", { role: "gnd", row: "J5.1" }),

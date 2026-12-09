@@ -10,6 +10,10 @@ export const board: BoardDatabaseEntry = {
     revision: "reg16a · manufacturer bottom-view edge labels", silkscreenModel: "D24V5F5 5V", datasheetUrl: "https://www.pololu.com/product/2843",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.pololu.com/product/2843 (selected product photograph; coarse PCB hue only).
+        color: "#15803D",
         name: "D24V5F5 5V Buck Regulator (#2843)", subtitle: "Power wiring reference", kind: "module", voltage: "5V",
         pins: {
             bottom: [

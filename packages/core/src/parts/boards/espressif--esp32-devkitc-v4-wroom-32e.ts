@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/_images/esp32-devkitc-v4-functional-overview.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -33,6 +34,7 @@ export const board: BoardDatabaseEntry = {
     // Do not substitute module RF measurements or the LDO's headline rating.
     definition: { terminals: { fixed: true }, power: { usb: true } },
     spec: {
+        color: "#242629",
         name: "ESP32-DevKitC V4 (WROOM-32E)",
         subtitle: "ESP32-DevKitC-32E · 38-pin · Wiring profile",
         kind: "mcu", visual: "esp32-devkitc", voltage: "3.3V",

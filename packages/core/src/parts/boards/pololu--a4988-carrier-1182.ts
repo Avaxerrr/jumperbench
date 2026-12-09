@@ -17,6 +17,10 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.pololu.com/product/1182",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.pololu.com/product/1182 (selected product photograph; coarse PCB hue only).
+        color: "#15803D",
         name: "A4988 Stepper Motor Driver Carrier (#1182)",
         subtitle: "STEP / DIR · 8–35V motor · Reference only",
         kind: "module",

@@ -1,6 +1,8 @@
+// PCB appearance only, related carrier photo in current guide: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c61/_images/esp32-c61-devkitc-1-isometric.png
+// The guide also illustrates v1.0 carriers; v2.0/N8R2 pin assignments below do not come from this photograph.
 import { espHeader } from "./espHeaderProfile.js";
 // Current guide tables J1/J3, stock N8R2 carrier; PW >= PW-2025-05-0781.
-export const board = espHeader({
+export const board = espHeader({ color: "#242629",
   id: "espressif/esp32-c61-devkitc-1-v2-0-n8r2", model: "ESP32-C61-DevKitC-1 N8R2", revision: "v2.0", sku: "ESP32-C61-DevKitC-1-N8R2", chip: "ESP32-C61HR2",
   memory: "8 MB flash · 2 MB PSRAM", source: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c61/esp32-c61-devkitc-1/user_guide.html",
   left: ["3V3", "RST", 4, 5, 6, 7, 0, 1, 8, 29, "NC (PSRAM14)", 2, 3, "5V", "GND", "NC"],

@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "Standard flux-protected 5V coil · manufacturer bottom view", silkscreenModel: "G5LE-1 / DC5", datasheetUrl: "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "package-reference",
         name: "G5LE-1 DC5 (SPDT bare relay)", subtitle: "Power wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

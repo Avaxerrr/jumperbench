@@ -14,6 +14,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "MFRC52202HN1 (HVQFN-32)",
         subtitle: "13.56MHz RFID frontend · Reference only",
         kind: "module",

@@ -28,7 +28,9 @@ export const board: BoardDatabaseEntry = {
     },
     spec: {
         name: "BeagleBone Black RevC", subtitle: "P8+P9:2×46 positions ·1.8V ADC · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-beaglebone", voltage: "3.3V",
+        // Approximate black solder mask from the official BeagleBone Black photographs:
+        // https://docs.beagleboard.org/boards/beaglebone/black/ch10.html
+        kind: "sbc", visual: "sbc-beaglebone", color: "#23252B", voltage: "3.3V",
         pins: {
             // Logical P8 then P9 sections, each preserving its odd/even columns.
             left: [

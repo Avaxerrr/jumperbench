@@ -1,5 +1,6 @@
 import { mountingHole, qfnChip, rfShieldCan, smdTactileButton } from "./helpers.js";
 import { boardConnector, registerBoardSilhouette } from "./registry.js";
+import { getPcbPalette, getPcbStyle } from "./pcbPalette.js";
 
 /** Numbered J1 breakout overview; specialist interfaces are reference artwork. */
 export function registerEsp32P4Silhouette(): void {
@@ -16,17 +17,18 @@ export function registerEsp32P4Silhouette(): void {
         boardConnector("USB_HS", cx + 74, y, 36, 18, "usb-c"),
       ];
     },
-    style: () => ({ darkSurface: true, headerText: "#F8FAFC", badgeBg: "#31566D", badgeText: "#E3F3FF", pinLabelColor: "#ECF5FC" }),
+    style: board => getPcbStyle(board, "#27272A"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const cx = x + w / 2;
       const top = y + pb.headerHeight;
       const centerY = top + (h - pb.headerHeight) * 0.42;
-      const smallText = (dy: number, text: string, fill = "#B0CEDC") =>
+      const palette = getPcbPalette(pb.board, "#27272A");
+      const smallText = (dy: number, text: string, fill = palette.text) =>
         `<text x="${cx}" y="${dy}" text-anchor="middle" fill="${fill}" font-size="8" font-family="ui-monospace,monospace">${text}</text>`;
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#102A3A" stroke="#518294" stroke-width="1.8"/>`,
-        `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${pb.headerHeight}" rx="9" fill="#193E51"/>`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.8"/>`,
+        `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${pb.headerHeight}" rx="9" fill="${palette.header}"/>`,
         `<g pointer-events="none">`,
         mountingHole(cx - 42, top + 17, 4), mountingHole(cx + 42, top + 17, 4),
         smallText(top + 34, "J1 HEADER BREAKOUT", "#E2C780"),

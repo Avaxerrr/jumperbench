@@ -35,10 +35,12 @@ export const board: BoardDatabaseEntry = {
     },
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/904 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit INA219 STEMMA QT #904",
     "subtitle": "Current + bus-voltage monitor · 0.1Ω shunt · I2C",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

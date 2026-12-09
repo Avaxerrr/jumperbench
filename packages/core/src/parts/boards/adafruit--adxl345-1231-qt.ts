@@ -30,10 +30,12 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/1231 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit ADXL345 STEMMA QT #1231",
     "subtitle": "3-axis acceleration · I2C 0x53 / SPI · QT",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

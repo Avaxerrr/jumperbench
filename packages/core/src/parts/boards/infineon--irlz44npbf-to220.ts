@@ -16,6 +16,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44n-datasheet-en.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "IRLZ44NPBF (TO-220AB)",
         subtitle: "N-channel MOSFET · G / D / S · Reference only",
         kind: "module",

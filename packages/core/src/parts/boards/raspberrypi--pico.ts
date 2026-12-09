@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -11,6 +12,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "RP2040",
     electrical: { typicalMa: 25, peakMa: 90, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
     spec: {
+        color: "#0B7146",
         name: "Raspberry Pi Pico",
         subtitle: "RP2040 · 3.3V · 40+3 Pads",
         kind: "mcu",

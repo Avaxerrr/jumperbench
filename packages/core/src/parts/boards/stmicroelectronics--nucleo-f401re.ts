@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf
 import { controllerCatalog, type ControllerHeaderPin as H } from "./controllerCatalogProfile.js";
 // UM1724 Rev17 Table16, factory MB1136-F401RE-C04 solder-bridge configuration.
 // https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf
@@ -24,7 +25,7 @@ digital5[8]!.aliases!.push("D14","SDA"); digital5[9]!.aliases!.push("D15","SCL")
 digital5[2]!.aliases!.push("CS","SPI1_CS"); digital5[3]!.aliases!.push("MOSI","SPI1_MOSI"); digital5[4]!.aliases!.push("MISO","SPI1_MISO"); digital5[5]!.aliases!.push("SCK","SPI1_SCK");
 const digital9: H[] = [signal("CN9",1,"D0 / RX","PA3","uart_rx","Shared with ST-LINK virtual COM port USART2; avoid simultaneous external transmitters."),signal("CN9",2,"D1 / TX","PA2","uart_tx","Shared with ST-LINK virtual COM port USART2."),signal("CN9",3,"D2","PA10"),signal("CN9",4,"D3","PB3","pwm","PB3 also carries debug SWO through SB15."),signal("CN9",5,"D4","PB5"),signal("CN9",6,"D5","PB4","pwm"),signal("CN9",7,"D6","PB10","pwm"),signal("CN9",8,"D7","PA8")];
 digital9[0]!.aliases!.push("D0","RX"); digital9[1]!.aliases!.push("D1","TX");
-export const board = controllerCatalog({
+export const board = controllerCatalog({ color: "#F2F1E9",
  id:"stmicroelectronics/nucleo-f401re-mb1136-c04",manufacturer:"STMicroelectronics",model:"STM32 NUCLEO-F401RE",revision:"MB1136-F401RE-C04 · factory Arduino headers",sku:"NUCLEO-F401RE",
  chip:"STM32F401RET6 · Arm Cortex-M4F · 84MHz",memory:"512KB flash · 96KB SRAM",voltage:"3.3V",inputVoltage:"USB 5V or documented external supply; VIN planning range 7–12V",usb:"ST-LINK/V2-1 Mini-B bridge; not target native USB",visual:"controller-mini-usb",
  source:"https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf",

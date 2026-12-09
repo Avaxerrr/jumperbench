@@ -11,6 +11,10 @@ export const board: BoardDatabaseEntry = {
     revision: "Manufacturer black PCB marked 2012/10/12 · manual 2024-04-23", silkscreenModel: "NXP MFRC522", datasheetUrl: "https://joy-it.net/en/products/SBC-RFID-RC522",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://joy-it.net/en/products/SBC-RFID-RC522 (selected product photograph; coarse PCB hue only).
+        color: "#202329",
         name: "SBC-RFID-RC522 SPI Reader Module", subtitle: "Carrier wiring reference", kind: "module", voltage: "3.3V",
         pins: {
             top: [

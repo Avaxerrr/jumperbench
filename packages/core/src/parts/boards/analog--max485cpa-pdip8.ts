@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "8-pin plastic DIP · top view, notch up", silkscreenModel: "MAX485", datasheetUrl: "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX1487-MAX491.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "MAX485CPA+ (PDIP-8)", subtitle: "Interface wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

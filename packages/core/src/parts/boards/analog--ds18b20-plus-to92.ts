@@ -17,10 +17,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Analog Devices DS18B20+ (TO-92)",
     "subtitle": "1-Wire temperature · TO-92 · external power",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "ic-package",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

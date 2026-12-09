@@ -2,7 +2,7 @@ import { pin, tag, type BoardDatabaseEntry } from "../../database/types.js";
 import type { PinRole } from "../../schema.js";
 
 interface XiaoHeaderProfile {
-  id: string; model: string; chip: string; source: string; pads: string[];
+  id: string; model: string; chip: string; source: string; color?: string; pads: string[];
   analog: number[]; notes: string[]; firmware?: "rp2040" | "esp32";
   straps?: Record<number, string>;
 }
@@ -21,7 +21,7 @@ export function xiaoHeader(c: XiaoHeaderProfile): BoardDatabaseEntry {
       arduino: pad.replace(/^GPIO/, ""), micropython: pad.replace(/^GPIO/, ""), circuitpython: `board.D${n}`,
     }])) } } : {}),
     definition: { terminals: { fixed: true }, power: { usb: true }, ...(!c.firmware ? { firmwareExport: false } : {}) },
-    spec: { name: `Seeed ${c.model}`, subtitle: `${c.chip} · edge-header profile`, kind: "mcu", visual: "xiao-overview", voltage: "3.3V",
+    spec: { name: `Seeed ${c.model}`, subtitle: `${c.chip} · edge-header profile`, kind: "mcu", visual: "xiao-overview", color: c.color, voltage: "3.3V",
       pins: { left: signals.slice(0, 7), right: [
         pin("5V", "5V", { role: "power_5v", voltage: "5V", aliases: ["VBUS"], note: "USB VBUS rail. External supply use requires the exact board's isolation/backfeed arrangement." }),
         pin("GND", "GND", { role: "gnd" }), pin("3V3", "3V3", { role: "power_3v3", voltage: "3.3V" }),

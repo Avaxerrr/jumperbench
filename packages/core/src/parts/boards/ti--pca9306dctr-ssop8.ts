@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "DCT SSOP8 · top view (not DCU VSSOP)", silkscreenModel: "PCA9306", datasheetUrl: "https://www.ti.com/lit/ds/symlink/pca9306.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "PCA9306DCTR (SSOP-8)", subtitle: "Interface wiring reference", kind: "module", voltage: "3.3V-5V",
         pins: {
             left: [

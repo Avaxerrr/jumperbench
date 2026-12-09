@@ -9,6 +9,7 @@ import {
   smdTactileButton,
 } from "./helpers.js";
 import { registerBoardSilhouette, boardConnector as connector } from "./registry.js";
+import { getPcbPalette, getPcbStyle } from "./pcbPalette.js";
 
 export function registerArduinoAndPicoSilhouettes(): void {
   registerBoardSilhouette({
@@ -22,24 +23,19 @@ export function registerArduinoAndPicoSilhouettes(): void {
     priority: 22,
     proportions: { width: 162, minHeight: 300, pinPitch: 22 },
     match: (_board, text) => /arduino\s*nano|\bnano\b/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#FFFFFF",
-      badgeBg: "#1D4ED8",
-      badgeText: "#DBEAFE",
-      pinLabelColor: "#EFF6FF",
-    }),
+    style: board => getPcbStyle(board, "#0B4466"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
       const bodyCy = bodyTop + bodyH / 2;
+      const palette = getPcbPalette(pb.board, "#0B4466");
 
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#0B4466" stroke="#38BDF8" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="4.5" fill="#0369A1" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="4.5" fill="${palette.header}" />`,
         // Subtle silkscreen border & traces
         `<path d="M ${cx} ${bodyTop + 14} V ${bodyCy - 22} M ${cx} ${bodyCy + 22} V ${y + h - 26}" stroke="#7DD3FC" stroke-width="0.7" opacity="0.2" fill="none" />`,
         // Status LEDs near USB
@@ -72,13 +68,7 @@ export function registerArduinoAndPicoSilhouettes(): void {
     priority: 18,
     proportions: { width: 256, minHeight: 224, pinPitch: 26 },
     match: (_board, text) => /arduino\s*uno|\buno\b|mega\s*2560/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#FFFFFF",
-      badgeBg: "#0D9488",
-      badgeText: "#F0FDFA",
-      pinLabelColor: "#F0FDFA",
-    }),
+    style: board => getPcbStyle(board, "#0A5C63"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const cx = x + w / 2;
@@ -86,6 +76,7 @@ export function registerArduinoAndPicoSilhouettes(): void {
       const bodyH = h - pb.headerHeight;
       const bodyCy = bodyTop + bodyH / 2;
       const notch = 10;
+      const palette = getPcbPalette(pb.board, "#0A5C63");
       const pcbPath = `M ${x + 8} ${y} H ${x + w - 8} Q ${x + w} ${y} ${x + w} ${y + 8} V ${y + h - 34} L ${x + w - notch} ${y + h - 24} V ${y + h - 8} Q ${x + w - notch} ${y + h} ${x + w - notch - 8} ${y + h} H ${x + 8} Q ${x} ${y + h} ${x} ${y + h - 8} V ${y + 8} Q ${x} ${y} ${x + 8} ${y} Z`;
       const chipW = 24;
       const chipH = Math.min(72, Math.max(42, bodyH * 0.44));
@@ -101,9 +92,9 @@ export function registerArduinoAndPicoSilhouettes(): void {
 
       return [
         // Iconic notched teal Arduino PCB
-        `<path d="${pcbPath}" fill="#0A5C63" stroke="#14B8A6" stroke-width="2" />`,
+        `<path d="${pcbPath}" fill="${palette.body}" stroke="${palette.border}" stroke-width="2" />`,
         `<path d="${pcbPath}" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="#0F766E" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="6.5" fill="${palette.header}" />`,
         `<line x1="${x + 8}" y1="${bodyTop}" x2="${x + w - 8}" y2="${bodyTop}" stroke="#2DD4BF" stroke-width="0.8" opacity="0.35" />`,
         // Subtle copper traces
         `<path d="M ${cx - 24} ${bodyTop + 14} H ${cx + 24} M ${cx - 20} ${bodyCy + chipH / 2 + 12} H ${cx + 20}" stroke="#5EEAD4" stroke-width="0.7" opacity="0.18" fill="none" />`,
@@ -143,24 +134,19 @@ export function registerArduinoAndPicoSilhouettes(): void {
     priority: 20,
     proportions: { width: 176, minHeight: 320, pinPitch: 22 },
     match: (_board, text) => /\bpico\b|rp2040|rp2350/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#FFFFFF",
-      badgeBg: "#15803D",
-      badgeText: "#DCFCE7",
-      pinLabelColor: "#F0FDF4",
-    }),
+    style: board => getPcbStyle(board, "#0B5330"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
+      const palette = getPcbPalette(pb.board, "#0B5330");
       const cx = x + w / 2;
       const bodyTop = y + pb.headerHeight;
       const bodyH = h - pb.headerHeight;
       const bodyCy = bodyTop + bodyH / 2;
 
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#0B5330" stroke="#22C55E" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="5.5" fill="#15803D" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="5.5" fill="${palette.header}" />`,
         `<line x1="${x + 8}" y1="${bodyTop}" x2="${x + w - 8}" y2="${bodyTop}" stroke="#4ADE80" stroke-width="0.7" opacity="0.35" />`,
         castellatedNotches(pb),
         // Iconic white BOOTSEL tactile button

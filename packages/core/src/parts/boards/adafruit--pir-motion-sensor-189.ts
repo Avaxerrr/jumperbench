@@ -11,7 +11,9 @@ export const board: BoardDatabaseEntry={
  id,manufacturer:"Adafruit",model:"PIR Motion Sensor #189",revision,sku:"189",silkscreenModel:"PIR #189",datasheetUrl:"https://www.adafruit.com/product/189",
  definition:{controller:false,firmwareExport:false,terminals:{fixed:true},controls:{gpio:false,usbPower:false},power:{usb:false,sources:()=>[]}},
  simulation:{connections:()=>[],continuity:()=>[],stamp:()=>{},readout:({board})=>({boardId:board.id,status:"idle",active:false,detail:"PIR reference · motion unmodeled"})},
- spec:{name:"Adafruit PIR Motion Sensor #189",subtitle:"Regulated5–12V carrier · 3.3V digital output · wiring reference",kind:"module",visual:"breakout",voltage:"3.3V",pins:{bottom:[
+ spec:{
+    // Appearance: https://www.adafruit.com/product/189 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#15803D",name:"Adafruit PIR Motion Sensor #189",subtitle:"Regulated5–12V carrier · 3.3V digital output · wiring reference",kind:"module",visual: "module-overview",voltage:"3.3V",pins:{bottom:[
   pin("VCC","+5V / red",{role:"power_vin",row:"HEADER.LEFT",voltage:"5V-12V",aliases:["VCC","VIN","+5V","RED"],note:"Left contact in selected component-back view, potentiometers below and connector above. Supplied red lead. Stock module requires5–12V;3.3V operation needs regulator-bypass modification and is not represented."}),
   pin("OUT","OUT / yellow",{role:"other",row:"HEADER.MIDDLE",voltage:"0V-3.3V",aliases:["OUT","SIG","YELLOW"],note:"Middle contact, supplied yellow lead. Vendor specifies digital output low/high0/3.3V even with5–12V module supply. No motion detection, timing, retrigger or configurable output is simulated."}),
   pin("GND","GND / black",{role:"gnd",row:"HEADER.RIGHT",aliases:["GND","BLACK"],note:"Right contact in selected component-back view. Supplied black lead; common return for supply and output."}),

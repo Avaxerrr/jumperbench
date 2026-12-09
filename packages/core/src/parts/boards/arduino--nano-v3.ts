@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://store.arduino.cc/cdn/shop/files/A000005_03.front_934x700.jpg?v=1777476619
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -11,6 +12,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "NANO V3",
     electrical: { typicalMa: 25, peakMa: 40, railOutputMaxMa: { "3v3": 50, "5v": 450 }, hasUsbPower: true },
     spec: {
+        color: "#175E61",
         name: "Arduino Nano V3",
         subtitle: "ATmega328P · 5V · 30-Pin",
         kind: "mcu",

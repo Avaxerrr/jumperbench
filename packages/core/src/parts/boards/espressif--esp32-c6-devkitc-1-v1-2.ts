@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/_images/esp32-c6-devkitc-1-isometric_v1.2.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -28,6 +29,7 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html",
     silkscreenModel: "ESP32-C6-WROOM-1",
     spec: {
+        color: "#242629",
         name: "ESP32-C6-DevKitC-1 (N8 v1.2)",
         subtitle: "8 MB flash · PCB antenna · Dual USB-C",
         kind: "mcu",

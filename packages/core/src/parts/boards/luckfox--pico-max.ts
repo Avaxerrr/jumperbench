@@ -13,7 +13,9 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Luckfox Pico Max (RV1106G3)", subtitle: "40-position reference · 1.8V ADC · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-dual-header", voltage: "3.3V",
+        // Approximate black solder mask from the exact Pico Max manufacturer photograph:
+        // https://wiki.luckfox.com/img/RV1106/overview/RV1106/Luckfox-Pico-Max.webp
+        kind: "sbc", visual: "sbc-dual-header", color: "#23252B", voltage: "3.3V",
         pins: {
             left: [
                 pin("P1_1", "GPIO1_B2", { role: "uart_tx", row: "P1.1", aliases: ["PIN1", "GPIO1_B2", "TX", "UART2_TX_M1"], voltage: "3.3V", note: "UART2 TX M1 boot/debug console; coordinate use with the installed Linux image." }),

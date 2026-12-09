@@ -30,10 +30,12 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/4438 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit LSM6DSOX STEMMA QT #4438",
     "subtitle": "6-axis IMU · I2C/SPI · unshifted auxiliary port",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

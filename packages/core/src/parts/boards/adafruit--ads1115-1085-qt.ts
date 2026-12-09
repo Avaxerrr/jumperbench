@@ -31,10 +31,12 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/1085 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit ADS1115 STEMMA QT #1085",
     "subtitle": "16-bit external ADC · 4 inputs · I2C 0x48",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

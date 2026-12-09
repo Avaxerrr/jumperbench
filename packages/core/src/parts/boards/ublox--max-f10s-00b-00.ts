@@ -18,9 +18,10 @@ export const board: BoardDatabaseEntry = {
     sku: "MAX-F10S-00B-00", datasheetUrl: "https://content.u-blox.com/sites/default/files/documents/MAX-F10S_DataSheet_UBXDOC-963802114-12732.pdf", silkscreenModel: "MAX-F10S",
     definition: { terminals: { fixed: true }, controller: false },
     spec: {
+        // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
         name: "u-blox MAX-F10S-00B-00 (bare module)",
         subtitle: "L1/L5 dual-band GNSS · LCC-18 solder-down · 3.3V profile",
-        kind: "sensor", visual: "breakout", voltage: "3.3V",
+        kind: "sensor", visual: "package-reference", voltage: "3.3V",
         pins: {
             left: [
                 pin("GND_10", "GND", { role: "gnd", row: "LCC.10" }),

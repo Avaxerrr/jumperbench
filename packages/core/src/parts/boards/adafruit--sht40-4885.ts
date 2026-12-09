@@ -22,10 +22,12 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/4885 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit SHT40 STEMMA QT #4885",
     "subtitle": "Temperature + humidity · I2C 0x44 · STEMMA QT",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

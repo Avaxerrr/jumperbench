@@ -1,3 +1,4 @@
+// PCB appearance (coarse reference color, not a footprint): https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -23,6 +24,7 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf",
     silkscreenModel: "RP2350A",
     spec: {
+        color: "#0B7146",
         name: "Raspberry Pi Pico 2 W",
         subtitle: "RP2350A · 4 MB flash · Wi-Fi / Bluetooth",
         kind: "mcu",

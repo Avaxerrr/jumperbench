@@ -13,6 +13,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     electrical: { defaultI2cAddress: "0x40" },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/815 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "PCA9685 16-Channel Servo Driver (#815 rev C)", subtitle: "Carrier wiring reference", kind: "module", voltage: "3V-5V",
         pins: {
             left: [

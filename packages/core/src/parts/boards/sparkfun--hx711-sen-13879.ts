@@ -26,10 +26,12 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+        // Appearance: https://www.sparkfun.com/sparkfun-load-cell-amplifier-hx711.html (selected product photograph; coarse PCB hue only).
+        color: "#B91C1C",
     "name": "SparkFun Electronics HX711 Load Cell Amplifier",
     "subtitle": "Load-cell ADC · separate5V VCC /3.3V VDD",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "5V",
     "pins": {
       "left": [

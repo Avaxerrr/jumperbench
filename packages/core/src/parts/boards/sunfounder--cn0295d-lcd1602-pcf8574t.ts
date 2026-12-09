@@ -13,6 +13,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x27", i2cAddrHint: "PCF8574T option with A0/A1/A2 open/HIGH; inspect actual chip and straps." },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.sunfounder.com/products/i2c-lcd1602-module (selected product photograph; coarse PCB hue only).
+        color: "#15803D",
         name: "I2C LCD1602 CN0295D (PCF8574T option)", subtitle: "Display wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

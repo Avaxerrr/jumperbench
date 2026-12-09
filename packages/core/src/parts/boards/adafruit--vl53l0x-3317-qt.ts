@@ -22,10 +22,12 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/3317 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit VL53L0X STEMMA QT #3317",
     "subtitle": "Time-of-flight distance · I2C 0x29 · 2.8V IRQ",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

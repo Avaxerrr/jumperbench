@@ -15,6 +15,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "ULN2003AN (PDIP-16)",
         subtitle: "Seven Darlington low-side sinks · Reference only",
         kind: "module",

@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "DSE0006A WSON6 · top view · SLUSBU9I", silkscreenModel: "BQ29700 PROTECTOR", datasheetUrl: "https://www.ti.com/lit/ds/symlink/bq2970.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "BQ29700DSER (WSON-6 battery protector)", subtitle: "Power wiring reference", kind: "module", voltage: "3.7V",
         pins: {
             left: [

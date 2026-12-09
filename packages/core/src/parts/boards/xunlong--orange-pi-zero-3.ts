@@ -16,7 +16,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Orange Pi Zero 3", subtitle: "26-position header reference · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate blue solder mask: manufacturer-authored manual v1.3, section1.5 photos.
+        // Manufacturer host unavailable; preserved manual mirror:
+        // https://uelectronics.com/wp-content/uploads/2026/01/OrangePi_Zero3_H618_user-manual_v1.3.pdf
+        kind: "sbc", visual: "sbc-header", color: "#1E40AF", voltage: "3.3V",
         pins: {
             // One two-row header, drawn as logical odd/even breakout columns.
             left: [

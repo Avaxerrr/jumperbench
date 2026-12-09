@@ -12,6 +12,10 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://files.seeedstudio.com/wiki/Grove_4_Digit_Display/image/500px-Grove_-_4_digit_display_s.jpg (v1.0 product photograph; coarse PCB hue only).
+        color: "#1565A8",
         name: "Grove 4-Digit Display 104030003 v1.0", subtitle: "Display wiring reference", kind: "module", voltage: "3.3V-5.5V",
         pins: {
             left: [

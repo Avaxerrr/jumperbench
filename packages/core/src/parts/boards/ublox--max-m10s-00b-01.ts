@@ -17,9 +17,10 @@ export const board: BoardDatabaseEntry = {
     electrical: { defaultI2cAddress: "0x42", i2cAddrHint: "7-bit default 0x42; address can be changed in receiver configuration. This record assumes factory/default addressing." },
     definition: { terminals: { fixed: true }, controller: false },
     spec: {
+        // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
         name: "u-blox MAX-M10S-00B-01 (bare module)",
         subtitle: "L1 GNSS · LCC-18 solder-down · 3.3V profile",
-        kind: "sensor", visual: "breakout", voltage: "3.3V",
+        kind: "sensor", visual: "package-reference", voltage: "3.3V",
         pins: {
             left: [
                 pin("GND_10", "GND", { role: "gnd", row: "LCC.10" }),

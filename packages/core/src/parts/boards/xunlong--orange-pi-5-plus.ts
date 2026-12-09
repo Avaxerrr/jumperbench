@@ -14,7 +14,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Orange Pi 5 Plus", subtitle: "40-position header reference · no Linux / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate blue solder mask from the named board's distributor photograph.
+        // Manufacturer host unavailable; this is a coarse color, not a revision-certified drawing:
+        // https://www.orangepi.net/product.html?slug=orange-pi-5-plus-16gb
+        kind: "sbc", visual: "sbc-header", color: "#1E40AF", voltage: "3.3V",
         pins: {
             // One two-row header, drawn as logical odd/even breakout columns.
             left: [

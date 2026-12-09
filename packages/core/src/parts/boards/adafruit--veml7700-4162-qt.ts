@@ -22,10 +22,12 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/4162 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit VEML7700 STEMMA QT #4162",
     "subtitle": "Ambient light · I2C 0x10 · standard flat QT",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

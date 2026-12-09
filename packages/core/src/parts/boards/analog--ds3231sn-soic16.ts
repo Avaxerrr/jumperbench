@@ -15,6 +15,8 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x68", },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "DS3231SN# (SOIC-16)",
         subtitle: "Battery-backed I2C real-time clock · Reference only",
         kind: "module",

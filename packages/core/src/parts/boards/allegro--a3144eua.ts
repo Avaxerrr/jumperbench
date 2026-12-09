@@ -17,10 +17,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Allegro MicroSystems A3144EUA",
     "subtitle": "Legacy Hall switch · 5V supply · open collector",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "ic-package",
     "voltage": "5V",
     "pins": {
       "bottom": [

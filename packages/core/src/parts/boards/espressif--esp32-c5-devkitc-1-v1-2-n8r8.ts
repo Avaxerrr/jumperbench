@@ -1,6 +1,8 @@
+// PCB appearance only, related v1.1 carrier photo: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/_images/esp32-c5-devkitc-1-isometric_v1.1.png
+// This is not v1.2 placement/pinout evidence; the v1.2 electrical/header references below remain authoritative.
 import { espHeader } from "./espHeaderProfile.js";
 // Current guide tables J1/J3, stock N8R8 carrier; PW >= PW-2025-04-0446.
-export const board = espHeader({
+export const board = espHeader({ color: "#242629",
   id: "espressif/esp32-c5-devkitc-1-v1-2-n8r8", model: "ESP32-C5-DevKitC-1 N8R8", revision: "v1.2", sku: "ESP32-C5-DevKitC-1-N8R8", chip: "ESP32-C5",
   memory: "8 MB flash · 8 MB PSRAM", source: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/esp32-c5-devkitc-1/user_guide.html",
   left: ["3V3", "RST", 2, 3, 0, 1, 6, 7, 8, 9, 10, 26, 25, "5V", "GND", "NC"],

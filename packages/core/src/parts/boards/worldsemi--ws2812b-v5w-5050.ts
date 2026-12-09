@@ -11,6 +11,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "package-reference",
         name: "WS2812B-V5/W (5050)", subtitle: "Display wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

@@ -13,6 +13,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     electrical: { defaultI2cAddress: "0x68" },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/3013 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "DS3231 Precision RTC Breakout (#3013)", subtitle: "Carrier wiring reference", kind: "module", voltage: "2.3V-5.5V",
         pins: {
             bottom: [

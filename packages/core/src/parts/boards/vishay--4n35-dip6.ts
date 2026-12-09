@@ -15,6 +15,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.vishay.com/docs/81181/4n35.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, power: { returnPin: (_board, pinId) => ["A", "K"].includes(pinId) ? "K" : ["B", "C", "E"].includes(pinId) ? "E" : null }, },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "4N35 (DIP-6)",
         subtitle: "Phototransistor optocoupler · Reference only",
         kind: "module",

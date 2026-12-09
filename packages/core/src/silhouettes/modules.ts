@@ -8,6 +8,7 @@ import {
 } from "./helpers.js";
 import { registerBoardSilhouette } from "./registry.js";
 import { terminalBlock } from "./physicalModules.js";
+import { getPcbPalette, getPcbStyle } from "./pcbPalette.js";
 
 export function registerModuleSilhouettes(): void {
   registerBoardSilhouette({
@@ -53,13 +54,7 @@ export function registerModuleSilhouettes(): void {
     proportions: { width: 236, minHeight: 204, pinPitch: 26 },
     match: (board, text) =>
       board.kind === "display" || /tft|oled|ssd1306|st7789|ili9341|lcd/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#F8FAFC",
-      badgeBg: "#4C1D95",
-      badgeText: "#EDE9FE",
-      pinLabelColor: "#F1F5F9",
-    }),
+    style: board => getPcbStyle(board, "#1A1645"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const bodyTop = y + pb.headerHeight;
@@ -68,10 +63,11 @@ export function registerModuleSilhouettes(): void {
       const panelH = Math.max(54, bodyH - 28);
       const panelX = x + w - panelW - 16;
       const panelY = bodyTop + 12;
+      const palette = getPcbPalette(pb.board, "#1A1645");
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#1A1645" stroke="#8B5CF6" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#4C1D95" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="${palette.header}" />`,
         mountingHole(x + w - 10, bodyTop + 10, 4.2),
         mountingHole(x + w - 10, y + h - 10, 4.2),
         // Metallic outer glass bezel + glossy OLED/TFT active area
@@ -95,23 +91,18 @@ export function registerModuleSilhouettes(): void {
     priority: 10,
     match: (board, text) =>
       board.kind === "sensor" || /gy-?\d+|mpu|bme|bmp|dht|ina219|ads1115/.test(text),
-    style: () => ({
-      darkSurface: true,
-      headerText: "#FFFFFF",
-      badgeBg: "#1E40AF",
-      badgeText: "#DBEAFE",
-      pinLabelColor: "#EFF6FF",
-    }),
+    style: board => getPcbStyle(board, "#13224A"),
     render(pb) {
       const { x, y, width: w, height: h } = pb.rect;
       const bodyTop = y + pb.headerHeight;
       const bodyCy = bodyTop + (h - pb.headerHeight) / 2;
       const icX = x + w - 36;
       const icY = bodyCy;
+      const palette = getPcbPalette(pb.board, "#13224A");
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#13224A" stroke="#3B82F6" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${palette.body}" stroke="${palette.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="url(#jb-pcb-sheen)" />`,
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="#1D4ED8" />`,
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${pb.headerHeight}" rx="7.5" fill="${palette.header}" />`,
         mountingHole(x + w - 12, bodyTop + 12, 4.4),
         mountingHole(x + w - 12, y + h - 12, 4.4),
         // Detailed QFN sensor IC + flanking pull-up resistors & decoupling cap
@@ -171,7 +162,7 @@ export function registerModuleSilhouettes(): void {
     label: "L298N Dual H-Bridge Motor Driver (Red PCB + Heatsink)",
     priority: 24,
     proportions: { width: 380, minHeight: 304, pinPitch: 24 },
-    match: (_board, text) => /l298n|h-?bridge|motor\s*driver/.test(text),
+    match: (_board, text) => /\bl298n\b/.test(text),
     style: () => ({
       darkSurface: true,
       headerText: "#FFFFFF",
@@ -263,6 +254,7 @@ export function registerModuleSilhouettes(): void {
     label: "Generic Hardware PCB",
     priority: -100,
     style: (board, theme) => {
+      if (board.color) return getPcbStyle(board);
       const accent = resolveBoardAccent(board.kind, board.color, theme);
       return {
         darkSurface: theme === "dark",
@@ -275,15 +267,16 @@ export function registerModuleSilhouettes(): void {
     render(pb, theme) {
       const { x, y, width: w, height: h } = pb.rect;
       const accent = resolveBoardAccent(pb.board.kind, pb.board.color, theme);
+      const palette = pb.board.color ? getPcbPalette(pb.board) : undefined;
       const r = 9;
       const hx = x + 1.5;
       const hy = y + 1.5;
       const hw = w - 3;
       const headerPath = `M ${hx + r} ${hy} H ${hx + hw - r} Q ${hx + hw} ${hy} ${hx + hw} ${hy + r} V ${hy + pb.headerHeight} H ${hx} V ${hy + r} Q ${hx} ${hy} ${hx + r} ${hy} Z`;
       return [
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${accent.bodyBg}" stroke="${accent.border}" stroke-width="1.9" />`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${palette?.body ?? accent.bodyBg}" stroke="${palette?.border ?? accent.border}" stroke-width="1.9" />`,
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="url(#jb-pcb-sheen)" />`,
-        `<path d="${headerPath}" fill="${accent.headerBg}" />`,
+        `<path d="${headerPath}" fill="${palette?.header ?? accent.headerBg}" />`,
         mountingHole(x + w - 12, y + h - 12, 4.4),
       ].join("");
     },

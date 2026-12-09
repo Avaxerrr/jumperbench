@@ -14,7 +14,9 @@ const leads=[["A","Blue","BLUE"],["B","Pink","PINK"],["C","Yellow","YELLOW"],["D
 export const board:BoardDatabaseEntry={
  id,manufacturer:"Keyestudio",model:"KS0140 28BYJ-48 5V Stepper Motor",revision,sku:"KS0140",silkscreenModel:"28BYJ-48 5V",datasheetUrl:"https://docs.keyestudio.com/projects/KS0140/en/latest/docs/KS0140.html",
  definition:{controller:false,firmwareExport:false,terminals:{fixed:true},controls:{gpio:false,usbPower:false},power:{usb:false,sources:()=>[]}},
- spec:{name:"Keyestudio KS0140 28BYJ-48 5V",subtitle:"Five color leads · 50Ω static winding model · no motor motion",kind:"stepper",visual:"breakout",voltage:"5V",props:{coilOhms:50},pins:{
+ spec:{
+        // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
+        name:"Keyestudio KS0140 28BYJ-48 5V",subtitle:"Five color leads · 50Ω static winding model · no motor motion",kind:"stepper",visual: "package-reference",voltage:"5V",props:{coilOhms:50},pins:{
   left:[pin("COM","Red common",{role:"other",row:"LEAD.RED",voltage:"0V-5V",aliases:["RED","COMMON"],note:"Red wire is the joined center taps/common positive excitation for unipolar drive. It is not ground. Use a suitable current-sinking driver and flyback protection."})],
   right:leads.map(([id,label,color])=>pin(id,label,{role:"other",row:`LEAD.${color}`,voltage:"0V-5V",aliases:[color],note:`${label} motor lead. ${id} is the catalog's logical winding-end ID; no universal connector pin number or rotation sequence is implied. Winding connects through the common red lead.`})),
  }},

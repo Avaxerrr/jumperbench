@@ -17,6 +17,10 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.pololu.com/product/2130",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.pololu.com/product/2130 (selected product photograph; coarse PCB hue only).
+        color: "#15803D",
         name: "DRV8833 Dual Motor Driver Carrier (#2130)",
         subtitle: "Dual H-bridge · 2.7–10.8V · Reference only",
         kind: "module",

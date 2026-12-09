@@ -14,6 +14,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.ti.com/lit/ds/symlink/sn74hc595.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "ic-package",
         name: "SN74HC595N (PDIP-16)",
         subtitle: "Serial-in parallel-out register · Reference only",
         kind: "module",

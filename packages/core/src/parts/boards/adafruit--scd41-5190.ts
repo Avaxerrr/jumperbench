@@ -22,10 +22,12 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    // Appearance: https://www.adafruit.com/product/5190 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#202329",
     "name": "Adafruit SCD41 STEMMA QT #5190",
     "subtitle": "True CO2 + temperature + humidity · I2C 0x62",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "module-overview",
     "voltage": "3.3V",
     "pins": {
       "bottom": [

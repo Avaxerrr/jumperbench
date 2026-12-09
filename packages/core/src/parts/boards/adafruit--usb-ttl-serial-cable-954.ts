@@ -9,6 +9,8 @@ export const board: BoardDatabaseEntry = {
     revision: "PID954 four separate color-coded leads", silkscreenModel: "USB–UART 3.3V", datasheetUrl: "https://www.adafruit.com/product/954",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
+        visual: "package-reference",
         name: "USB–TTL Serial Cable #954 (3.3V logic)", subtitle: "Interface wiring reference", kind: "module", voltage: "3.3V",
         pins: {
             left: [

@@ -10,6 +10,8 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://newhavendisplay.com/content/specs/NHD-0216K1Z-FL-YBW.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
+        visual: "package-reference",
         name: "1602 Parallel LCD (logical 16-pin)", subtitle: "Display wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

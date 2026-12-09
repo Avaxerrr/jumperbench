@@ -17,10 +17,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
     "name": "Plantower PMS5003",
     "subtitle": "Particulate matter · 5V power /3.3V UART",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "package-reference",
     "voltage": "5V",
     "pins": {
       "bottom": [

@@ -5,6 +5,8 @@ import { registerEsp32Silhouettes } from "./esp32.js";
 import { registerModuleSilhouettes } from "./modules.js";
 import { registerPowerSupplySilhouette } from "./powerSupply.js";
 import { registerPhysicalModuleSilhouettes } from "./physicalModules.js";
+import { registerIcPackageSilhouette } from "./icPackage.js";
+import { registerModuleOverviewSilhouette } from "./moduleOverview.js";
 
 // Auto-register all built-in silhouettes on module import
 registerEsp32Silhouettes();
@@ -14,6 +16,8 @@ registerArduinoAndPicoSilhouettes();
 registerModuleSilhouettes();
 registerPowerSupplySilhouette();
 registerPhysicalModuleSilhouettes();
+registerIcPackageSilhouette();
+registerModuleOverviewSilhouette();
 registerCatalogControllerSilhouettes();
 
 export * from "./registry.js";

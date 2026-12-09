@@ -16,6 +16,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/1770 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "ILI9341 2.8in TFT #1770 v2 (40-header)", subtitle: "Display wiring reference", kind: "module", voltage: "3V-5V",
         pins: {
             top: [

@@ -19,10 +19,11 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Adafruit CdS photocell #161",
     "subtitle": "Light-dependent resistor · two leads · reference",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "package-reference",
     "voltage": "0V-5V",
     "pins": {
       "bottom": [

@@ -10,6 +10,7 @@ records maintained in this repository.
 | --- | --- |
 | [Browser demo](browser-demo.md) | Greenhouse playground, available tools, browser persistence and automatic GitHub Pages updates. |
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
+| [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |
 | [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
 | [Connections and groups](canvas-connections-and-groups.md) | Component/group connection views, membership, movement, scoped arrangement, bulk disconnect and undo. |
 | [Workspace and AI collaboration](workspace-and-collaboration.md) | Project files, shared saves, targeted MCP tools, concurrent edits and reconnecting after an update. |

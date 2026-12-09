@@ -16,7 +16,9 @@ export const board: BoardDatabaseEntry = {
     // Deliberately no MCU firmware mapping, hardware adapter or invented power budget.
     spec: {
         name: "Raspberry Pi Zero 2 W", subtitle: "40-pin header reference · no OS / GPIO simulation",
-        kind: "sbc", visual: "sbc-header", voltage: "3.3V",
+        // Approximate green solder mask from the exact model's official product photos:
+        // https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/
+        kind: "sbc", visual: "sbc-header", color: "#166534", voltage: "3.3V",
         pins: {
             // One 2x20 physical header, displayed as odd/even logical breakout columns.
             left: [

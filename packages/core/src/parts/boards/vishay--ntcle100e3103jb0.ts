@@ -23,10 +23,11 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { resistor("A", "B", 10000); },
   },
   "spec": {
+        // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Vishay BCcomponents NTCLE100E3103JB0",
     "subtitle": "NTC 10k at 25°C · passive reference resistance",
     "kind": "sensor",
-    "visual": "breakout",
+    visual: "package-reference",
     "voltage": "0V-5V",
     "pins": {
       "bottom": [

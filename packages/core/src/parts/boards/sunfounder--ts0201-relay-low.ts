@@ -10,6 +10,10 @@ export const board: BoardDatabaseEntry = {
     revision: "Manufacturer LOW module · product photo connector view", silkscreenModel: "RELAY MODULE LOW", datasheetUrl: "https://www.sunfounder.com/products/1channel-relay-module",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+        // Appearance: https://www.sunfounder.com/products/1channel-relay-module (selected product photograph; coarse PCB hue only).
+        color: "#1565A8",
         name: "TS0201 1-Channel Relay (LOW)", subtitle: "Power wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

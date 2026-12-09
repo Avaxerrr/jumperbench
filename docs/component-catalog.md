@@ -20,7 +20,7 @@ storage, buses, radios, motor drivers, power and protection references; and gene
 input, passive and construction models. Exact assemblies and bare ICs remain
 separate entries. Source links and model restrictions are recorded with each part.
 
-Validation passed **1,257 tests across 95 files**, workspace typechecks, catalog
+Validation passed **1,291 tests across 96 files**, workspace typechecks, catalog
 validation, production/demo builds and demo isolation/version checks. Native
 browser checks exercised 37 representative Add Part flows, 15 integration checks
 and seven targeted breadboard checks, including both themes, custom sizing,
@@ -45,6 +45,11 @@ motor/jumper mapping is unverified. The verified TI ULN2003A DIP and named
 Keyestudio motor leads provide the documented wiring alternative. The owner
 identified the earlier “ICP” shorthand as ICM-42688-P; its exact LGA-14 reference
 is now included.
+
+The [appearance review](component-appearance.md) classifies all 127 manufacturer
+records, records 78 source-linked approximate colors and selects 37 neutral
+package/assembly references. Appearance checks and
+their remaining source gaps are separate from electrical validation.
 
 ## Historical baseline
 

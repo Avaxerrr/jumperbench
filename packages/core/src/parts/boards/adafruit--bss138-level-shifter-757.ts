@@ -13,6 +13,10 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/757 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "BSS138 4-Channel Level Converter #757", subtitle: "Interface wiring reference", kind: "module", voltage: "3.3V-5V",
         pins: {
             left: [

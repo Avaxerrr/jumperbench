@@ -17,6 +17,10 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.adafruit.com/product/3072",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+        visual: "module-overview",
+
+    // Appearance: https://www.adafruit.com/product/3072 (product photograph; coarse PCB hue, not a calibrated color).
+    color: "#1565A8",
         name: "RFM95W LoRa Breakout 868/915MHz (#3072)",
         subtitle: "Radio transceiver · Reference only",
         kind: "module",

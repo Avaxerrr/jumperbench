@@ -11,7 +11,7 @@ interface ControllerCatalogConfig {
   id: string; manufacturer: string; model: string; revision: string; sku: string;
   chip: string; memory: string; voltage: string; inputVoltage: string;
   usb: string; source: string; notes: string[];
-  visual: string;
+  visual: string; color?: string;
   inputPins?: string[];
   headers: Partial<Record<PinSide, ControllerHeaderPin[]>>;
   /** Reference mode has only explicit conductive header ties; no GPIO or supplies. */
@@ -47,7 +47,7 @@ export function controllerCatalog(c: ControllerCatalogConfig): BoardDatabaseEntr
     } satisfies NonNullable<BoardDatabaseEntry["simulation"]> } : {}),
     spec: {
       name: c.model, subtitle: `${c.revision} · ${c.referenceOnly ? "header reference only" : "static GPIO approximation"}`,
-      kind: "mcu", visual: c.visual, voltage: c.voltage,
+      kind: "mcu", visual: c.visual, color: c.color, voltage: c.voltage,
       pins: Object.fromEntries(Object.entries(c.headers).map(([side, pins]) => [side, pins.map(p => {
         const { adc, gpioOutput, inputOnly, strapping, ...physical } = p;
         return pin(p.id, p.label, physical);

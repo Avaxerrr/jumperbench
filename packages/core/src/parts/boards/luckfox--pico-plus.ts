@@ -16,7 +16,9 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
     spec: {
         name: "Luckfox Pico Plus (RV1103)", subtitle: "40-position header reference · 1.8V ADC · no Linux simulation",
-        kind: "sbc", visual: "sbc-dual-header", voltage: "3.3V",
+        // Approximate black solder mask from the exact Pico Plus manufacturer photograph:
+        // https://wiki.luckfox.com/img/RV1106/overview/RV1103/Luckfox-Pico-Plus.webp
+        kind: "sbc", visual: "sbc-dual-header", color: "#23252B", voltage: "3.3V",
         pins: {
             // Pico-style physical edge numbering:1..20 down left,40..21 down right.
             // This is not an odd/even Raspberry Pi 2x20 header.
