@@ -1,3 +1,4 @@
+import { matchPinProfile } from "../database/pinProfiles.js";
 import type { BoardKind, BoardSpec, NormalizedBoard } from "../schema.js";
 import type { ComponentDefinition, ComponentTemplate } from "./types.js";
 import { BUILTIN_PARTS } from "./builtins.js";
@@ -95,8 +96,9 @@ export function getPartSimulation(board: Pick<NormalizedBoard, "kind" | "templat
 export function getPartPowerSources(board: NormalizedBoard) {
     return getPartDefinition(board)?.power?.sources?.(board) ?? [];
 }
-export function isPartGpioPin(board: Pick<NormalizedBoard, "kind" | "template">, pin: { role: string; unused?: boolean }): boolean {
-    return hasPartControl(board, "gpio") && !pin.unused && pin.role !== "gnd" && !pin.role.startsWith("power_") &&
+export function isPartGpioPin(board: Pick<NormalizedBoard, "kind" | "template">, pin: { role: string; unused?: boolean; id?: string; label?: string; aliases?: string[] }): boolean {
+    const profile = matchPinProfile(getBoardDatabaseEntry(board.template)?.profile.pins, pin);
+    return !profile?.inputOnly && profile?.gpioOutput !== false && hasPartControl(board, "gpio") && !pin.unused && pin.role !== "gnd" && !pin.role.startsWith("power_") &&
         pin.role !== "usb_power" && pin.role !== "barrel_power";
 }
 

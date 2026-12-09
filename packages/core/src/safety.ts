@@ -428,11 +428,19 @@ const boardPinConstraintsRule: SafetyRule = {
   },
 };
 
+export type PowerRatingBasis = "documented" | "estimate" | "configured";
+
+export interface UnknownPowerLoad {
+  boardId: string;
+  boardName: string;
+}
+
 export interface RailLoadEntry {
   boardId: string;
   boardName: string;
   typicalMa: number;
   peakMa: number;
+  ratingBasis?: PowerRatingBasis;
 }
 
 export interface RailBudgetSummary {
@@ -441,9 +449,12 @@ export interface RailBudgetSummary {
   railLabel: string;
   railId: string;
   limitMa: number;
+  limitBasis?: PowerRatingBasis;
   loadTypicalMa: number;
   loadPeakMa: number;
   loads: RailLoadEntry[];
+  /** Reached controller boards whose unspecified draw is excluded from numeric totals. */
+  unknownLoads?: UnknownPowerLoad[];
   wireIds: string[];
   overloadedTypical: boolean;
   overloadedPeak: boolean;
@@ -456,6 +467,7 @@ export interface ActivePowerSourceSummary {
   sourcePinId?: string;
   voltageLabel: string;
   maxMa: number;
+  limitBasis?: PowerRatingBasis;
 }
 
 /** Live controls are available to part-specific conductive power paths. */
@@ -466,34 +478,41 @@ export interface PowerBudgetReport {
   totalPeakMa: number;
   rails: RailBudgetSummary[];
   activeSources: ActivePowerSourceSummary[];
+  /** Controller boards without a declared current draw; excluded from numeric totals. */
+  unknownLoads?: UnknownPowerLoad[];
+  hasEstimatedDraw?: boolean;
 }
 
-function getBoardCurrentDraw(board: NormalizedBoard, inputPins?: ReadonlySet<string>): { typicalMa: number; peakMa: number } {
+interface BoardCurrentDraw { typicalMa: number; peakMa: number; known: boolean; ratingBasis: PowerRatingBasis }
+
+function getBoardCurrentDraw(board: NormalizedBoard, inputPins?: ReadonlySet<string>): BoardCurrentDraw {
   if (getPartDefinition(board)?.power?.loads) return getPartPowerLoads(board).filter(load => !inputPins || inputPins.has(load.pinId))
-    .reduce((sum, load) => ({ typicalMa: sum.typicalMa + load.typicalMa, peakMa: sum.peakMa + load.peakMa }), { typicalMa: 0, peakMa: 0 });
+    .reduce<BoardCurrentDraw>((sum, load) => ({ ...sum, typicalMa: sum.typicalMa + load.typicalMa, peakMa: sum.peakMa + load.peakMa }), { typicalMa: 0, peakMa: 0, known: true, ratingBasis: "configured" });
   const draw = getPartDefinition(board)?.power?.draw?.(board);
-  if (draw) return draw;
+  if (draw) return { ...draw, known: true, ratingBasis: "configured" };
   const db = getBoardDatabaseEntry(board.template);
   if (db?.electrical) {
-    return { typicalMa: db.electrical.typicalMa, peakMa: db.electrical.peakMa };
+    return { typicalMa: db.electrical.typicalMa, peakMa: db.electrical.peakMa, known: true, ratingBasis: db.electrical.ratingBasis ?? "documented" };
   }
+  if (isPartController(board)) return { typicalMa: 0, peakMa: 0, known: false, ratingBasis: "estimate" };
+  const estimated = { known: true, ratingBasis: "estimate" as const };
   switch (board.kind) {
     case "servo":
-      return { typicalMa: 100, peakMa: 550 };
+      return { ...estimated, typicalMa: 100, peakMa: 550 };
     case "motor":
-      return { typicalMa: 200, peakMa: 800 };
+      return { ...estimated, typicalMa: 200, peakMa: 800 };
     case "buzzer":
-      return { typicalMa: 20, peakMa: 30 };
+      return { ...estimated, typicalMa: 20, peakMa: 30 };
     case "led":
-      return { typicalMa: 15, peakMa: 20 };
+      return { ...estimated, typicalMa: 15, peakMa: 20 };
     case "display":
-      return { typicalMa: 25, peakMa: 50 };
+      return { ...estimated, typicalMa: 25, peakMa: 50 };
     case "sensor":
-      return { typicalMa: 5, peakMa: 10 };
+      return { ...estimated, typicalMa: 5, peakMa: 10 };
     case "actuator":
-      return { typicalMa: 15, peakMa: 80 };
+      return { ...estimated, typicalMa: 15, peakMa: 80 };
     default:
-      return { typicalMa: 0, peakMa: 0 };
+      return { typicalMa: 0, peakMa: 0, known: true, ratingBasis: "configured" };
   }
 }
 
@@ -544,7 +563,7 @@ function isMcuUsbActiveForBudget(
     const source = resolvePartPowerSource(other, otherPin.id);
     return (
       source !== null &&
-      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin" || mcuPin.role === "usb_power" || mcuPin.role === "barrel_power")
+      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin" || mcuPin.role === "power_3v3" || mcuPin.role === "usb_power" || mcuPin.role === "barrel_power")
     );
   });
   return !hasExternalSupply;
@@ -555,31 +574,31 @@ function getRailOutputLimitMa(
   board: NormalizedBoard,
   pin: NormalizedPin,
   options?: PowerBudgetOptions,
-): { id: string; label: string; limitMa: number } | null {
+): { id: string; label: string; limitMa: number; limitBasis: PowerRatingBasis } | null {
   if (getPartDefinition(board)?.power?.sources) {
     const custom = getPartPowerSources(board).find(source => source.pinId === pin.id);
     return custom && custom.enabled !== false ? { id: custom.railId === undefined ? `pin:${custom.pinId}` : `rail:${custom.railId}`,
-      label: custom.label ?? `${custom.voltageV}V`, limitMa: custom.maxCurrentMa } : null;
+      label: custom.label ?? `${custom.voltageV}V`, limitMa: custom.maxCurrentMa, limitBasis: "configured" } : null;
   }
   if (getPartSimulation(board) && ["mcu", "psu", "battery", "rail"].includes(board.kind)) return null;
   if (board.kind === "psu") {
     const c = getPsuChannel(board, pin.id);
-    if (c) return c.enabled ? { id: c.id, label: c.label, limitMa: c.maxCurrentA * 1000 } : null;
+    if (c) return c.enabled ? { id: c.id, label: c.label, limitMa: c.maxCurrentA * 1000, limitBasis: "configured" } : null;
     const props = resolveComponentProps(board);
     const maxA = Number(props.maxCurrentA);
     const limitMa = Number.isFinite(maxA) && maxA > 0 ? Math.round(maxA * 1000) : 2000;
-    return { id: "output", label: pin.label || "VOUT", limitMa };
+    return { id: "output", label: pin.label || "VOUT", limitMa, limitBasis: Number.isFinite(maxA) && maxA > 0 ? "configured" : "estimate" };
   }
   if (board.kind === "battery") {
     const { voltageLabel, limitMa } = estimateBatteryMaxMa(board);
-    return { id: "output", label: voltageLabel, limitMa };
+    return { id: "output", label: voltageLabel, limitMa, limitBasis: "estimate" };
   }
   if (board.kind === "regulator") {
     const props = resolveComponentProps(board);
     const maxMa = Number(props.maxCurrentMa);
     const limitMa = Number.isFinite(maxMa) && maxMa > 0 ? Math.round(maxMa) : 800;
     if (/out/i.test(pin.id) || /out/i.test(pin.label)) {
-      return { id: "output", label: pin.label || "OUT", limitMa };
+      return { id: "output", label: pin.label || "OUT", limitMa, limitBasis: Number.isFinite(maxMa) && maxMa > 0 ? "configured" : "estimate" };
     }
     return null;
   }
@@ -588,17 +607,19 @@ function getRailOutputLimitMa(
     const limits = db?.electrical?.railOutputMaxMa;
     const usbActive = isMcuUsbActiveForBudget(diagram, board, options);
     if (pin.role === "power_3v3") {
-      return { id: "3v3", label: "3.3V", limitMa: limits?.["3v3"] ?? 300 };
+      return { id: "3v3", label: "3.3V", limitMa: limits?.["3v3"] ?? 300,
+        limitBasis: limits?.["3v3"] === undefined ? "estimate" : db?.electrical?.ratingBasis ?? "documented" };
     }
     if (pin.role === "power_5v" && usbActive) {
-      return { id: "5v", label: "5V (USB)", limitMa: limits?.["5v"] ?? 500 };
+      return { id: "5v", label: "5V (USB)", limitMa: limits?.["5v"] ?? 500,
+        limitBasis: limits?.["5v"] === undefined ? "estimate" : db?.electrical?.ratingBasis ?? "documented" };
     }
   }
   return null;
 }
 
 /**
- * Computes a dynamic datasheet-grounded power budget across the bench and per positive power source rail.
+ * Computes a planning budget, retaining the basis of limits and identifying unspecified controller draw.
  */
 export function computePowerBudget(
   diagram: NormalizedDiagram,
@@ -607,11 +628,15 @@ export function computePowerBudget(
   let totalTypicalMa = 0;
   let totalPeakMa = 0;
   const activeSources: ActivePowerSourceSummary[] = [];
+  const unknownLoads: UnknownPowerLoad[] = [];
+  let hasEstimatedDraw = false;
 
   for (const board of diagram.boards) {
     const draw = getBoardCurrentDraw(board);
     totalTypicalMa += draw.typicalMa;
     totalPeakMa += draw.peakMa;
+    if (!draw.known) unknownLoads.push({ boardId: board.id, boardName: board.name });
+    if (draw.ratingBasis === "estimate" && (draw.typicalMa > 0 || draw.peakMa > 0)) hasEstimatedDraw = true;
 
     const customSources = getPartPowerSources(board).filter(source => source.enabled !== false);
     if (getPartDefinition(board)?.power?.sources) {
@@ -621,14 +646,14 @@ export function computePowerBudget(
         if (listed.has(id)) continue;
         listed.add(id);
         activeSources.push({ boardId: board.id, name: source.label ? `${board.name} · ${source.label}` : board.name,
-        kind: "custom", sourcePinId: source.pinId, voltageLabel: `${source.voltageV}V`, maxMa: source.maxCurrentMa });
+        kind: "custom", sourcePinId: source.pinId, voltageLabel: `${source.voltageV}V`, maxMa: source.maxCurrentMa, limitBasis: "configured" });
       }
     } else if (getPartSimulation(board) && ["mcu", "psu", "battery", "rail"].includes(board.kind)) {
       // An overriding model must declare its static source ratings through power.sources.
     } else if (isBenchPsu(board)) {
       for (const definition of PSU_CHANNELS) {
         const c = getPsuChannel(board, definition.pinId)!;
-        if (c.enabled) activeSources.push({ boardId: board.id, name: `${board.name} · ${c.label}`, kind: "psu", sourcePinId: c.pinId, voltageLabel: `${c.voltageV}V`, maxMa: c.maxCurrentA * 1000 });
+        if (c.enabled) activeSources.push({ boardId: board.id, name: `${board.name} · ${c.label}`, kind: "psu", sourcePinId: c.pinId, voltageLabel: `${c.voltageV}V`, maxMa: c.maxCurrentA * 1000, limitBasis: "configured" });
       }
     } else if (board.kind === "psu") {
       const props = resolveComponentProps(board);
@@ -641,6 +666,7 @@ export function computePowerBudget(
         kind: "psu",
         voltageLabel: `${v}V DC`,
         maxMa,
+        limitBasis: Number.isFinite(maxA) && maxA > 0 ? "configured" : "estimate",
       });
     } else if (board.kind === "battery") {
       const { voltageLabel, limitMa } = estimateBatteryMaxMa(board);
@@ -650,6 +676,7 @@ export function computePowerBudget(
         kind: "battery",
         voltageLabel,
         maxMa: limitMa,
+        limitBasis: "estimate",
       });
     } else if (
       board.kind === "mcu" &&
@@ -663,6 +690,7 @@ export function computePowerBudget(
         kind: "usb",
         voltageLabel: "USB 5V",
         maxMa: db?.electrical?.railOutputMaxMa?.["5v"] ?? 500,
+        limitBasis: db?.electrical?.railOutputMaxMa?.["5v"] === undefined ? "estimate" : db.electrical.ratingBasis ?? "documented",
       });
     }
   }
@@ -693,6 +721,7 @@ export function computePowerBudget(
       const path = graph.walk(startPins.map(pin => pin.ref));
       const wireIds = path.wireIds;
       const loadBoards = new Map<string, RailLoadEntry>();
+      const unknownRailLoads = new Map<string, UnknownPowerLoad>();
       const reachedInputs = new Map<string, Set<string>>();
       let hasExternalHigherSupply = false;
       for (const ref of path.refs) {
@@ -704,10 +733,11 @@ export function computePowerBudget(
         inputs.add(pin.id);
         reachedInputs.set(board.id, inputs);
         const draw = getBoardCurrentDraw(board, inputs);
-        if (draw.typicalMa > 0 || draw.peakMa > 0) loadBoards.set(board.id, { boardId: board.id, boardName: board.name, typicalMa: draw.typicalMa, peakMa: draw.peakMa });
+        if (!draw.known) unknownRailLoads.set(board.id, { boardId: board.id, boardName: board.name });
+        if (draw.typicalMa > 0 || draw.peakMa > 0) loadBoards.set(board.id, { boardId: board.id, boardName: board.name, typicalMa: draw.typicalMa, peakMa: draw.peakMa, ratingBasis: draw.ratingBasis });
       }
 
-      if (loadBoards.size === 0 || hasExternalHigherSupply) continue;
+      if ((loadBoards.size === 0 && unknownRailLoads.size === 0) || hasExternalHigherSupply) continue;
       seenSourceRails.add(railKey);
 
       const loads = [...loadBoards.values()];
@@ -720,9 +750,11 @@ export function computePowerBudget(
         railLabel: railInfo.label,
         railId: railInfo.id,
         limitMa: railInfo.limitMa,
+        limitBasis: railInfo.limitBasis,
         loadTypicalMa,
         loadPeakMa,
         loads,
+        unknownLoads: [...unknownRailLoads.values()],
         wireIds: [...wireIds],
         overloadedTypical: loadTypicalMa > railInfo.limitMa,
         overloadedPeak: loadPeakMa > railInfo.limitMa,
@@ -730,7 +762,7 @@ export function computePowerBudget(
     }
   }
 
-  return { totalTypicalMa, totalPeakMa, rails, activeSources };
+  return { totalTypicalMa, totalPeakMa, rails, activeSources, unknownLoads, hasEstimatedDraw };
 }
 
 /** Rule 13: Real-world Power Budget & Onboard Regulator Overload Guardrail */
@@ -743,13 +775,17 @@ const powerBudgetRule: SafetyRule = {
     for (const rail of budget.rails) {
       if (!rail.overloadedTypical && !rail.overloadedPeak) continue;
       const loadSummary = rail.loads.map((l) => `${l.boardName} (${l.peakMa} mA peak)`).join(", ");
-      const isError = rail.overloadedTypical;
+      const estimatedLimit = rail.limitBasis === "estimate";
+      const isError = rail.overloadedTypical && !estimatedLimit;
+      const limitDescription = estimatedLimit ? `uses a model estimate of ${rail.limitMa} mA for planning; this is not a verified hardware rating`
+        : rail.limitBasis === "configured" ? `has a configured limit of ${rail.limitMa} mA`
+        : `has a documented limit of ${rail.limitMa} mA`;
       issues.push({
         id: `power-budget-${rail.sourceBoardId}-${rail.railId}`,
         ruleId: this.id,
         severity: isError ? "error" : "warning",
-        title: `${rail.sourceName} ${rail.railLabel} Power Limit Exceeded`,
-        message: `${rail.sourceName}'s ${rail.railLabel} output is rated for ~${rail.limitMa} mA max, but connected loads (${loadSummary}) draw ${rail.loadTypicalMa} mA typical / ${rail.loadPeakMa} mA peak. Power high-draw loads from an external PSU or buck converter (sharing GND).`,
+        title: `${rail.sourceName} ${rail.railLabel} ${estimatedLimit ? "Power Estimate Exceeded" : "Power Limit Exceeded"}`,
+        message: `${rail.sourceName}'s ${rail.railLabel} output ${limitDescription}. Connected loads (${loadSummary}) have a budgeted draw of ${rail.loadTypicalMa} mA typical / ${rail.loadPeakMa} mA peak.${rail.unknownLoads?.length ? ` Unspecified current from ${rail.unknownLoads.map(load => load.boardName).join(", ")} is excluded.` : ""} ${estimatedLimit ? "Verify the board, regulator, USB supply and cable limits before choosing a power source. " : ""}Power high-draw loads from an external PSU or buck converter (sharing GND).`,
         wireIds: rail.wireIds,
         boardIds: [rail.sourceBoardId, ...rail.loads.map((l) => l.boardId)],
       });

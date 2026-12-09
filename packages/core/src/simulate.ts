@@ -1,6 +1,6 @@
 import { buildContinuityGraph } from "./parts/connectivity.js";
-import { findPartPowerCable, getPartCableReturn, partHasUsbPower, resolvePartPowerSource } from "./parts/power.js";
-import { getPartDefinition, getPartSimulation, hasPartControl, isPartController } from "./parts/registry.js";
+import { findPartPowerCable, getControllerRailConnections, getPartCableReturn, partHasUsbPower, resolvePartPowerSource } from "./parts/power.js";
+import { getPartDefinition, getPartSimulation, hasPartControl, isPartController, isPartGpioPin } from "./parts/registry.js";
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -206,7 +206,7 @@ export function isMcuUsbPowered(
     const source = resolvePartPowerSource(otherBoard, otherPin.id);
     return (
       source !== null &&
-      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin" || mcuPin.role === "usb_power" || mcuPin.role === "barrel_power")
+      (mcuPin.role === "power_5v" || mcuPin.role === "power_vin" || mcuPin.role === "power_3v3" || mcuPin.role === "usb_power" || mcuPin.role === "barrel_power")
     );
   });
   return !hasExternalSupply;
@@ -391,6 +391,10 @@ export function simulateDiagram(
       addStructEdge(nodeIndexByRef.get(gndPins[0]!.ref)!, nodeIndexByRef.get(gndPins[k]!.ref)!);
     }
 
+    for (const [a, b] of getControllerRailConnections(board)) {
+      addStructEdge(nodeIndexByRef.get(`${board.id}.${a}`)!, nodeIndexByRef.get(`${board.id}.${b}`)!);
+    }
+
     const gndPin = findGndPin(board);
     if (gndPin) {
       const gIdx = nodeIndexByRef.get(gndPin.ref)!;
@@ -421,7 +425,7 @@ export function simulateDiagram(
             p.role === "power_3v3" ||
             p.role === "power_5v" ||
             p.role === "power_vin" ||
-            (hasPartControl(board, "gpio") && input.gpioDrive[p.ref] !== undefined)
+            (isPartGpioPin(board, p) && input.gpioDrive[p.ref] !== undefined)
           ) {
             addStructEdge(gIdx, nodeIndexByRef.get(p.ref)!);
           }
@@ -699,6 +703,12 @@ export function simulateDiagram(
         if (isFinalPass) addAdj(a, b);
       }
 
+      for (const [a, b] of getControllerRailConnections(board)) {
+        const ai = nodeIndexByRef.get(`${board.id}.${a}`)!, bi = nodeIndexByRef.get(`${board.id}.${b}`)!;
+        stampResistor(ai, bi, WIRE_RESISTANCE_OHMS);
+        if (isFinalPass) addAdj(ai, bi);
+      }
+
       // Registered models replace shared kind-specific behavior.
       if (model) {
         const index = (id: string) => {
@@ -744,7 +754,7 @@ export function simulateDiagram(
         continue;
       }
 
-      // MCUs: explicit USB power OR external 5V/VIN power!
+      // Shared MCU model: USB, external 5V/VIN, or the logic supply rail.
       if (board.kind === "mcu") {
         const gndPin = findGndPin(board);
         if (!gndPin) continue;
@@ -752,31 +762,29 @@ export function simulateDiagram(
         const usbOn = isMcuUsbPowered(diagram, board, input);
         const logicV = getBoardLogicVoltage(board);
 
-        // Check if external 5V or VIN is supplying power when USB is unplugged
-        let extPowered = false;
+        // Detect an externally energized rail; never boost a logic input into 5V.
+        let externalInput: NormalizedPin | undefined;
         if (!usbOn) {
-          for (const p of board.pins) {
-            if (p.role === "power_5v" || p.role === "power_vin") {
-              const pIdx = nodeIndexByRef.get(p.ref)!;
-              if (V[pIdx]! - V[gIdx]! >= 4.0) {
-                extPowered = true;
-                break;
-              }
-            }
-          }
+          externalInput = [...board.pins.filter(p => p.role === "power_5v" || p.role === "power_vin"), ...board.pins.filter(p => p.role === "power_3v3")].find(p => {
+            const supply = p.role === "power_5v" || p.role === "power_vin" || p.role === "power_3v3";
+            const threshold = p.role === "power_3v3" ? logicV * 0.9 : 4.0;
+            return supply && V[nodeIndexByRef.get(p.ref)!]! - V[gIdx]! >= threshold;
+          });
         }
+        const extPowered = externalInput !== undefined;
+        const logicPowered = externalInput?.role === "power_3v3";
         const mcuActive = usbOn || extPowered;
         mcuPoweredMap.set(board.id, mcuActive);
 
         if (mcuActive) {
-          // Draw realistic MCU quiescent current on 5V rail when externally powered
+          // Generic steady-state load estimate on the selected external input rail
           if (!usbOn && extPowered) {
             const db = getBoardDatabaseEntry(board.template);
             const typMa = db?.electrical?.typicalMa ?? 50;
-            const p5 = board.pins.find((p) => p.role === "power_5v" || p.role === "power_vin");
+            const p5 = externalInput;
             if (p5) {
               const p5Idx = nodeIndexByRef.get(p5.ref)!;
-              const vIn = Math.max(4.5, V[p5Idx]! - V[gIdx]!);
+              const vIn = Math.max(logicPowered ? logicV * 0.9 : 4.5, V[p5Idx]! - V[gIdx]!);
               stampResistor(p5Idx, gIdx, (vIn / (typMa / 1000)));
               if (isFinalPass) addAdj(p5Idx, gIdx);
             }
@@ -784,7 +792,7 @@ export function simulateDiagram(
 
           for (const pin of board.pins) {
             const idx = nodeIndexByRef.get(pin.ref)!;
-            if (pin.role === "power_3v3") {
+            if (pin.role === "power_3v3" && !logicPowered) {
               stampFloatingSource(idx, gIdx, 3.3, SOURCE_INTERNAL_OHMS);
               if (isFinalPass) {
                 addAdj(idx, gIdx);
@@ -821,7 +829,7 @@ export function simulateDiagram(
               pin.role !== "power_5v" &&
               pin.role !== "power_vin"
             ) {
-              const drive = hasPartControl(board, "gpio") ? input.gpioDrive[pin.ref] : undefined;
+              const drive = isPartGpioPin(board, pin) ? input.gpioDrive[pin.ref] : undefined;
               if (drive === "high") {
                 stampFloatingSource(idx, gIdx, logicV, GPIO_OUTPUT_OHMS);
                 if (isFinalPass) {

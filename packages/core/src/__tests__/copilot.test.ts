@@ -1,3 +1,4 @@
+import { getPartDefinition } from "../parts/registry.js";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -230,11 +231,11 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(batRail!.overloadedPeak).toBe(true);
   });
 
-  it("validates all 8 built-in dev-board MCUs declare hasUsbPower: true", () => {
+  it("validates every built-in dev-board MCU explicitly declares USB power support", () => {
     const mcus = listBoardDatabaseEntries().filter((b) => b.spec.kind === "mcu");
     expect(mcus.length).toBeGreaterThanOrEqual(8);
     for (const entry of mcus) {
-      expect(entry.electrical?.hasUsbPower).toBe(true);
+      expect(getPartDefinition({ kind: "mcu", template: entry.id })?.power?.usb ?? entry.electrical?.hasUsbPower).toBe(true);
       const d = normalizeWiringSpec({
         title: entry.model,
         boards: [{ id: "u1", template: entry.id }],

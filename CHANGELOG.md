@@ -8,6 +8,9 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Three source-verified ESP32 carrier profiles: DevKitC V4 WROOM-32E-N4,
+  C3-DevKitM-1-N4X and C6-DevKitC-1-N8 v1.2, with matching connector artwork.
+
 - A website-only greenhouse playground with 22 stock parts, a project guide,
   editable circuits and GitHub Pages deployment gated on successful CI.
   Demo fixtures and onboarding are excluded from the packaged MCP viewer.
@@ -41,6 +44,12 @@ batch; it does not mean packages or a Git tag have been published.
   internal dependency ranges and the npm lockfile.
 
 ### Fixed
+
+- ESP32 GPIO controls respect input-only, reset and reserved terminals; S3 GPIO46
+  output and C3 boot/ADC caveats follow current manufacturer documentation.
+- Repeated MCU supply headers share their rail; external 3.3V can power the
+  simplified MCU model without inventing a 5V output. Power budgets identify
+  assumed limits and missing controller-current figures.
 
 - Group selection no longer implicitly selects every component for individual
   editing; dragging a component can move it independently.

@@ -150,6 +150,10 @@ MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
   inherit the family setting.
 - `safety` supplies scoped checks for one part; `safetyRules` supplies circuit-wide
   checks. Generic voltage, power-budget and bus rules still use electrical metadata.
+- `power.usb` declares USB power capability independently of current-draw ratings.
+  Pin profiles can set `inputOnly` or `gpioOutput: false` to exclude a terminal
+  from output controls and forced simulation drives; `gpioOutput: false` also
+  excludes reset/NC terminals from generated firmware pin assignments.
 - `firmware` in a board record declares its family and optional exact language pin
   names. A firmware declaration identifies a controller even when it uses a new
   kind. Legacy custom boards retain name/alias inference as a fallback.

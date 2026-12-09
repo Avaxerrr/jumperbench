@@ -9,7 +9,7 @@ export const board: BoardDatabaseEntry = {
     sku: "ESP-WROOM-32",
     datasheetUrl: "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
     silkscreenModel: "ESP-WROOM-32",
-    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true },
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
         name: "ESP32 DevKit V1 (30-Pin)",
         subtitle: "WROOM-32 · 3.3V · Wi-Fi/BT",
@@ -66,12 +66,13 @@ export const board: BoardDatabaseEntry = {
         inputVoltage: "5V via Micro-USB or VIN",
         memory: "4 MB Flash · 520 KB SRAM",
         usb: "Micro-USB (CP2102 UART bridge)",
-        gpioMaxCurrent: "40 mA max (20 mA recommended)",
+        gpioMaxCurrent: "Consult the exact chip/module DC characteristics; use external drivers for loads. Drive-test currents are not a universal safe-current rating.",
         strappingPins: [
             { pin: "GPIO2", note: "Must be floating/LOW for flashing (also drives onboard blue LED)" },
             { pin: "GPIO12", note: "Boot fails if pulled HIGH at reset (selects flash voltage)" },
         ],
         notes: [
+            "Current draw and rail-output numbers in this legacy profile are generic planning estimates, not measured board ratings or guaranteed safe output limits.",
             "GPIO34, GPIO35, GPIO36 (VP), and GPIO39 (VN) are INPUT-ONLY with no internal pull-ups.",
             "Default I2C is GPIO21 (SDA) & GPIO22 (SCL); VSPI is GPIO23 (MOSI), GPIO19 (MISO), GPIO18 (SCK), GPIO5 (CS).",
         ],
@@ -79,7 +80,7 @@ export const board: BoardDatabaseEntry = {
             { keys: ["3V3"], tags: [tag("3.3V OUT", "power")], maxVoltage: "3.3V" },
             { keys: ["VIN", "5V"], tags: [tag("5V IN", "power")], maxVoltage: "5V" },
             { keys: ["GND", "GND_L"], tags: [tag("GND", "gnd")] },
-            { keys: ["EN", "RST"], tags: [tag("RESET", "system")] },
+            { keys: ["EN", "RST"], tags: [tag("RESET", "system")], gpioOutput: false },
             { keys: ["VP", "GPIO36", "IO36", "VN", "GPIO39", "IO39", "GPIO34", "IO34", "GPIO35", "IO35"], tags: [tag("ADC1", "adc"), tag("INPUT ONLY", "system")], inputOnly: true, maxVoltage: "3.3V" },
             { keys: ["GPIO32", "IO32", "GPIO33", "IO33"], tags: [tag("ADC1", "adc"), tag("TOUCH", "touch"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
             { keys: ["GPIO25", "IO25", "GPIO26", "IO26"], tags: [tag("DAC", "adc"), tag("ADC2", "adc"), tag("PWM", "pwm")], maxVoltage: "3.3V" },

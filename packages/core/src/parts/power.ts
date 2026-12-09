@@ -61,13 +61,22 @@ export function findPartPowerCable(diagram: NormalizedDiagram, receiver: Normali
   return null;
 }
 
+/** Repeated controller header positions on one named rail are internally connected. */
+export function getControllerRailConnections(board: NormalizedBoard): Array<readonly [string, string]> {
+  if (board.kind !== "mcu" || getPartSimulation(board)) return [];
+  return ["power_3v3", "power_5v"].flatMap(role => {
+    const pins = board.pins.filter(pin => pin.role === role && !pin.unused);
+    return pins.slice(1).map(pin => [pins[0]!.id, pin.id] as const);
+  });
+}
+
 export function getPartPowerConnections(board: NormalizedBoard, input: SimulationInputState) {
-  return getPartDefinition(board)?.power?.connections?.(board, input) ?? [];
+  return getPartDefinition(board)?.power?.connections?.(board, input) ?? getControllerRailConnections(board);
 }
 
 export function partHasUsbPower(board: NormalizedBoard): boolean {
   if (!isPartController(board)) return false;
-  const declared = getBoardDatabaseEntry(board.template)?.electrical?.hasUsbPower;
+  const declared = getPartDefinition(board)?.power?.usb ?? getBoardDatabaseEntry(board.template)?.electrical?.hasUsbPower;
   if (declared !== undefined) return declared;
   return !/\b(pro\s*mini|attiny\d*|atmega\d+p|esp-?01)\b/i.test(`${board.template ?? ""} ${board.name}`);
 }

@@ -1,3 +1,6 @@
+import { board as board15 } from "./espressif--esp32-devkitc-v4-wroom-32e.js";
+import { board as board16 } from "./espressif--esp32-c3-devkitm-1.js";
+import { board as board17 } from "./espressif--esp32-c6-devkitc-1-v1-2.js";
 import { board as board0 } from "./espressif--esp32-s3-devkitc-1-n16r8.js";
 import { board as board1 } from "./seeed--xiao-esp32c3.js";
 import { board as board2 } from "./seeed--xiao-esp32s3.js";
@@ -14,4 +17,4 @@ import { board as board12 } from "./hc--hc-sr04.js";
 import { board as board13 } from "./st--l298n-motor-driver.js";
 import { board as board14 } from "./songle--relay-1ch-5v.js";
 /** Add board/module definitions here. Catalog entries are derived automatically. */
-export const BUILTIN_BOARDS = [board0, board1, board2, board3, board4, board5, board6, board7, board8, board9, board10, board11, board12, board13, board14] as const;
+export const BUILTIN_BOARDS = [board0, board1, board2, board3, board4, board5, board6, board7, board8, board9, board10, board11, board12, board13, board14, board15, board16, board17] as const;

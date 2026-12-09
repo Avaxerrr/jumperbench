@@ -2,7 +2,7 @@ import type { NormalizedBoard, NormalizedDiagram } from "../schema.js";
 import type { SimulationInputState } from "../simulate.js";
 import type { PartConnections } from "./types.js";
 import { getPartSimulation } from "./registry.js";
-import { getPartCableReturn, getPartPowerConnections } from "./power.js";
+import { getPartCableReturn, getPartPowerConnections, getControllerRailConnections } from "./power.js";
 import { getPartFirmwareConnections } from "./firmware.js";
 
 /** Terminal identity is preserved across all graph consumers. Internal edges never invent wires. */
@@ -41,7 +41,7 @@ export function buildFirmwareGraph(diagram: NormalizedDiagram) {
 export function getPartContinuityConnections(board: NormalizedBoard, input: SimulationInputState): PartConnections {
   const model = getPartSimulation(board);
   if (model) return model.continuity?.(board, input) ?? [];
-  const pairs: Array<readonly [string, string]> = [];
+  const pairs: Array<readonly [string, string]> = [...getControllerRailConnections(board)];
   const join = (pins: NormalizedBoard["pins"]) => { for (const pin of pins.slice(1)) pairs.push([pins[0]!.id, pin.id]); };
   join(board.pins.filter(pin => pin.role === "gnd"));
   if (board.kind === "rail") join(board.pins.filter(pin => pin.role !== "gnd"));

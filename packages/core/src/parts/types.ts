@@ -42,6 +42,8 @@ export interface PartPowerRail {
 }
 export interface PartPowerLoad { pinId: string; typicalMa: number; peakMa: number }
 export interface PartPower {
+    /** Physical USB power capability, independent of current-draw ratings. */
+    usb?: boolean;
     draw?: (board: NormalizedBoard) => { typicalMa: number; peakMa: number };
     /** Optional per-input ratings for parts using multiple independent supply rails. Replaces draw. */
     loads?: (board: NormalizedBoard) => readonly PartPowerLoad[];

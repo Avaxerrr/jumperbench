@@ -8,11 +8,13 @@ import type {
 import type { BoardSpec, BoardVisual, PinInput } from "../schema.js";
 
 export interface BoardElectricalSpec {
-  /** Typical steady-state operating supply current in mA (datasheet value). */
+  /** Basis of the current figures and rail limits below. Omitted retains legacy documented ratings. */
+  ratingBasis?: "documented" | "estimate";
+  /** Typical steady-state operating supply current in mA, with provenance given by ratingBasis. */
   typicalMa: number;
   /** Worst-case / peak supply current in mA (e.g., Wi-Fi TX burst, relay coil, servo stall). */
   peakMa: number;
-  /** Safe continuous output current available on onboard regulator / USB power output pins (in mA). */
+  /** Output current limit in mA; estimates are planning assumptions, not verified safe ratings. */
   railOutputMaxMa?: {
     "3v3"?: number;
     "5v"?: number;

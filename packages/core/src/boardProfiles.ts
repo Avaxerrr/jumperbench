@@ -1,3 +1,4 @@
+import { matchPinProfile } from "./database/pinProfiles.js";
 import type { NormalizedBoard, NormalizedPin } from "./schema.js";
 import { resolveBoardSilhouette } from "./boardSilhouettes.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -26,6 +27,8 @@ export interface PinProfileEntry {
   tags: PinCapabilityTag[];
   strapping?: boolean;
   inputOnly?: boolean;
+  /** False for reset, NC and other terminals that are not controllable GPIO. */
+  gpioOutput?: boolean;
   maxVoltage?: string;
   note?: string;
 }
@@ -64,15 +67,6 @@ export const PIN_CAPABILITY_META: Record<
   system: { label: "System", bg: "#52525B", text: "#F4F4F5" },
 };
 
-function normalizePinToken(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[\s_()-]+/g, "")
-    .replace(/^GPIO(\d+)$/, "IO$1")
-    .replace(/^GP(\d+)$/, "GP$1");
-}
-
 function tag(label: string, category: PinCapabilityCategory): PinCapabilityTag {
   return { label, category };
 }
@@ -86,16 +80,16 @@ const BUILTIN_PROFILES: BoardProfile[] = [
     inputVoltage: "5V via USB-C or 5V pin (onboard 3.3V LDO)",
     memory: "8–16 MB Flash · 512 KB SRAM + PSRAM",
     usb: "Dual USB-C (Native USB-OTG on IO19/20 + UART)",
-    gpioMaxCurrent: "40 mA absolute max (20 mA recommended)",
+    gpioMaxCurrent: "Consult the exact chip datasheet; use external drivers for loads",
     strappingPins: [
       { pin: "IO0", note: "Boot mode (LOW = Download Boot, HIGH = SPI Flash Boot)" },
       { pin: "IO3", note: "JTAG signal source select during reset" },
       { pin: "IO45", note: "VDD_SPI flash voltage select (keep LOW for 3.3V flash)" },
-      { pin: "IO46", note: "Boot mode / ROM log print control (input-only strapping)" },
+      { pin: "IO46", note: "Boot mode / ROM log print control (strapping)" },
     ],
     notes: [
       "All GPIOs are strictly 3.3V — never feed 5V logic directly without a level shifter.",
-      "ADC2 channels (IO11–IO20) cannot be read reliably while Wi-Fi is active; prefer ADC1 (IO1–IO10).",
+      "ADC2 shares Wi-Fi resources; prefer ADC1 (IO1–IO10) and check driver arbitration requirements.",
       "IO19 & IO20 are wired to Native USB D− / D+ on most S3 DevKits.",
     ],
     pins: [
@@ -144,12 +138,12 @@ const BUILTIN_PROFILES: BoardProfile[] = [
     inputVoltage: "5V via USB or VIN (AMS1117 3.3V LDO)",
     memory: "4 MB Flash · 520 KB SRAM",
     usb: "Micro-USB / USB-C via CP2102 or CH340",
-    gpioMaxCurrent: "40 mA max (12–20 mA recommended)",
+    gpioMaxCurrent: "Consult the exact chip datasheet; use external drivers for loads",
     strappingPins: [
       { pin: "IO0", note: "LOW = Flash download mode, HIGH = Normal boot" },
       { pin: "IO2", note: "Must be LOW or floating during flashing (onboard LED)" },
       { pin: "IO12", note: "Boot fails if pulled HIGH during reset (sets flash voltage to 1.8V)" },
-      { pin: "IO15", note: "Must be HIGH on boot; suppresses ROM debug log if LOW" },
+      { pin: "IO15", note: "ROM UART log output enabled when HIGH, suppressed when LOW; also an SDIO timing strap" },
     ],
     notes: [
       "GPIO34, GPIO35, GPIO36 (VP), and GPIO39 (VN) are INPUT ONLY (no internal pull-up/down).",
@@ -386,30 +380,5 @@ export function lookupPinProfile(
   board: NormalizedBoard,
   pin: Pick<NormalizedPin, "id" | "label" | "aliases">,
 ): PinProfileEntry | null {
-  const profile = getBoardProfile(board);
-  if (!profile) return null;
-
-  const candidates = new Set<string>();
-  const addToken = (raw: string) => {
-    const norm = normalizePinToken(raw);
-    if (norm) candidates.add(norm);
-    // Also extract embedded GPIO/IO/D/A/GP tokens from compound labels like "GPIO9 / SCL" or "D13 (LED)"
-    const tokens = raw.toUpperCase().match(/\b(?:GPIO\d+|IO\d+|GP\d+|D\d+|A\d+|3V3|3\.3V|5V|VIN|VBUS|VSYS|GND|RST|RESET|EN|BOOT|SDA|SCL|TX|RX|MOSI|MISO|SCK|SS|CS)\b/g);
-    if (tokens) {
-      for (const t of tokens) candidates.add(normalizePinToken(t));
-    }
-  };
-
-  addToken(pin.id);
-  addToken(pin.label);
-  for (const a of pin.aliases ?? []) addToken(a);
-
-  for (const entry of profile.pins) {
-    for (const key of entry.keys) {
-      if (candidates.has(normalizePinToken(key))) {
-        return entry;
-      }
-    }
-  }
-  return null;
+  return matchPinProfile(getBoardProfile(board)?.pins, pin);
 }

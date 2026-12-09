@@ -1,5 +1,8 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+// GPIO46 is I/O/T, not input-only: ESP32-S3 datasheet v2.2, p22.
+// Boot strap table p33 and DC characteristics p65 distinguish straps and drive tests.
+// https://documentation.espressif.com/esp32-s3_datasheet_en.pdf
 export const board: BoardDatabaseEntry = {
     firmware: { family: "esp32" },
     hardware: { adapterId: "esp32s3" },
@@ -10,7 +13,7 @@ export const board: BoardDatabaseEntry = {
     sku: "ESP32-S3-WROOM-1-N16R8",
     datasheetUrl: "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/",
     silkscreenModel: "ESP32-S3-WROOM-1",
-    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true },
+    electrical: { typicalMa: 80, peakMa: 350, railOutputMaxMa: { "3v3": 500, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
         name: "ESP32-S3-DevKitC-1 (N16R8)",
         subtitle: "16MB Flash · 8MB PSRAM · Dual Micro-USB",
@@ -32,7 +35,7 @@ export const board: BoardDatabaseEntry = {
                 pin("GPIO18", "18", { role: "uart_rx", aliases: ["IO18", "U1RXD"] }),
                 pin("GPIO8", "8", { role: "i2c_sda", aliases: ["IO8", "SDA"] }),
                 pin("GPIO3", "3", { role: "gpio", aliases: ["IO3"] }),
-                pin("GPIO46", "46", { role: "gpio", aliases: ["IO46"], note: "Strapping pin (input-only)" }),
+                pin("GPIO46", "46", { role: "gpio", aliases: ["IO46"], note: "GPIO with boot/ROM-message strapping; LOW with GPIO0 LOW for joint download mode." }),
                 pin("GPIO9", "9", { role: "i2c_scl", aliases: ["IO9", "SCL"] }),
                 pin("GPIO10", "10", { role: "spi_cs", aliases: ["IO10", "CS"] }),
                 pin("GPIO11", "11", { role: "spi_mosi", aliases: ["IO11", "MOSI"] }),
@@ -82,14 +85,15 @@ export const board: BoardDatabaseEntry = {
         inputVoltage: "5V via Micro-USB (UART or Native USB) or 5V pin",
         memory: "16 MB Quad Flash · 8 MB Octal PSRAM · 512 KB SRAM",
         usb: "Dual Micro-USB (CP2102 UART left + Native USB-OTG right)",
-        gpioMaxCurrent: "40 mA max (20 mA recommended)",
+        gpioMaxCurrent: "Consult the exact chip/module DC characteristics; use external drivers for loads. Drive-test currents are not a universal safe-current rating.",
         strappingPins: [
             { pin: "IO0", note: "Boot mode (LOW = Download Boot, HIGH = SPI Flash Boot)" },
             { pin: "IO3", note: "JTAG signal source select on reset" },
             { pin: "IO45", note: "VDD_SPI flash voltage select (keep LOW for 3.3V flash)" },
-            { pin: "IO46", note: "Boot/ROM log strapping pin (input-only)" },
+            { pin: "IO46", note: "Boot/ROM log strapping GPIO; LOW with GPIO0 LOW for joint download, either state with GPIO0 HIGH for SPI boot." },
         ],
         notes: [
+            "Current draw and rail-output numbers in this legacy profile are generic planning estimates, not measured board ratings or guaranteed safe output limits.",
             "On N16R8 (Octal PSRAM), GPIO35, GPIO36, and GPIO37 are reserved internally for PSRAM — avoid using them for external peripherals.",
             "Onboard addressable WS2812 RGB LED is wired to GPIO38 on DevKitC-1 v1.1 (GPIO48 on the initial revision).",
             "ADC2 (IO11–IO20) conflicts with Wi-Fi; prefer ADC1 (IO1–IO10) for analog sensors.",
@@ -98,7 +102,7 @@ export const board: BoardDatabaseEntry = {
             { keys: ["3V3", "3V3_2"], tags: [tag("3.3V OUT", "power")], maxVoltage: "3.3V", note: "Regulated 3.3V LDO output" },
             { keys: ["5V", "5V0", "VBUS"], tags: [tag("5V", "power")], maxVoltage: "5V", note: "5V USB/external supply rail" },
             { keys: ["GND", "GND_R", "GND_R2", "GND_R3", "G"], tags: [tag("GND", "gnd")] },
-            { keys: ["RST", "EN", "RESET"], tags: [tag("CHIP_PU", "system"), tag("RESET", "system")] },
+            { keys: ["RST", "EN", "RESET"], tags: [tag("CHIP_PU", "system"), tag("RESET", "system")], gpioOutput: false },
             { keys: ["GPIO0", "IO0", "BOOT"], tags: [tag("IO0", "io"), tag("BOOT", "system"), tag("RTC", "rtc")], strapping: true, maxVoltage: "3.3V", note: "Hold LOW at reset to enter download mode" },
             { keys: ["GPIO1", "IO1"], tags: [tag("IO1", "io"), tag("ADC1_0", "adc"), tag("TOUCH1", "touch"), tag("RTC", "rtc")], maxVoltage: "3.3V" },
             { keys: ["GPIO2", "IO2"], tags: [tag("IO2", "io"), tag("ADC1_1", "adc"), tag("TOUCH2", "touch"), tag("RTC", "rtc")], maxVoltage: "3.3V" },
@@ -121,9 +125,9 @@ export const board: BoardDatabaseEntry = {
             { keys: ["GPIO19", "IO19", "USB_D-"], tags: [tag("IO19", "io"), tag("USB D−", "system"), tag("ADC2_8", "adc")], maxVoltage: "3.3V", note: "Native USB-OTG D−" },
             { keys: ["GPIO20", "IO20", "USB_D+"], tags: [tag("IO20", "io"), tag("USB D+", "system"), tag("ADC2_9", "adc")], maxVoltage: "3.3V", note: "Native USB-OTG D+" },
             { keys: ["GPIO21", "IO21"], tags: [tag("IO21", "io"), tag("RTC", "rtc"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
-            { keys: ["GPIO35", "IO35"], tags: [tag("IO35", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
-            { keys: ["GPIO36", "IO36"], tags: [tag("IO36", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
-            { keys: ["GPIO37", "IO37"], tags: [tag("IO37", "io"), tag("PSRAM", "system")], maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
+            { keys: ["GPIO35", "IO35"], tags: [tag("IO35", "io"), tag("PSRAM", "system")], gpioOutput: false, maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
+            { keys: ["GPIO36", "IO36"], tags: [tag("IO36", "io"), tag("PSRAM", "system")], gpioOutput: false, maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
+            { keys: ["GPIO37", "IO37"], tags: [tag("IO37", "io"), tag("PSRAM", "system")], gpioOutput: false, maxVoltage: "3.3V", note: "Reserved for Octal PSRAM on N16R8" },
             { keys: ["GPIO38", "IO38", "RGB_LED"], tags: [tag("IO38", "io"), tag("RGB LED", "system"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
             { keys: ["GPIO39", "IO39"], tags: [tag("IO39", "io"), tag("JTAG MTCK", "system")], maxVoltage: "3.3V" },
             { keys: ["GPIO40", "IO40"], tags: [tag("IO40", "io"), tag("JTAG MTDO", "system")], maxVoltage: "3.3V" },
@@ -132,7 +136,7 @@ export const board: BoardDatabaseEntry = {
             { keys: ["TX", "GPIO43", "IO43", "U0TXD"], tags: [tag("IO43", "io"), tag("UART0 TX", "uart")], maxVoltage: "3.3V" },
             { keys: ["RX", "GPIO44", "IO44", "U0RXD"], tags: [tag("IO44", "io"), tag("UART0 RX", "uart")], maxVoltage: "3.3V" },
             { keys: ["GPIO45", "IO45"], tags: [tag("IO45", "io"), tag("STRAPPING", "system")], strapping: true, maxVoltage: "3.3V" },
-            { keys: ["GPIO46", "IO46"], tags: [tag("IO46", "io"), tag("STRAPPING", "system")], strapping: true, inputOnly: true, maxVoltage: "3.3V" },
+            { keys: ["GPIO46", "IO46"], tags: [tag("IO46", "io"), tag("STRAPPING", "system")], strapping: true, maxVoltage: "3.3V", note: "LOW with GPIO0 LOW for joint download; either state when GPIO0 HIGH selects SPI boot. Supports GPIO output after reset." },
             { keys: ["GPIO47", "IO47"], tags: [tag("IO47", "io"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
             { keys: ["GPIO48", "IO48"], tags: [tag("IO48", "io"), tag("PWM", "pwm")], maxVoltage: "3.3V" },
         ],

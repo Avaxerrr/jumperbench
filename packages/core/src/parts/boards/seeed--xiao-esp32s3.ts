@@ -9,7 +9,7 @@ export const board: BoardDatabaseEntry = {
     sku: "113991114",
     datasheetUrl: "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/",
     silkscreenModel: "XIAO-ESP32S3",
-    electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true },
+    electrical: { typicalMa: 75, peakMa: 350, railOutputMaxMa: { "3v3": 300, "5v": 500 }, hasUsbPower: true, ratingBasis: "estimate" },
     spec: {
         name: "Seeed XIAO ESP32-S3",
         subtitle: "Dual-Core · 8MB PSRAM · 14 Pads",
@@ -50,11 +50,12 @@ export const board: BoardDatabaseEntry = {
         inputVoltage: "5V via USB-C or 5V pad · Built-in LiPo battery charger",
         memory: "8 MB Flash · 8 MB PSRAM · 512 KB SRAM",
         usb: "Native USB-C (OTG + JTAG)",
-        gpioMaxCurrent: "40 mA max (20 mA recommended)",
+        gpioMaxCurrent: "Consult the exact chip/module DC characteristics; use external drivers for loads. Drive-test currents are not a universal safe-current rating.",
         strappingPins: [
             { pin: "D2 (GPIO3)", note: "JTAG strapping pin on reset" },
         ],
         notes: [
+            "Current draw and rail-output numbers in this legacy profile are generic planning estimates, not measured board ratings or guaranteed safe output limits.",
             "Distinct from XIAO ESP32-C3: D0–D5 map to GPIO1–GPIO6, D8–D10 map to GPIO7–GPIO9, and D6/D7 map to GPIO43/GPIO44.",
             "All 9 ADC pins (D0–D5, D8–D10) are on ADC1 — safe to read while Wi-Fi is active!",
             "Supports capacitive Touch on D0–D5 and D8–D10.",
