@@ -1,7 +1,7 @@
 import { PartSimulationControls } from "./PartSimulationControls.js";
 import { DynamicPowerBudgetCard } from "./PowerBudgetCard.js";
 import { ComponentPropertyFields } from "./ComponentPropertyFields.js";
-import { getComponentPropertyPatch, hasPartControl, isPartGpioPin } from "@jumperbench/core";
+import { getComponentPropertyPatch, getPartDefinition, hasPartControl, isPartGpioPin } from "@jumperbench/core";
 import { useEffect, useState } from "preact/hooks";
 import type { BoardKind, BoardSizeMode, BoardVisual, ComponentPropsMap, ComputedDiagram, GpioDriveMode, MultimeterReading, NormalizedBoard, PinRole, PinSide, SimulationInputState, SimulationResult } from "@jumperbench/core";
 import {
@@ -627,8 +627,9 @@ export function PartInspectorPanel({
                     />
                   </div>
 
-                  {!isFramelessComponentKind(board.kind) && (
+                  {(!isFramelessComponentKind(board.kind) || Boolean(getPartDefinition(board)?.terminals?.positions)) && (
                     <>
+                      {!isFramelessComponentKind(board.kind) && (
                       <div class="jb-field">
                         <label class="jb-label">Board Silhouette</label>
                         <ThemedSelect
@@ -638,6 +639,7 @@ export function PartInspectorPanel({
                           onChange={(v) => onEditBoardInline(board.id, { visual: v as BoardVisual })}
                         />
                       </div>
+                      )}
 
                       <div class="jb-field">
                         <label class="jb-label">Sizing</label>
@@ -650,7 +652,7 @@ export function PartInspectorPanel({
                               style={{ fontSize: "10.5px", padding: "4px 6px" }}
                               onClick={() => onEditBoardInline(board.id, { sizeMode: mode })}
                             >
-                              {mode === "silhouette" ? "Official" : mode === "auto" ? "Auto" : "Custom"}
+                              {mode === "silhouette" ? isFramelessComponentKind(board.kind) ? "Default" : "Official" : mode === "auto" ? "Auto" : "Custom"}
                             </button>
                           ))}
                         </div>

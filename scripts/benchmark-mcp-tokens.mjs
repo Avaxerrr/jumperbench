@@ -65,6 +65,7 @@ try {
     ["reference.workflow", { topic: "workflow" }], ["reference.colors", { topic: "colors" }],
     ["reference.all", { topic: "all" }], ["reference.catalog", { topic: "components" }],
     ["reference.regulator", { topic: "components", query: "regulator" }],
+    ["reference.regulator-exact", { topic: "components", query: "regulator-3v3" }],
     ["reference.uno", { topic: "components", query: "arduino uno" }],
     ["reference.empty", { topic: "components", query: "no-such-token-benchmark-part" }],
   ]) await sample(label, "get_jumperbench_reference", argumentsForTool);
@@ -107,7 +108,8 @@ try {
     ["color reference excludes catalog and saved parts", ["boardTemplates", "components", "userLibrary"].every(key => results.get("reference.colors").structuredContent[key].length === 0)],
     ["workflow reference stays under 400 tokens", row("reference.workflow").responseTokens.o200k_base < 400],
     ["color reference stays under 400 tokens", row("reference.colors").responseTokens.o200k_base < 400],
-    ["narrow component reference stays under 180 tokens", row("reference.regulator").responseTokens.o200k_base < 180],
+    ["exact component reference stays under 180 tokens", row("reference.regulator-exact").responseTokens.o200k_base < 180
+      && results.get("reference.regulator-exact").structuredContent.components.length === 1],
     ["small edit stays compact", row("small.edit").responseTokens.o200k_base < 700],
     ["large edit stays compact", row("large.edit").responseTokens.o200k_base < 700],
     ["large targeted read is under one quarter of a full read", row("large.targeted-read").responseTokens.o200k_base < row("large.read").responseTokens.o200k_base / 4],
@@ -115,8 +117,8 @@ try {
     ["app polling and release checks stay app-only", ["large.synced-poll", "viewer.release"].every(label => row(label).channel === "app-only")],
     ["narrow board search includes exact pin IDs", results.get("reference.uno").content.some(item => item.type === "text" && item.text.includes("pins:"))
       && results.get("reference.uno").structuredContent.components.some(item => item.pinIds?.includes("D13"))],
-    ["narrow component search preserves capabilities and wireable terminals", !!results.get("reference.regulator").structuredContent.components[0].capabilities
-      && ["IN", "GND", "OUT"].every(pin => results.get("reference.regulator").structuredContent.components[0].pinIds?.includes(pin))],
+    ["narrow component search preserves capabilities and wireable terminals", !!results.get("reference.regulator-exact").structuredContent.components[0].capabilities
+      && ["IN", "GND", "OUT"].every(pin => results.get("reference.regulator-exact").structuredContent.components[0].pinIds?.includes(pin))],
     ["dry-run preserves every safety diagnostic", diagnosticIssues.length > 0
       && diagnosticIssues.length === diagnosticSummary.errorCount + diagnosticSummary.warningCount
       && diagnosticIssues.every(issue => diagnosticText.includes(issue.title) && diagnosticText.includes(issue.message))],

@@ -83,6 +83,7 @@ See [firmware environments and projects](docs/firmware-environments-and-projects
 - [Workspace, files, persistence and MCP collaboration](docs/workspace-and-collaboration.md)
 - [Wiring spec and MCP reference](docs/spec-reference.md)
 - [Adding components and starter files](docs/custom-boards-and-parts.md)
+- [Component catalog coverage and support limits](docs/component-catalog.md)
 - [Contributing and development](CONTRIBUTING.md)
 
 ## Development

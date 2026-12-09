@@ -24,8 +24,9 @@ function circuit(props: Record<string, number | boolean> = {}) {
 const input = { ...DEFAULT_SIMULATION_INPUT, requireExplicitPowerSource: true };
 
 describe("Bench PSU channels", () => {
-  it("offers one PSU in the catalog and retains generic legacy PSU support", () => {
-    expect(getAllComponentTemplates().filter((t) => t.spec.kind === "psu").map((t) => t.templateId)).toEqual(["bench-psu"]);
+  it("offers bench and USB supply presets and retains generic legacy PSU support", () => {
+    const ids = getAllComponentTemplates().filter((t) => t.spec.kind === "psu").map((t) => t.templateId);
+    expect(ids).toEqual(expect.arrayContaining(["bench-psu", "supply-usb-5v"]));
     const legacy = normalizeWiringSpec({ title: "Legacy", boards: [{ id: "p", kind: "psu", voltage: "12V" }] });
     expect(simulateDiagram(legacy, input).boardStates.p!.active).toBe(true);
   });

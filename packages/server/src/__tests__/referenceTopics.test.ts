@@ -105,7 +105,8 @@ describe("topic-specific MCP references", () => {
     const narrow = await reference({ topic: "components", query });
     expect(full.text).toBe(narrow.text);
     expect(full.data.components).toEqual(narrow.data.components);
-    expect(full.data.components).toHaveLength(query === "regulator" ? 1 : 0);
+    if (query === "regulator") expect(full.data.components).toEqual(expect.arrayContaining([expect.objectContaining({ templateId: "regulator-3v3" })]));
+    else expect(full.data.components).toHaveLength(0);
     expect(full.data.semanticColors).toContain("gnd");
     expect(full.data.dupontColors).toHaveLength(10);
   });

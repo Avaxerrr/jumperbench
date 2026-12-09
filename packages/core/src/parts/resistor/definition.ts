@@ -4,6 +4,7 @@ import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { parseOhmsString, formatOhms } from "../propertyUtils.js";
+import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
     icon: PART_ICONS.resistor,
     kind: "resistor", label: "Resistor", category: "passive",
@@ -15,7 +16,7 @@ export const definition: ComponentDefinition = {
         left: [{ id: "A", label: "1", role: "other" }],
         right: [{ id: "B", label: "2", role: "other" }],
     },
-    templates: [{
+    templates: [...additionalPresets, {
             templateId: "resistor-220",
             category: "passive",
             label: "Resistor (220Ω)",

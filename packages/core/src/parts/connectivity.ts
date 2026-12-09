@@ -1,7 +1,7 @@
 import type { NormalizedBoard, NormalizedDiagram } from "../schema.js";
 import type { SimulationInputState } from "../simulate.js";
 import type { PartConnections } from "./types.js";
-import { getPartSimulation } from "./registry.js";
+import { getPartBonds, getPartSimulation } from "./registry.js";
 import { getPartCableReturn, getPartPowerConnections, getControllerRailConnections } from "./power.js";
 import { getPartFirmwareConnections } from "./firmware.js";
 
@@ -40,8 +40,8 @@ export function buildFirmwareGraph(diagram: NormalizedDiagram) {
 /** Explicit models own meter continuity; shared models retain their historical ground/rail buses. */
 export function getPartContinuityConnections(board: NormalizedBoard, input: SimulationInputState): PartConnections {
   const model = getPartSimulation(board);
-  if (model) return model.continuity?.(board, input) ?? [];
-  const pairs: Array<readonly [string, string]> = [...getControllerRailConnections(board)];
+  if (model) return [...getPartBonds(board), ...(model.continuity?.(board, input) ?? [])];
+  const pairs: Array<readonly [string, string]> = [...getPartBonds(board), ...getControllerRailConnections(board)];
   const join = (pins: NormalizedBoard["pins"]) => { for (const pin of pins.slice(1)) pairs.push([pins[0]!.id, pin.id]); };
   join(board.pins.filter(pin => pin.role === "gnd"));
   if (board.kind === "rail") join(board.pins.filter(pin => pin.role !== "gnd"));

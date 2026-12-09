@@ -254,7 +254,7 @@ export function renderDiagramSvg(
       );
 
       const labelText = pp.pin.row ? `${pp.pin.label} [${pp.pin.row}]` : pp.pin.label;
-      if (pp.connector) {
+      if (pp.connector || pb.hidePinLabels) {
         lines.push(`        <title>${escapeXml(labelText)}</title>`, "      </g>");
         continue;
       }

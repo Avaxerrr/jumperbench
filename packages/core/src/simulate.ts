@@ -1,6 +1,6 @@
 import { buildContinuityGraph } from "./parts/connectivity.js";
 import { findPartPowerCable, getControllerRailConnections, getPartCableReturn, partHasUsbPower, resolvePartPowerSource } from "./parts/power.js";
-import { getPartDefinition, getPartSimulation, hasPartControl, isPartController, isPartGpioPin } from "./parts/registry.js";
+import { getPartBonds, getPartDefinition, getPartSimulation, hasPartControl, isPartController, isPartGpioPin } from "./parts/registry.js";
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -203,6 +203,8 @@ export function isMcuUsbPowered(
     const otherBoard = diagram.boardMap.get(isFromMcu ? w.toBoardId : w.fromBoardId);
     const otherPin = diagram.pinMap.get(isFromMcu ? w.toRef : w.fromRef);
     if (!mcuPin || !otherBoard || !otherPin) return false;
+    const allowed = getPartDefinition(board)?.power?.inputPins;
+    if (allowed && !allowed.includes(mcuPin.id)) return false;
     const source = resolvePartPowerSource(otherBoard, otherPin.id);
     return (
       source !== null &&
@@ -391,7 +393,7 @@ export function simulateDiagram(
       addStructEdge(nodeIndexByRef.get(gndPins[0]!.ref)!, nodeIndexByRef.get(gndPins[k]!.ref)!);
     }
 
-    for (const [a, b] of getControllerRailConnections(board)) {
+    for (const [a, b] of [...getControllerRailConnections(board), ...getPartBonds(board)]) {
       addStructEdge(nodeIndexByRef.get(`${board.id}.${a}`)!, nodeIndexByRef.get(`${board.id}.${b}`)!);
     }
 
@@ -703,7 +705,7 @@ export function simulateDiagram(
         if (isFinalPass) addAdj(a, b);
       }
 
-      for (const [a, b] of getControllerRailConnections(board)) {
+      for (const [a, b] of [...getControllerRailConnections(board), ...getPartBonds(board)]) {
         const ai = nodeIndexByRef.get(`${board.id}.${a}`)!, bi = nodeIndexByRef.get(`${board.id}.${b}`)!;
         stampResistor(ai, bi, WIRE_RESISTANCE_OHMS);
         if (isFinalPass) addAdj(ai, bi);
@@ -765,7 +767,8 @@ export function simulateDiagram(
         // Detect an externally energized rail; never boost a logic input into 5V.
         let externalInput: NormalizedPin | undefined;
         if (!usbOn) {
-          externalInput = [...board.pins.filter(p => p.role === "power_5v" || p.role === "power_vin"), ...board.pins.filter(p => p.role === "power_3v3")].find(p => {
+          const allowed = getPartDefinition(board)?.power?.inputPins;
+          externalInput = [...board.pins.filter(p => p.role === "power_5v" || p.role === "power_vin"), ...board.pins.filter(p => p.role === "power_3v3")].filter(p => !allowed || allowed.includes(p.id)).find(p => {
             const supply = p.role === "power_5v" || p.role === "power_vin" || p.role === "power_3v3";
             const threshold = p.role === "power_3v3" ? logicV * 0.9 : 4.0;
             return supply && V[nodeIndexByRef.get(p.ref)!]! - V[gIdx]! >= threshold;

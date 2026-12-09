@@ -17,6 +17,10 @@ export const definition: ComponentDefinition = {
         ],
     },
     templates: [{
+            templateId: "supply-usb-5v", category: "power", label: "USB5V supply", shortDesc: "Nominal5V USB power-source fixture; bundled cable power",
+            spec: { name: "USB5V supply", kind: "psu", visual: "usb-power-source", voltage: "5V", props: { outputVoltageV: 5, maxCurrentA: .5 },
+              pins: { right: [{ id: "USB", label: "USB5V", role: "usb_power", voltage: "5V", note: "Bundled USB power/return cable port; use a board USB port, not a raw GPIO. This is an editable nominal-source fixture, not USB-PD negotiation." }] } },
+        }, {
             templateId: "bench-psu",
             category: "power",
             label: "Bench Power Supply",

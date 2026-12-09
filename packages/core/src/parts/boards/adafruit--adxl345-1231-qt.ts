@@ -1,0 +1,288 @@
+import type { BoardDatabaseEntry } from "../../database/types.js";
+
+// Primary electrical/pin reference: https://learn.adafruit.com/adxl345-digital-accelerometer/pinouts
+// Selected physical layout and schematic: https://github.com/adafruit/Adafruit_ADXL345_PCB/blob/0d863e1e75eeb2bbb8324bbc15c622388ea3f0de/ADXL345%20STEMMA%20QT.brd
+const bonds = [["GND","GND_JP2_1"]] as const;
+export const board: BoardDatabaseEntry = {
+  "id": "adafruit/adxl345-1231-qt",
+  "manufacturer": "Adafruit",
+  "model": "ADXL345 STEMMA QT",
+  "revision": "STEMMA QT 6+4-PTH layout · 3.3V profile",
+  "sku": "1231",
+  "datasheetUrl": "https://learn.adafruit.com/adxl345-digital-accelerometer/pinouts",
+  "silkscreenModel": "ADXL345 STEMMA QT",
+  "electrical": {
+    "defaultI2cAddress": "0x53",
+    "altI2cAddress": "0x1D",
+    "i2cAddrHint": "SDO low/default: 0x53. Set SDO high at 3.3V for 0x1D; keep CS high for I2C."
+  },
+  "definition": {
+    "terminals": {
+      "fixed": true
+    },
+    "controller": false,
+    "firmwareExport": false,
+    power: { connections: () => bonds },
+    trace: () => bonds
+  },
+  simulation: {
+    connections: () => bonds, continuity: () => bonds,
+    stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
+  },
+  "spec": {
+    "name": "Adafruit ADXL345 STEMMA QT #1231",
+    "subtitle": "3-axis acceleration · I2C 0x53 / SPI · QT",
+    "kind": "sensor",
+    "visual": "breakout",
+    "voltage": "3.3V",
+    "pins": {
+      "bottom": [
+        {
+          "id": "VIN",
+          "label": "VIN",
+          "role": "power_vcc",
+          "row": "JP1.1",
+          "note": "3.3V baseline supply input; real regulator input can be 3–5V. SCL/SDA pull-ups reference VIN.",
+          "voltage": "3.3V"
+        },
+        {
+          "id": "3VO",
+          "label": "3Vo OUT",
+          "role": "other",
+          "row": "JP1.2",
+          "note": "3.3V regulator OUTPUT; do not backfeed. No regulated output-source model.",
+          "voltage": "3.3V",
+          "aliases": [
+            "3Vo",
+            "3V3_OUT"
+          ]
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "gnd",
+          "row": "JP1.3",
+          "note": "Common ground, bonded to JP2.1."
+        },
+        {
+          "id": "SCL",
+          "label": "SCL / SCK",
+          "role": "i2c_scl",
+          "row": "JP1.4",
+          "note": "Shared level-shifted I2C clock / SPI clock.",
+          "voltage": "3.3V",
+          "aliases": [
+            "SCK"
+          ]
+        },
+        {
+          "id": "SDA",
+          "label": "SDA / SDI",
+          "role": "i2c_sda",
+          "row": "JP1.5",
+          "note": "Shared level-shifted I2C data / SPI input.",
+          "voltage": "3.3V",
+          "aliases": [
+            "SDI",
+            "MOSI"
+          ]
+        },
+        {
+          "id": "INT1",
+          "label": "INT1 OUT",
+          "role": "other",
+          "row": "JP1.6",
+          "note": "Configurable sensor interrupt OUTPUT, direct 3.3V sensor domain.",
+          "voltage": "3.3V"
+        }
+      ],
+      "top": [
+        {
+          "id": "GND_JP2_1",
+          "label": "GND",
+          "role": "gnd",
+          "row": "JP2.1",
+          "note": "Extra ground position on the QT variant; bonded to JP1.3."
+        },
+        {
+          "id": "INT2",
+          "label": "INT2 OUT",
+          "role": "other",
+          "row": "JP2.2",
+          "note": "Second configurable interrupt OUTPUT; direct 3.3V sensor domain.",
+          "voltage": "3.3V"
+        },
+        {
+          "id": "SDO",
+          "label": "SDO / ADR",
+          "role": "spi_miso",
+          "row": "JP2.3",
+          "note": "Direct 3.3V sensor output/address selector; default pull-down selects 0x53. High 3.3V selects 0x1D.",
+          "voltage": "3.3V",
+          "aliases": [
+            "MISO",
+            "ADR"
+          ]
+        },
+        {
+          "id": "CS",
+          "label": "CS",
+          "role": "spi_cs",
+          "row": "JP2.4",
+          "note": "Direct 3.3V chip-select input with stock pull-up. High selects I2C; low selects SPI. Not every SPI signal is 5V level shifted.",
+          "voltage": "3.3V"
+        }
+      ]
+    }
+  },
+  "profile": {
+    "id": "adafruit/adxl345-1231-qt",
+    "name": "Adafruit ADXL345 STEMMA QT 1231",
+    "manufacturer": "Adafruit",
+    "revision": "STEMMA QT 6+4-PTH layout · 3.3V profile",
+    "mcu": "ADXL345 STEMMA QT peripheral; no user-programmable MCU",
+    "logicVoltage": "Selected3.3V logic profile; inspect direct and shifted terminals",
+    "inputVoltage": "Selected3.3V supply baseline; actual breakout voltage range is documented in notes",
+    "memory": "Peripheral configuration only; no user MCU memory",
+    "usb": "I2C 0x53 /SPI sharedterminals; no USB",
+    "gpioMaxCurrent": "No host GPIO load budget or total supply-current estimate asserted",
+    "strappingPins": [],
+    "notes": [
+      "Exact product 1231 STEMMA QT revision: bottom JP1 has six pads; top JP2 has four pads including an extra GND. Both rows are shown left-to-right from the component side.",
+      "Actual VIN supports 3-5V and sets the host-side SCL/SDA pull-ups. This profile selects 3.3V. SDO, CS and interrupt terminals connect directly to the 3.3V sensor domain.",
+      "Three-axis accelerometer only; no gyroscope or magnetometer. Range selection, event setup, calibration and drivers remain host responsibilities.",
+      "The passive model joins only the two physical ground pads. No acceleration, motion, SPI/I2C transactions or interrupt events are generated.",
+      "Generic schematic artwork with fixed connector identities. No firmware execution, physical hardware adapter or fabricated sensor reading is included."
+    ],
+    "pins": [
+      {
+        "keys": [
+          "VIN"
+        ],
+        "tags": [
+          {
+            "label": "SUPPLY INPUT",
+            "category": "power"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "3VO"
+        ],
+        "tags": [
+          {
+            "label": "3Vo OUT",
+            "category": "system"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "GND"
+        ],
+        "tags": [
+          {
+            "label": "GROUND",
+            "category": "gnd"
+          }
+        ],
+        "gpioOutput": false
+      },
+      {
+        "keys": [
+          "SCL"
+        ],
+        "tags": [
+          {
+            "label": "SCL / SCK",
+            "category": "i2c"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "SDA"
+        ],
+        "tags": [
+          {
+            "label": "SDA / SDI",
+            "category": "i2c"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "INT1"
+        ],
+        "tags": [
+          {
+            "label": "INT1 OUT",
+            "category": "system"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "GND_JP2_1"
+        ],
+        "tags": [
+          {
+            "label": "GROUND",
+            "category": "gnd"
+          }
+        ],
+        "gpioOutput": false
+      },
+      {
+        "keys": [
+          "INT2"
+        ],
+        "tags": [
+          {
+            "label": "INT2 OUT",
+            "category": "system"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "SDO"
+        ],
+        "tags": [
+          {
+            "label": "SDO / ADR",
+            "category": "spi"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      },
+      {
+        "keys": [
+          "CS"
+        ],
+        "tags": [
+          {
+            "label": "CS",
+            "category": "spi"
+          }
+        ],
+        "gpioOutput": false,
+        "maxVoltage": "3.3V"
+      }
+    ]
+  }
+};

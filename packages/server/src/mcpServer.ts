@@ -175,7 +175,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     {
       title: "Render or Validate Interactive Wiring Diagram",
       description:
-        "Renders an interactive wiring diagram from a compact JSON spec (boards/parts + wires) and runs electronics safety checks (VCC->GND shorts, 5V->3.3V, missing GND, UART/I2C swaps, LED missing resistor, reversed polarity). Tip: pin arrays accept string shorthands like [\"3V3\",\"GND\"] and `pins` may be omitted for standard parts (resistor, led, capacitor, diode, battery, psu, button, transistor, mosfet, regulator). Set `dryRun: true` to validate without rendering.",
+        "Renders an interactive wiring diagram from a compact JSON spec (boards/parts + wires) and runs electronics safety checks (VCC->GND shorts, 5V->3.3V, missing GND, UART/I2C swaps, LED missing resistor, reversed polarity). Use `template` for manufacturer records or `catalogId` for a discovered palette preset; omit `pins` to inherit its terminals and defaults. Pin arrays also accept string shorthands like [\"3V3\",\"GND\"]. Set `dryRun: true` to validate without rendering.",
       inputSchema: z.object({
         workspacePath: z.string().optional().describe("Absolute conversation workspace folder supplied by the agent. Links files to this circuit; never guess another folder."),
         diagramId: z.string().optional().describe("Existing diagram to reopen. Use edit_wiring_diagram for changes."),

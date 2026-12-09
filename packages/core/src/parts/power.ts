@@ -2,7 +2,7 @@ import type { NormalizedBoard, NormalizedDiagram, NormalizedPin } from "../schem
 import { getBoardDatabaseEntry } from "../boardDatabase.js";
 import type { SimulationInputState } from "../simulate.js";
 import type { PartPowerRail } from "./types.js";
-import { getPartDefinition, getPartPowerSources, getPartSimulation, isPartController } from "./registry.js";
+import { getPartBonds, getPartDefinition, getPartPowerSources, getPartSimulation, isPartController } from "./registry.js";
 import { resolveComponentProps } from "./properties.js";
 import { getPsuChannel } from "../powerSupply.js";
 
@@ -71,7 +71,7 @@ export function getControllerRailConnections(board: NormalizedBoard): Array<read
 }
 
 export function getPartPowerConnections(board: NormalizedBoard, input: SimulationInputState) {
-  return getPartDefinition(board)?.power?.connections?.(board, input) ?? getControllerRailConnections(board);
+  return [...getPartBonds(board), ...(getPartDefinition(board)?.power?.connections?.(board, input) ?? getControllerRailConnections(board))];
 }
 
 export function partHasUsbPower(board: NormalizedBoard): boolean {

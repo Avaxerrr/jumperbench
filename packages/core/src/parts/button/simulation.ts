@@ -1,41 +1,27 @@
 import type { PartSimulationModel } from "../types.js";
-import type { SimulatedBoardState } from "../../simulate.js";
-const WIRE_RESISTANCE_OHMS = 0.1;
-const OPEN_RESISTANCE_OHMS = 1e8;
+import type { NormalizedBoard } from "../../schema.js";
+import type { SimulationInputState } from "../../simulate.js";
+/** One contact decision for solver islands, the meter and supply graph. */
+function contacts(board: NormalizedBoard, input: SimulationInputState): Array<readonly [string, string]> {
+    const actuated = Boolean(input.switchClosed[board.id]);
+    const named = (pattern: RegExp) => board.pins.find(p => [p.id, p.label, ...p.aliases].some(s => pattern.test(s)));
+    const com = named(/^(COM|C|2)$/i) ?? (board.pins.length === 3 ? board.pins[1] : undefined);
+    const no = named(/^(NO|1)$/i) ?? (board.pins.length === 3 ? board.pins[0] : undefined);
+    const nc = named(/^(NC|3)$/i) ?? (board.pins.length === 3 ? board.pins[2] : undefined);
+    if (com && no && nc) return [[com.id, actuated ? no.id : nc.id]];
+    const closed = board.props?.switchAction === "momentary-nc" ? !actuated : actuated;
+    return closed && board.pins.length >= 2 ? [[board.pins[0]!.id, board.pins[1]!.id]] : [];
+}
 export const simulation: PartSimulationModel = {
-    connections: (board, input) => input.switchClosed[board.id] && board.pins.length >= 2 ? [[board.pins[0]!.id, board.pins[1]!.id]] : [],
-    stamp({ board, input, findPin, resistor }) {
-        const closed = Boolean(input.switchClosed[board.id]);
-        if (board.pins.length === 3) {
-            const com = findPin(/com|^c$|^2$/i, 1)!;
-            const noPin = findPin(/^no$|^1$/i, 0)!;
-            const ncPin = findPin(/^nc$|^3$/i, 2)!;
-            const cIdx = com.id;
-            const target = closed ? noPin : ncPin;
-            const tIdx = target.id;
-            resistor(cIdx, tIdx, WIRE_RESISTANCE_OHMS);
-        }
-        else if (board.pins.length >= 2) {
-            const a = board.pins[0]!.id;
-            const b = board.pins[1]!.id;
-            if (closed) {
-                resistor(a, b, WIRE_RESISTANCE_OHMS);
-            }
-            else {
-                resistor(a, b, OPEN_RESISTANCE_OHMS);
-            }
-        }
+    connections: contacts,
+    stamp({ board, input, resistor }) {
+        for (const [a, b] of contacts(board, input)) resistor(a, b, 0.1);
     },
     readout({ board, input }) {
-        let state: SimulatedBoardState = { boardId: board.id, status: "idle", active: false };
-        const closed = Boolean(input.switchClosed[board.id]);
-        state = {
-            boardId: board.id,
-            status: closed ? "closed" : "open",
-            active: closed,
-            detail: closed ? "CLOSED" : "OPEN",
-        };
-        return state;
+        const selected = contacts(board, input)[0];
+        const spdt = board.pins.some(p => p.id === "COM") && board.pins.some(p => p.id === "NC");
+        return { boardId: board.id, status: selected ? "closed" : "open", active: Boolean(input.switchClosed[board.id]),
+            detail: spdt ? `COM → ${selected?.[1] ?? "open"}` : selected ? "CLOSED" : "OPEN" };
     },
-    continuity: (board, input) => input.switchClosed[board.id] && board.pins.length >= 2 ? [[board.pins[0]!.id, board.pins[1]!.id]] : [],
+    continuity: contacts,
 };

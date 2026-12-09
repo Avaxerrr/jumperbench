@@ -8,6 +8,13 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Source-linked MCU/SBC header profiles, u-blox GNSS parts and common sensor,
+  display, storage, bus, radio, driver and power assemblies. The prepared catalog
+  now has 183 selectable entries across 33 families, with per-part support limits.
+- Static contact/input, RGB LED, bridge/load-cell and winding models; 400/830-point
+  breadboards with interior sockets and explicit rail splits; connector and manual
+  fuse paths; common passive values and a nominal USB supply fixture.
+
 - An ESP32-P4X Function EV profile scoped to the v1.7 schematic, with all 40 J1
   positions, three USB-C power sockets, numbered breakout artwork and conservative
   restrictions for firmware-controlled GPIO voltage domains.
@@ -38,6 +45,13 @@ batch; it does not mean packages or a Git tag have been published.
   group metadata overhead and validation boundaries.
 
 ### Changed
+
+- Discovered palette `catalogId` values hydrate the same pins and defaults as
+  Add Part, while preserving explicit instance overrides and manufacturer priority.
+- Physical copper bonds, socket coordinates and permitted MCU supply inputs are
+  declarative capabilities shared by UI, simulation, tracing, safety and exports.
+- I2C address metadata no longer requires invented current figures. Unspecified
+  current draw remains visible and excluded from budget totals.
 
 - Website and app headers and browser favicons share the canonical JumperBench
   logo. The demo uses the workbench's theme colors and a compact project overview.

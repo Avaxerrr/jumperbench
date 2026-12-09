@@ -231,17 +231,18 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(batRail!.overloadedPeak).toBe(true);
   });
 
-  it("validates every built-in dev-board MCU explicitly declares USB power support", () => {
+  it("validates every built-in MCU explicitly declares its USB simulation policy", () => {
     const mcus = listBoardDatabaseEntries().filter((b) => b.spec.kind === "mcu");
     expect(mcus.length).toBeGreaterThanOrEqual(8);
     for (const entry of mcus) {
-      expect(getPartDefinition({ kind: "mcu", template: entry.id })?.power?.usb ?? entry.electrical?.hasUsbPower).toBe(true);
+      const declared = getPartDefinition({ kind: "mcu", template: entry.id })?.power?.usb ?? entry.electrical?.hasUsbPower;
+      expect(declared).toBeTypeOf("boolean");
       const d = normalizeWiringSpec({
         title: entry.model,
         boards: [{ id: "u1", template: entry.id }],
         wires: [],
       });
-      expect(boardHasUsbPower(d.boardMap.get("u1")!)).toBe(true);
+      expect(boardHasUsbPower(d.boardMap.get("u1")!)).toBe(declared);
     }
   });
 

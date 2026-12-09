@@ -1,4 +1,4 @@
-import { getPartDefinition } from "./parts/registry.js";
+import { getPartBonds, getPartDefinition } from "./parts/registry.js";
 import type { NormalizedBoard, NormalizedDiagram } from "./schema.js";
 import type { PartConnections } from "./parts/types.js";
 
@@ -13,11 +13,11 @@ export interface NetTraceResult {
 /** Local terminal IDs; visual tracing is independent of simulation and meter continuity. */
 export function getPartTraceConnections(board: NormalizedBoard): PartConnections {
   const policy = getPartDefinition(board)?.trace;
-  if (typeof policy === "function") return policy(board);
-  if (policy === "pair") return board.pins.length === 2 ? [[board.pins[0]!.id, board.pins[1]!.id]] : [];
-  if (policy !== "role-bus") return [];
+  if (typeof policy === "function") return [...getPartBonds(board), ...policy(board)];
+  if (policy === "pair") return [...getPartBonds(board), ...(board.pins.length === 2 ? [[board.pins[0]!.id, board.pins[1]!.id] as const] : [])];
+  if (policy !== "role-bus") return getPartBonds(board);
   const byRole = new Map<string, string>();
-  const pairs: Array<readonly [string, string]> = [];
+  const pairs: Array<readonly [string, string]> = [...getPartBonds(board)];
   for (const pin of board.pins) {
     const first = byRole.get(pin.role);
     if (first) pairs.push([first, pin.id]);
@@ -39,8 +39,8 @@ export function traceElectricalNet(diagram: NormalizedDiagram, startPinRef: stri
   };
   for (const wire of diagram.wires) connect(wire.fromRef, wire.toRef, wire.id);
   for (const board of diagram.boards) {
-    if (!throughPassives && getPartDefinition(board)?.trace !== "role-bus") continue;
-    for (const [a,b] of getPartTraceConnections(board)) connect(`${board.id}.${a}`, `${board.id}.${b}`);
+    const pairs = !throughPassives && getPartDefinition(board)?.trace !== "role-bus" ? getPartBonds(board) : getPartTraceConnections(board);
+    for (const [a,b] of pairs) connect(`${board.id}.${a}`, `${board.id}.${b}`);
   }
   const queue = [startPinRef];
   pinRefs.add(startPinRef);

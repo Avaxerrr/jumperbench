@@ -37,6 +37,7 @@ export interface PositionedBoard {
   headerHeight: number;
   pins: PositionedPin[];
   terminalLayout?: "three-lead" | "two-lead" | "servo-connector";
+  hidePinLabels?: boolean;
 }
 
 export interface LayoutMetrics {
@@ -413,6 +414,16 @@ function buildPositionedBoard(
   const positioned: PositionedBoard = { board, rect, headerHeight: size.headerHeight, pins };
   const policy = getPartDefinition(board)?.terminals;
   const order = policy?.order?.(board);
+  const coordinates = policy?.positions?.(board, size);
+  if (coordinates) {
+    positioned.hidePinLabels = policy?.hideLabels;
+    positioned.pins = pins.map(p => {
+      const local = coordinates[p.pin.id];
+      if (!local || ![local.x, local.y, local.dx, local.dy].every(Number.isFinite)) throw new Error(`Terminal policy for ${board.kind} lacks valid position ${p.pin.id}`);
+      return { ...p, x: x + local.x, y: y + local.y, dx: local.dx, dy: local.dy,
+        stubX: x + local.x + local.dx * metrics.stubLength, stubY: y + local.y + local.dy * metrics.stubLength };
+    });
+  }
   if (order && policy?.layout) {
     positioned.terminalLayout = policy.layout;
     const pitch = getTerminalPitch(board);
@@ -426,7 +437,7 @@ function buildPositionedBoard(
     });
   }
   for (const connector of getBoardConnectors(positioned)) {
-    const pin = pins.find((p) => p.pin.id === connector.pinId && (p.pin.role === "usb_power" || p.pin.role === "barrel_power" || connector.type === "binding-post"));
+    const pin = positioned.pins.find((p) => p.pin.id === connector.pinId && (p.pin.role === "usb_power" || p.pin.role === "barrel_power" || connector.type === "binding-post"));
     if (!pin) continue;
     pin.connector = connector;
     pin.x = connector.x;

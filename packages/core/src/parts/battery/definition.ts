@@ -17,7 +17,7 @@ export const definition: ComponentDefinition = {
         left: [{ id: "NEG", label: "-", role: "gnd", aliases: ["GND", "-"] }],
         right: [{ id: "POS", label: "+", role: "power_vin", aliases: ["VCC", "+"] }],
     },
-    templates: [{
+    templates: [{ templateId: "battery-aa-4x", category: "power", label: "4×AA battery pack", shortDesc: "6V nominal alkaline pack · editable DC source, no discharge model", defaultValue: "6V", spec: { name: "4×AA pack", kind: "battery", voltage: "6V", value: "6V", props: { chemistry: "alkaline" } } }, {
             templateId: "battery-9v",
             category: "power",
             label: "9V Battery",

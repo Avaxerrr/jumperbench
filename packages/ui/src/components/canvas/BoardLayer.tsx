@@ -797,7 +797,7 @@ export function BoardLayer({
                     )
                   )}
 
-                  {pp.connector ? null : isFrameless || pb.terminalLayout === "servo-connector" ? (() => {
+                  {pp.connector || pb.hidePinLabels ? null : isFrameless || pb.terminalLayout === "servo-connector" ? (() => {
                     const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
                     const bottomIdx =
                       pp.pin.side === "bottom"

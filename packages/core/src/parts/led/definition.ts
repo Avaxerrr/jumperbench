@@ -21,7 +21,10 @@ export const definition: ComponentDefinition = {
             { id: "K", label: "-", role: "other", note: "Cathode (short leg / flat rim)" },
         ],
     },
-    templates: [{
+    templates: [...["Green", "Blue", "Yellow", "White"].map(color => ({
+      templateId: `led-${color.toLowerCase()}`, category: "active" as const, label: `${color} LED`, shortDesc: "Generic LED · use a series resistor", defaultValue: color,
+      spec: { name: `${color} LED`, kind: "led", value: color, polarized: true },
+    })), {
             templateId: "led-red",
             category: "active",
             label: "LED (5mm)",

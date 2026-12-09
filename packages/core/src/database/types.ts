@@ -37,7 +37,7 @@ export interface BoardFirmwareMapping {
 }
 export interface BoardDatabaseEntry {
   /** Optional model-specific properties and behavior; kind-level defaults are inherited. */
-  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller" | "firmwareExport">;
+  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller" | "firmwareExport" | "bonds">;
   firmware?: BoardFirmwareMapping;
   /** Optional physical device adapter; catalog presence alone does not enable hardware. */
   hardware?: { adapterId: string };

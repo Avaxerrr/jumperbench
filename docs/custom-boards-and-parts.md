@@ -77,6 +77,13 @@ effective `pinIds` when at most five catalog entries match. This resolves inheri
 defaults as well as explicit template pinouts, so custom families need no extra
 MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
 
+Instantiate a palette preset with its discovered `catalogId`, for example
+`{ "id": "limit", "catalogId": "switch-limit-spdt" }`. This hydrates the same
+COM/NC/NO contacts and defaults as Add Part. A manufacturer `template` takes
+precedence when both selectors are supplied. Explicit instance fields and property
+values override preset defaults; unknown historical catalog IDs retain custom-part
+behavior.
+
 ### Optional behavior
 
 - `guide.properties` describes number/select/text controls, defaults, optional
@@ -90,6 +97,12 @@ MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
   controls. Keep terminal IDs stable when moving physical slots. `measure` overrides
   default dimensions for both frameless components and boards, including physical
   terminal layouts. Bounds expand when needed to fit the declared terminal pitch.
+  Dense socket grids can provide `terminals.positions(board, size)`: a map from
+  every physical terminal ID to local `{ x, y, dx, dy }` coordinates. `size` includes
+  width, height and headerHeight. Return finite coordinates for every terminal;
+  preserve IDs when resizing. `terminals.hideLabels` lets grid artwork supply
+  row/column legends while sockets retain their accessible IDs and tooltips.
+  Physical connector centers still take precedence for USB/barrel terminals.
 - A silhouette's `connectors` supplies the centers used by artwork, hit targets and
   routing. Draw the receptacle through this hook, rather than drawing a second
   unconnected connector in the SVG body.
@@ -99,6 +112,15 @@ MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
   returning local terminal pairs such as `[["A_IN", "A_OUT"], ["B_IN", "B_OUT"]]`.
   Separate channels remain separate. It is independent of DC conduction and the
   multimeter's continuity policy.
+- `bonds(board)` declares unconditional copper connections between distinct
+  physical terminal IDs. These pairs participate in simulation, continuity,
+  supply, firmware and visual graphs, including tracing with passives disabled.
+  Use this for duplicate header contacts and breadboard strips. Do not infer bonds
+  from matching aliases or roles. Do not use bonds for an active buffer, I2C mux,
+  motor driver, translator, resistor or separate voltage domains. The shared solver
+  supplies a small connection resistance; avoid stamping the same bond again in a
+  part model. A duplicated MCU pad should have one controllable canonical GPIO;
+  mark the secondary contact `gpioOutput: false` to prevent conflicting drivers.
 - `simulation` supplies structural connections, per-iteration stamps, optional
   readouts and optional continuity pairs. A declared model replaces shared behavior
   for every kind, including MCUs, batteries and PSUs. Explicit models also replace
@@ -120,6 +142,9 @@ MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
   `controller: false` can opt out. Discovery, layout, firmware and bus safety use
   the same identity policy. The shared MCU electrical model remains a legacy
   default; new families provide their own simulation model.
+  Set `firmwareExport: false` when a board has no verified mapping for the offered
+  firmware languages. A Linux header profile also disables GPIO/USB controls,
+  declares no generated power sources and models only documented passive ties.
 - `power.draw` supplies typical/peak current estimates, and `power.sources` supplies
   output pin IDs, voltages, maximum currents and optional enable flags for static
   power budgets. These ratings are separate from live simulated currents. They also
@@ -128,6 +153,13 @@ MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
   this metadata, including supplies with new kinds. Outputs are independent by
   default; set the same `railId` only for terminals sharing one electrical output
   and current limit. Labels are display text and never join rails.
+  For the shared MCU model, `power.inputPins` explicitly lists permitted external
+  supply terminals; an output-only 3.3V pin must not become a board power input.
+  Omitting this field preserves legacy input inference. USB cable handling remains
+  separate from header supply selection.
+  In board records, `electrical.typicalMa` and `electrical.peakMa` are optional.
+  Address-only I2C metadata does not create a supply load or a current rating;
+  unknown draw remains excluded from budget totals and is reported as unspecified.
 - `power.connections(board, input)` describes conductive supply paths for static
   budgets, such as fuses, connectors and switches. Return local terminal pairs;
   keep independent channels separate, and return no pairs for an open switch.

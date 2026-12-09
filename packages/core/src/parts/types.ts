@@ -42,6 +42,8 @@ export interface PartPowerRail {
 }
 export interface PartPowerLoad { pinId: string; typicalMa: number; peakMa: number }
 export interface PartPower {
+    /** Header terminals that may power the shared MCU model. Omitted preserves legacy inference. */
+    inputPins?: readonly string[];
     /** Physical USB power capability, independent of current-draw ratings. */
     usb?: boolean;
     draw?: (board: NormalizedBoard) => { typicalMa: number; peakMa: number };
@@ -56,6 +58,10 @@ export interface PartPower {
     returnPin?: (board: NormalizedBoard, portId: string) => string | null;
 }
 export interface TerminalPolicy {
+    /** Local terminal coordinates for sockets/grids; every physical ID must be present. */
+    positions?: (board: NormalizedBoard, size: { width: number; height: number; headerHeight: number }) => Readonly<Record<string, { x: number; y: number; dx: number; dy: number }>>;
+    /** Dense grids draw row/column legends in their artwork; IDs remain accessible. */
+    hideLabels?: boolean;
     canSwapPolarity?: (board: Pick<NormalizedBoard, "kind" | "polarized" | "props" | "pins"> & { template?: string }) => boolean;
     fixed?: boolean;
     order?: (board: NormalizedBoard) => string[] | null;
@@ -116,6 +122,8 @@ export interface ComponentDefinition {
     controller?: boolean;
     /** False for Linux/SBC controllers without an implemented firmware pin language. */
     firmwareExport?: boolean;
+    /** Unconditional physical copper bonds. Distinct physical terminal IDs remain distinct. */
+    bonds?: (board: NormalizedBoard) => PartConnections;
     icon?: PartIcon | ((board: PartIconSource) => PartIcon);
     power?: PartPower;
     frameless?: boolean;

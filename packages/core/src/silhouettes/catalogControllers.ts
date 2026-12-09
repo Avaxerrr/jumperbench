@@ -4,12 +4,23 @@ import { boardConnector, registerBoardSilhouette } from "./registry.js";
 
 /** Connector/header overviews, not component-placement drawings. Pin positions remain exact. */
 export function registerCatalogControllerSilhouettes(): void {
-  for (const id of ["rpi-pico-w", "rpi-pico2", "rpi-pico2-w", "xiao-overview", "sbc-header", "sbc-dual-header", "controller-header"]) {
+  registerBoardSilhouette({
+    id:"usb-power-source",label:"USB power source",proportions:{width:180,minHeight:120},
+    style:()=>({darkSurface:true,headerText:"#FFFFFF",badgeBg:"#18181B",badgeText:"#F4F4F5",pinLabelColor:"#F4F4F5"}),
+    connectors:pb=>[{...boardConnector("USB",pb.rect.x+pb.rect.width+4,pb.rect.y+pb.rect.height/2,30,14,"usb-a"),side:"right"}],
+    render:pb=>`<rect x="${pb.rect.x}" y="${pb.rect.y}" width="${pb.rect.width}" height="${pb.rect.height}" rx="16" fill="#27272A" stroke="#71717A"/><text x="${pb.rect.x+pb.rect.width/2}" y="${pb.rect.y+pb.rect.height*.64}" text-anchor="middle" fill="#FAFAFA" font-size="24">${escapeXml(pb.board.voltage?.raw??"5V")} USB</text>`,
+  });
+  for (const id of ["rpi-pico-w", "rpi-pico2", "rpi-pico2-w", "xiao-overview", "sbc-header", "sbc-dual-header", "sbc-beaglebone", "controller-header", "controller-mini-usb", "controller-micro-usb", "controller-usb-b", "controller-usb-c"]) {
     const pico = id.startsWith("rpi-pico"), xiao = id === "xiao-overview", sbc = id.startsWith("sbc-");
     registerBoardSilhouette({
       id, label: `${id} · header overview`,
       proportions: { width: xiao ? 180 : sbc ? 310 : 190, minHeight: xiao ? 210 : 330, pinPitch: 22 },
-      connectors: pico || xiao ? pb => [boardConnector("USB", pb.rect.x + pb.rect.width / 2, pb.rect.y - 4, pico ? 28 : 32, 14, pico ? "micro-usb" : "usb-c")] : undefined,
+      connectors: pico || xiao ? pb => [boardConnector("USB", pb.rect.x + pb.rect.width / 2, pb.rect.y - 4, pico ? 28 : 32, 14, pico ? "micro-usb" : "usb-c")]
+        : id.startsWith("controller-") ? pb => {
+          const ports = pb.board.pins.filter(p => p.role === "usb_power");
+          const type = id === "controller-mini-usb" ? "mini-usb" : id === "controller-micro-usb" ? "micro-usb" : id === "controller-usb-b" ? "usb-b" : "usb-c";
+          return ports.map((p,i) => boardConnector(p.id, pb.rect.x + pb.rect.width * (i+1)/(ports.length+1), p.side === "top" ? pb.rect.y-4 : pb.rect.y+pb.rect.height+4, 30, 14, type));
+        } : undefined,
       style: () => ({ darkSurface: true, headerText: "#FFFFFF", badgeBg: "#166534", badgeText: "#DCFCE7", pinLabelColor: "#F0FDF4" }),
       render(pb) {
         const { x, y, width: w, height: h } = pb.rect;

@@ -82,7 +82,7 @@ export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "templ
     const def = getPartDefinition(board);
     const database = getBoardDatabaseEntry(board.template);
     return { wiring: true, artwork: Boolean(def?.renderGlyph || database?.spec.visual),
-        properties: Boolean(def?.guide?.properties.length), trace: def?.trace ? "internal" : "wires-only",
+        properties: Boolean(def?.guide?.properties.length), trace: def?.trace || def?.bonds ? "internal" : "wires-only",
         simulation: getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : typeof database?.electrical?.typicalMa === "number" ? "supply-load" : "unsupported",
         controls: def?.controls ?? {}, ...(def?.firmwareExport === false ? { firmwareExport: false } : {}), hardwareAdapter: database?.hardware?.adapterId ?? null } as const;
 }
@@ -95,6 +95,9 @@ export function getPartSimulation(board: Pick<NormalizedBoard, "kind" | "templat
 
 export function getPartPowerSources(board: NormalizedBoard) {
     return getPartDefinition(board)?.power?.sources?.(board) ?? [];
+}
+export function getPartBonds(board: NormalizedBoard) {
+    return getPartDefinition(board)?.bonds?.(board) ?? [];
 }
 export function isPartGpioPin(board: Pick<NormalizedBoard, "kind" | "template">, pin: { role: string; unused?: boolean; id?: string; label?: string; aliases?: string[] }): boolean {
     const profile = matchPinProfile(getBoardDatabaseEntry(board.template)?.profile.pins, pin);

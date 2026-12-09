@@ -6,6 +6,7 @@ import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { parseCapacitanceUf, formatCapacitance } from "../propertyUtils.js";
+import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
     icon: PART_ICONS.capacitor,
     kind: "capacitor", label: "Capacitor", category: "passive",
@@ -19,7 +20,7 @@ export const definition: ComponentDefinition = {
         left: [{ id: "POS", label: "+", role: "other" }],
         right: [{ id: "NEG", label: "-", role: "other" }],
     },
-    templates: [{
+    templates: [...additionalPresets, {
             templateId: "capacitor-100uf",
             category: "passive",
             label: "Capacitor (100µF)",

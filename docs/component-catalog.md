@@ -7,14 +7,41 @@ that a prepared change has been published or loaded into an existing installatio
 The scope is representative project coverage, rather than every board revision,
 memory option, clone, breakout or component sold under a similar name.
 
-## Current expansion status
+## Implemented coverage
 
-The first prepared expansion adds **24 records**, bringing the catalog to **64
-selectable entries** and **22 registered families**: three Pico boards, eight XIAO
-boards, three GNSS parts and ten SBC/carrier header references. Validation covered
-776 tests across 76 files, catalog validation, typechecks and an isolated production
-build. Browser checks cover the recorded MCU/GNSS flows; header simulation does
-not establish physical SBC operation. Remaining checklist items continue separately.
+The prepared catalog contains **183 selectable entries** across **33 component
+families**, including **126 board/module profiles**. These counts describe different
+things: value presets share families, and a manufacturer profile can also supply a
+historical palette entry. This is a local implementation, not a published release.
+
+Coverage includes the selected ESP32/ESP8266, Pico, STM32, XIAO, Arduino, Teensy and
+Linux SBC/carrier profiles; GNSS and environmental/measurement sensors; displays,
+storage, buses, radios, motor drivers, power and protection references; and generic
+input, passive and construction models. Exact assemblies and bare ICs remain
+separate entries. Source links and model restrictions are recorded with each part.
+
+Validation passed **1,241 tests across 94 files**, workspace typechecks, catalog
+validation, production/demo builds and demo isolation/version checks. Native
+browser checks exercised 37 representative Add Part flows, 15 integration checks
+and seven targeted breadboard checks, including both themes, custom sizing,
+interior socket wiring, persistence and mobile search, with zero recorded errors.
+
+Eight production MCP project workflows covered 31 discovery queries, 45 parts,
+122 wires, 16 HTML and 16 SVG exports, eight edits and eight server-restart reloads.
+These verify wiring, state, exports and supported DC approximations. They do not
+execute firmware, peripheral protocols or physical hardware. The SG90 signal-level
+warning in the climate fixture remains visible.
+
+SBCs, Teensy and stock NUCLEO-G431KB use passive header references where required.
+Other selected controllers can use the static GPIO approximation; unverified
+firmware language mappings stay disabled. Physical duplicate contacts are bonded
+without adding independent GPIO drivers. Module-specific power domains, reserved
+pins, stock links, output-only rails and legacy/discontinued status remain explicit.
+
+The partial SunFounder ULN2003 carrier research is withheld because its internal
+motor/jumper mapping is unverified. The verified TI ULN2003A DIP and named
+Keyestudio motor leads provide the documented wiring alternative. “ICP” remains
+unidentified; no guessed model is included.
 
 ## Historical baseline
 
@@ -33,9 +60,9 @@ counts describe different things; a generic family is not an exact hardware mode
 - [x] Generic presets: I2C sensor, resistor 220Ω/10kΩ, red LED, 100µF capacitor,
   1N4007, NPN transistor, N-channel MOSFET, button, buzzer, 10kΩ potentiometer,
   SG90 servo, 9V/LiPo/18650 batteries, bench PSU, 3.3V regulator and rail bus.
-- [ ] Expose useful switch and motor presets: their registered families currently
-  have no selectable templates. A two-terminal SPST preset fits the existing
-  switch model; SPDT requires an actual three-terminal contact model.
+- [x] Expose switch and motor presets: the expansion adds SPST, SPDT, limit and
+  reed contacts plus an editable DC motor preset. SPDT uses actual COM/NC/NO
+  changeover paths rather than a two-terminal switch approximation.
 
 The existing relay's carrier identity/polarity and the motor's simplified
 resistive model need review before using them as templates for larger families.
@@ -67,11 +94,11 @@ Each model needs an exact revision/SKU and schematic review before registration.
 | Batch | Finite representative additions | Scope and source |
 | --- | --- | --- |
 | Pico | [x] Pico W SC0918; [x] Pico 2 SC1631; [x] Pico 2 W SC1633 | Header/debug-port differences, VSYS/VBUS/3V3_EN and wireless pin sharing. [Official Pico documentation](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html) |
-| STM32 | [ ] NUCLEO-F401RE MB1136; [ ] NUCLEO-G431KB | Prefer documented ST boards over an unspecified Blue/Black Pill clone; preserve Arduino and Morpho connector positions and ST-LINK/solder-link restrictions. [ST Nucleo boards](https://www.st.com/en/evaluation-tools/stm32-nucleo-boards.html), [MB1136 manual](https://www.st.com/resource/en/user_manual/dm00105823-nucleo-f401re-user-manual-stmicroelectronics.pdf) |
+| STM32 | [x] NUCLEO-F401RE MB1136-F401RE-C04; [x] NUCLEO-G431KB MB1430-G431KBT6-A02 | Prefer documented ST boards over an unspecified Blue/Black Pill clone; the selected Arduino headers retain exact stock positions and ST-LINK/solder-link restrictions; unlisted Morpho/debug connectors remain outside this profile. [ST Nucleo boards](https://www.st.com/en/evaluation-tools/stm32-nucleo-boards.html), [MB1136 manual](https://www.st.com/resource/en/user_manual/dm00105823-nucleo-f401re-user-manual-stmicroelectronics.pdf) |
 | XIAO | [x] ESP32C6; [x] ESP32C5; [x] RP2040; [x] RP2350; [x] SAMD21; [x] nRF52840; [x] RA4M1; [x] MG24 | Keep D-number aliases distinct from chip GPIOs; battery/USB/backfeed and bottom pads differ. Sense/Plus variants are separate assemblies. [Official Seeed index](https://wiki.seeedstudio.com/xiao_topic_page/) |
-| ESP additions | [ ] ESP32-C5-DevKitC-1; [ ] ESP32-C61-DevKitC-1; [ ] ESP8266-DevKitC | Current C5 docs include v1.2; old v1.1 remains indexed. Select current exact carrier/module, not a merged pinout. [C5 guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/index.html), [C61 guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c61/index.html), [ESP8266 guide](https://docs.espressif.com/projects/esp8266-rtos-sdk/en/latest/get-started/get-started-devkitc.html) |
-| Arduino | [ ] Mega 2560 Rev3; [ ] UNO R4 Minima | Adds larger AVR headers and a documented modern 5V board. Do not infer Nano/UNO interchangeability. [Arduino hardware documentation](https://docs.arduino.cc/hardware/) |
-| Adjacent MCU | [ ] Teensy 4.1 | Exact PJRC assembly/revision and supported language mapping required; a 3.3V controller is not necessarily 5V tolerant. [PJRC pinouts](https://www.pjrc.com/teensy/pinout.html) |
+| ESP additions | [x] ESP32-C5-DevKitC-1 v1.2 N8R8; [x] ESP32-C61-DevKitC-1 v2.0 N8R2; [x] ESP8266-DevKitC V1 -02D-F | Current C5 docs include v1.2; old v1.1 remains indexed. Select current exact carrier/module, not a merged pinout. [C5 guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/index.html), [C61 guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c61/index.html), [ESP8266 guide](https://docs.espressif.com/projects/esp8266-rtos-sdk/en/latest/get-started/get-started-devkitc.html) |
+| Arduino | [x] Mega 2560 Rev3 A000067; [x] UNO R4 Minima ABX00080 V1.2 | Adds larger AVR headers and a documented modern 5V board. Do not infer Nano/UNO interchangeability. [Arduino hardware documentation](https://docs.arduino.cc/hardware/) |
+| Adjacent MCU | [x] Teensy 4.1 TEENSY41 main headers | Exact PJRC assembly/revision and supported language mapping required; a 3.3V controller is not necessarily 5V tolerant. [PJRC pinouts](https://www.pjrc.com/teensy/pinout.html) |
 
 The finite expansion does not silently grow to every new product. XIAO Sense/Plus,
 nRF54L15/nRF54LM20A/STM32C5, ESP32-S31/ESP-Mosaico, alternate antenna modules,
@@ -85,8 +112,8 @@ decisions. Their existence is not a reason to label the current set complete.
 | First SBC profiles | [x] Raspberry Pi 5; [x] Raspberry Pi Zero 2 W; [x] Orange Pi Zero 3; [x] Orange Pi 5 Plus; [x] Luckfox Pico Plus | Wiring reference only; physical-position IDs, explicit chip-GPIO aliases, no MCU firmware export or simulated GPIO output |
 | Raspberry Pi compatibility | [x] Raspberry Pi Zero W; [x] Raspberry Pi 3 Model B+; [x] Raspberry Pi 4 Model B | Similar 40-position header does not make power, UART, camera cables or board outline identical. [Official hardware documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) |
 | Compute carriers | [x] CM4 + official CM4IO; [x] CM5 + official CM5IO | Catalog the assembled carrier separately from the bare module. Do not attach a 40-pin header to the module itself. Carrier power, GPIO_VREF, storage and camera/display connections matter. [Official Compute Module documentation](https://www.raspberrypi.com/documentation/computers/compute-module.html) |
-| Luckfox alternatives | [ ] Pico Max; [ ] Pico Ultra W | Max has SPI NAND; Ultra W has eMMC and a different expansion/display arrangement. Pin mux and bank voltage require schematic review. [Max documentation](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/), [Ultra documentation](https://wiki.luckfox.com/Luckfox-Pico-Ultra/) |
-| Adjacent SBCs | [ ] Radxa ZERO 3W; [ ] NanoPi NEO v1.4; [ ] BeagleBone Black Rev C | Finite additional coverage after requested platforms. Board revisions, debug UART, analog voltage and eMMC/display pin reservations require independent review. [Radxa hardware](https://docs.radxa.com/en/zero/zero3/hardware-design/hardware-interface), [NanoPi documentation](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO), [BeagleBone documentation](https://docs.beagleboard.org/latest/boards/beaglebone/index.html) |
+| Luckfox alternatives | [x] Pico Max RV1106G3; [x] Pico Ultra W RV1106G3 | Max has SPI NAND; Ultra W has eMMC and a different expansion/display arrangement. Pin mux and bank voltage require schematic review. [Max documentation](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/), [Ultra documentation](https://wiki.luckfox.com/Luckfox-Pico-Ultra/) |
+| Adjacent SBCs | [x] Radxa ZERO 3W v1.12; [x] NanoPi NEO v1.4; [x] BeagleBone Black Rev C | Finite additional coverage after requested platforms. Board revisions, debug UART, analog voltage and eMMC/display pin reservations require independent review. [Radxa hardware](https://docs.radxa.com/en/zero/zero3/hardware-design/hardware-interface), [NanoPi documentation](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO), [BeagleBone documentation](https://docs.beagleboard.org/latest/boards/beaglebone/index.html) |
 
 Orange Pi's [Zero 3 manual page](https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_Zero_3)
 and [5 Plus manual page](https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_5_Plus)
@@ -110,13 +137,13 @@ below selects a research target; it does not specify a universal clone pinout.
 | Project need | Finite target set | Important modeling boundary / primary source |
 | --- | --- | --- |
 | GNSS | [x] u-blox MAX-F10S-00B-00 bare 18-pad LCC; [x] MAX-M10S-00B-01 bare 18-pad LCC; [x] SparkFun MAX-M10S GPS-18037 breakout | Separate VCC, V_IO, backup, RF/antenna and timepulse; no fictitious position fix. [MAX-F10S](https://www.u-blox.com/en/product/max-f10s-module), [MAX-M10S data sheet](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf) |
-| Temperature | [ ] DS18B20 TO-92; [ ] TMP36 TO-92; [ ] 10kΩ NTC | Package orientation, pull-up, parasite power and thermistor curve matter. [DS18B20](https://www.analog.com/en/products/ds18b20.html) |
-| Climate / pressure | [ ] SHT40 breakout; [ ] BMP280 breakout; [ ] BME680 breakout | Sensor silicon is not a regulated 5V breakout. I2C address and pull-up rails depend on exact assembly. [Sensirion data sheets](https://sensirion.com/products/downloads), [Bosch downloads](https://www.bosch-sensortec.com/en/products/downloads) |
-| Air quality | [ ] SCD41 breakout; [ ] PMS5003 cable module | Supply/peak current and cable orientation; CO2 and particulate readings remain unmodelled. [SCD4x documentation](https://sensirion.com/products/downloads) |
-| Light | [ ] LDR; [ ] VEML7700 breakout | LDR can use a declared resistive approximation; a digital lux sensor needs protocol support for readings |
-| Presence / distance | [ ] documented PIR carrier; [ ] VL53L0X breakout; [ ] reed switch; [ ] A3144-type Hall switch | Open-drain outputs need pull-ups; configurable address and XSHUT do not imply protocol emulation. [VL53L0X data sheet](https://www.st.com/resource/en/datasheet/vl53l0x.pdf) |
-| Motion / orientation | [ ] ADXL345 breakout; [ ] LSM6DSOX breakout | Existing MPU-6050 remains available; choose a newer documented complementary IMU. [LSM6DSOX data sheet](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf) |
-| Measurement | [ ] ADS1115 breakout; [ ] INA219 breakout; [ ] HX711 + four-wire load cell | ADC/reference limits, shunt/bus rails and bridge excitation are distinct. [ADS1115](https://www.ti.com/product/ADS1115), [INA219](https://www.ti.com/product/INA219) |
+| Temperature | [x] DS18B20+ TO-92; [x] TMP36GT9Z TO-92; [x] Vishay NTCLE100E3103JB0 10kΩ NTC | Package orientation, pull-up, parasite power and thermistor curve matter. [DS18B20](https://www.analog.com/en/products/ds18b20.html) |
+| Climate / pressure | [x] Adafruit SHT40 #4885; [x] BMP280 #2651 QT; [x] BME680 #3660 QT; [x] bare Aosong DHT22 four-pin | Sensor silicon is not a regulated 5V breakout. I2C address and pull-up rails depend on exact assembly. [Sensirion data sheets](https://sensirion.com/products/downloads), [Bosch downloads](https://www.bosch-sensortec.com/en/products/downloads) |
+| Air quality | [x] Adafruit SCD41 #5190; [x] Plantower PMS5003 cable module | Supply/peak current and cable orientation; CO2 and particulate readings remain unmodelled. [SCD4x documentation](https://sensirion.com/products/downloads) |
+| Light | [x] Adafruit CdS photocell #161 wiring reference; [x] Adafruit VEML7700 #4162 QT | LDR can use a declared resistive approximation; a digital lux sensor needs protocol support for readings |
+| Presence / distance | [x] Panasonic EKMC1601111 bare PIR; [x] Adafruit regulated PIR #189 (selected component-back view); [x] Adafruit VL53L0X #3317 QT; [x] generic reed-contact preset; [x] legacy Allegro A3144EUA bare Hall switch | Open-drain outputs need pull-ups; configurable address and XSHUT do not imply protocol emulation. [VL53L0X data sheet](https://www.st.com/resource/en/datasheet/vl53l0x.pdf) |
+| Motion / orientation | [x] Adafruit ADXL345 #1231 QT; [x] LSM6DSOX #4438 | Existing MPU-6050 remains available; choose a newer documented complementary IMU. [LSM6DSOX data sheet](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf) |
+| Measurement | [x] Adafruit ADS1115 #1085 QT; [x] INA219 #904 QT; [x] SparkFun HX711 SEN-13879; [x] generic four-wire 350Ω bridge load-cell reference | ADC/reference limits, shunt/bus rails and bridge excitation are distinct. [ADS1115](https://www.ti.com/product/ADS1115), [INA219](https://www.ti.com/product/INA219) |
 
 The user's shorthand “F10S” and “N10S” is consistent with research targets
 MAX-F10S and MAX-M10S, but **N10S is not added as a verified model or alias**.
@@ -128,14 +155,14 @@ the other catalog categories.
 
 | Category | Finite additions | Scope |
 | --- | --- | --- |
-| Human input | [ ] SPST switch; [ ] SPDT switch; [ ] limit switch; [ ] rotary encoder + pushbutton; [ ] analog joystick; [ ] 4×4 matrix keypad | State/contact topology first; debounce and quadrature timing are not steady-state DC |
-| Basic indication | [ ] green/blue/yellow/white LEDs; [ ] RGB common-cathode LED; [ ] RGB common-anode LED; [ ] active buzzer; [ ] passive piezo | Keep pin polarity and passive piezo behavior distinct |
-| Displays | [ ] HD44780-compatible 1602 parallel; [ ] exact PCF8574-backed 1602 carrier; [ ] TM1637 four-digit module; [ ] MAX7219 8×8 module; [ ] WS2812B pixel; [ ] documented ILI9341 breakout | Wiring and load profiles initially; no fabricated pixels/characters. Existing SSD1306/ST7789 retained. [PCF8574](https://www.nxp.com/products/PCF8574AP) |
-| Time / storage | [ ] DS3231 RTC breakout; [ ] 24LC256 EEPROM; [ ] documented SPI microSD breakout | Battery charging circuitry, address, pull-ups and card logic voltage depend on assembly. [DS3231](https://www.analog.com/en/products/ds3231.html) |
-| Expansion | [ ] MCP23017; [ ] TCA9548A; [ ] PCA9685 carrier; [ ] 74HC595 DIP; [ ] 74HC165 DIP | I2C mux channels must stay separate; PWM/shift registers are not transparent GPIO wires. [PCA9685](https://www.nxp.com/products/PCA9685) |
-| Level translation | [ ] BSS138 two-channel I2C carrier; [ ] PCA9306 | Open-drain translation is not a general push-pull level shifter. Keep voltage domains separate. [PCA9306](https://www.ti.com/product/PCA9306) |
-| Wired links | [ ] 3.3V USB-UART carrier; [ ] MAX485 DIP/reference carrier; [ ] SN65HVD230 CAN carrier; [ ] MCP2515 CAN controller carrier | Distinguish USB-UART from RS-232; termination, direction and 3.3V/5V logic differ. [MAX485](https://www.analog.com/en/products/max485.html) |
-| Wireless / identity | [ ] nRF24L01+ module; [ ] documented SX1276 LoRa carrier; [ ] MFRC522 reference carrier | Wiring only until radio/RFID protocols exist; carrier supply and SPI/reset/IRQ are explicit |
+| Human input | [x] SPST switch; [x] SPDT switch; [x] limit switch; [x] rotary encoder + pushbutton; [x] analog joystick; [x] 4×4 matrix keypad | State/contact topology first; debounce and quadrature timing are not steady-state DC |
+| Basic indication | [x] green/blue/yellow/white LEDs; [x] RGB common-cathode LED; [x] RGB common-anode LED; [x] existing active buzzer; [x] passive piezo | Keep pin polarity and passive piezo behavior distinct |
+| Displays | [x] logical HD44780 1602 parallel; [x] SunFounder CN0295D PCF8574T LCD1602; [x] Seeed Grove TM1637 104030003 v1.0; [x] bare MAX7219CNG; [x] AZ-Delivery MAX7219 8×8 ten-contact display module; [x] bare WS2812B-V5/W 5050 pixel; [x] Adafruit ILI9341 #1770 v2 40-header | Wiring and load profiles initially; no fabricated pixels/characters. Existing SSD1306/ST7789 retained. [PCF8574](https://www.nxp.com/products/PCF8574AP) |
+| Time / storage | [x] DS3231SN bare SOIC16; [x] Adafruit DS3231 RTC #3013 original carrier; [x] 24LC256-I/P DIP8; [x] SparkFun microSD Transflash BOB-00544 v1.4 | Battery charging circuitry, address, pull-ups and card logic voltage depend on assembly. [DS3231](https://www.analog.com/en/products/ds3231.html) |
+| Expansion | [x] MCP23017-I/SP DIP28; [x] TCA9548APW TSSOP24; [x] PCA9685PW TSSOP28; [x] Adafruit PCA9685 #815 rev C servo carrier; [x] SN74HC595N DIP16; [x] SN74HC165N DIP16; [x] PCF8574N DIP16 | I2C mux channels must stay separate; PWM/shift registers are not transparent GPIO wires. [PCA9685](https://www.nxp.com/products/PCA9685) |
+| Level translation | [x] Adafruit BSS138 #757 four-channel level-shifter carrier; [x] PCA9306DCTR SSOP8 | Open-drain translation is not a general push-pull level shifter. Keep voltage domains separate. [PCA9306](https://www.ti.com/product/PCA9306) |
+| Wired links | [x] Adafruit USB-TTL serial cable #954 (5V supply / 3.3V logic); [x] MAX485CPA DIP8; [x] SN65HVD230D SOIC8; [x] MCP2515-I/P DIP18; [x] Adafruit MCP2515+CAN transceiver FeatherWing #5709 | Distinguish USB-UART from RS-232; termination, direction and 3.3V/5V logic differ. [MAX485](https://www.analog.com/en/products/max485.html) |
+| Wireless / identity | [x] Waveshare nRF24L01 RF Board A; [x] Adafruit RFM95W #3072 LoRa carrier; [x] MFRC52202HN1 HVQFN32 bare reference; [x] Joy-IT SBC-RFID-RC522 SPI carrier | Wiring only until radio/RFID protocols exist; carrier supply and SPI/reset/IRQ are explicit |
 
 ## Motion, power and construction checklist
 
@@ -144,48 +171,62 @@ release gate wherever generic modules lack a trustworthy universal pinout.
 
 | Category | Finite targets | Required behavior |
 | --- | --- | --- |
-| Motion | [ ] brushed DC motor preset; [ ] TB6612FNG carrier; [ ] DRV8833 carrier; [ ] ULN2003A DIP/carrier + 28BYJ-48; [ ] A4988 carrier + bipolar stepper | Motor winding resistance and driver truth tables may have DC approximations; no speed/torque/steps/thermal claims without models. [DRV8833](https://www.ti.com/product/DRV8833) |
-| Load switching | [ ] documented active-low relay carrier; [ ] bare SPDT relay; [ ] logic-level N-MOSFET exact package; [ ] 4N35 DIP | Separate coil/contact domains, polarity, flyback paths and optocoupler isolation |
-| Supplies | [ ] AA battery pack; [ ] USB 5V supply; [ ] documented adjustable buck carrier; [ ] documented boost carrier; [ ] LDO 3.3V exact package | Input/output/ground semantics, regulator dropout and reverse power; current ratings need provenance |
-| Batteries | [ ] documented Li-ion charger carrier; [ ] separate protection/BMS reference | Charging is not a battery voltage source; omit charging dynamics and state of charge unless modelled |
-| Protection | [ ] fuse; [ ] resettable fuse; [ ] Schottky diode; [ ] Zener diode; [ ] TVS reference | DC limits/continuity where meaningful; surge/thermal behavior remains unsupported |
-| Construction | [ ] 400-point breadboard; [ ] 830-point split-rail breadboard; [ ] 2/3/4-pin terminal blocks; [ ] 1×4 header; [ ] 2×20 header; [ ] JST-PH two-pin connector pair | Actual connected hole groups, rail splits and connector mating orientation; do not join all “power” or “ground” roles implicitly |
-| Passive values | [ ] resistor 330Ω/1kΩ/4.7kΩ/100kΩ; [ ] ceramic capacitor 100nF/1µF; [ ] electrolytic 10µF/470µF; [ ] inductor reference | Variants share one family; capacitors are open at steady-state DC, inductive transients are unsupported |
+| Motion | [x] brushed DC motor preset; [x] Adafruit TB6612 #2448; [x] Pololu DRV8833 #2130; [x] ULN2003AN DIP16; [x] generic five-wire unipolar winding reference; [x] Keyestudio KS0140 28BYJ-48 5V color-lead reference; [x] Pololu A4988 #1182; [x] generic four-wire bipolar stepper reference | Motor winding resistance and driver truth tables may have DC approximations; no speed/torque/steps/thermal claims without models. [DRV8833](https://www.ti.com/product/DRV8833) |
+| Load switching | [x] SunFounder TS0201 active-low relay carrier; [x] Omron G5LE-1 DC5 bare SPDT relay; [x] IRLZ44NPBF TO-220; [x] Vishay 4N35 DIP6 | Separate coil/contact domains, polarity, flyback paths and optocoupler isolation |
+| Supplies | [x] four-AA battery pack; [x] USB 5V supply; [x] Pololu D36V6ALV #3798 adjustable buck and D24V5F5 #2843 fixed buck; [x] Adafruit PowerBoost 1000 Basic #2030 boost carrier; [x] TI LM1117MP-3.3 SOT223 | Input/output/ground semantics, regulator dropout and reverse power; current ratings need provenance |
+| Batteries | [x] Adafruit USB LiPo Charger #259 v1.2; [x] separate TI BQ29700DSER bare protection-controller reference | Charging is not a battery voltage source; omit charging dynamics and state of charge unless modelled |
+| Protection | [x] manual fuse reference; [x] resettable fuse reference; [x] Vishay 1N5819 DO41; [x] Vishay BZX55C5V1 DO35 Zener; [x] Vishay SMBJ5.0A SMB TVS reference | DC limits/continuity where meaningful; surge/thermal behavior remains unsupported |
+| Construction | [x] 400-point breadboard; [x] 830-point split-rail breadboard; [x] logical 2/3/4-pin terminal blocks; [x] 1×4 header; [x] 2×20 header; [x] PH-style two-position logical connector pair (no universal mating-face/polarity claim) | Actual connected hole groups, rail splits and connector mating orientation; do not join all “power” or “ground” roles implicitly |
+| Passive values | [x] resistor 330Ω/1kΩ/4.7kΩ/100kΩ; [x] ceramic capacitor 100nF/1µF; [x] electrolytic 10µF/470µF; [x] inductor DC winding reference | Variants share one family; capacitors are open at steady-state DC, inductive transients are unsupported |
+
+Exact carriers and assembled displays above remain distinct from
+implemented bare ICs; their supplies, headers and physical bonds are cataloged separately. A MAX7219 IC has no LED matrix attached; a DS3231 IC has no
+battery holder; and PCA9685, MCP2515, SN65HVD230 and MFRC522 package references
+do not supply a breakout's regulator, pull-ups, termination, connector or oscillator.
+Generic winding and connector references do not establish an arbitrary motor's
+ratings or a manufacturer's mechanical mating orientation. The separately named
+KS0140 record selects its documented 5V assembly and color leads; the partially
+verified SunFounder ULN2003 carrier is withheld from the shipped catalog. Bare GNSS
+RF inputs and microSD socket contacts require a real compatible antenna/card;
+those accessories are not independently modeled catalog entries.
 
 ## Architecture and validation gates
 
-- [ ] Keep IDs and physical terminal positions stable; new assemblies get new IDs.
+- [x] Keep existing IDs and physical terminal positions stable; new assemblies get new IDs.
 - [x] Add a distinct SBC family with GPIO output controls off and
   `firmwareExport: false`. Controller identity is retained for wiring/safety, while
   the firmware generator explicitly excludes these boards. Omitting firmware
   mappings alone would still allow generic MCU constant inference.
-- [x] Keep the first ten SBC/carrier profiles reference-only: no automatic MCU
+- [x] Keep all fifteen SBC/carrier profiles reference-only: no automatic MCU
   USB source, forced GPIO drive, invented safe rail budget or active CPU claim.
-  Their explicit model provides passive common header rail/ground continuity only;
+  Their explicit models provide passive documented header continuity only; BeagleBone VDD_5V and SYS_5V remain separate rails;
   the capability value `simulation: model` must be read with that limitation.
 - [x] Separate protocol/address metadata from required current figures:
   `BoardElectricalSpec` current fields are optional, so documented I2C addresses
   can be provided without inventing board draw. Missing draw remains unknown in
   budgets and does not create a generic simulated load.
-- [ ] Represent per-instance addresses and mux bus channels before promising
-  conflict-free multi-sensor projects. A default/alternate address hint is not a
-  complete bus configuration or device model.
-- [ ] Extend low-voltage/raw-module DC modeling beyond the legacy generic
-  breakout fallback only with verified per-model behavior. The added bare GNSS
-  entries use wiring references rather than collapsing RF, backup, I/O and core
-  supply domains into one fictitious load.
-- [ ] Do not use wire pass-through for active buffers, translators, I2C muxes or
+- [x] Model true duplicate physical header contacts through explicit `bonds`,
+  independently of function aliases. Restrict supply inference to documented
+  input contacts where output-only regulator rails must not power a controller.
+- [x] Do not use wire pass-through for active buffers, translators, I2C muxes or
   independent ADC channels without their documented directional/channel policy.
-- [ ] Verify raw package pin numbering and orientation against the package drawing;
+- [x] Verify raw package pin numbering and orientation against the package drawing;
   expose bare-module supply/enable/reference pins rather than a fictional breakout.
-- [ ] For every batch: validate registration, discovery/MCP pin IDs, aliases,
+- [x] Validate registration, discovery/MCP pin IDs, aliases,
   exact header/package tables, voltage restrictions, firmware eligibility,
   continuity, actual supported simulation and persistence.
-- [ ] Review connector centers and labels in both themes and at default/custom
+- [x] Review representative connector centers and labels in both themes and at default/custom
   sizes; test Add Part and saved circuits in an isolated owned preview.
-- [ ] Run catalog validation, relevant tests/typechecks, full checks and isolated
+- [x] Run catalog validation, relevant tests/typechecks, full checks and isolated
   production build before integrating a batch. Catalog preparation does not itself
   publish, flash hardware or restart an installation.
+
+Per-instance I2C address selection and firmware-selected mux channels remain
+outside the current bus model. Default/alternate address hints do not configure a
+physical device or establish that a multi-sensor project is conflict-free. Raw
+modules without a verified DC model stay wiring references: RF, backup, I/O and
+core supplies are not collapsed into a fictitious generic load. Protocol, RF,
+processor, mechanical, surge and thermal simulation remain separate future work.
 
 Use end-to-end reference circuits as the completion test: climate station,
 CO2/particulate monitor, GNSS logger, load-cell scale, battery-powered sensor,

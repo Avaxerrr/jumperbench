@@ -1,7 +1,7 @@
 import { getPsuChannel } from "./powerSupply.js";
 import { z } from "zod";
 import { inferSemanticPresetId } from "./presets.js";
-import { getPartPowerSources, isPartController } from "./parts/registry.js";
+import { getAllComponentTemplates, getPartPowerSources, isPartController } from "./parts/registry.js";
 import { getDefaultPinsForKind } from "./components.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
@@ -115,8 +115,8 @@ export type BoardSizeMode = z.infer<typeof BoardSizeModeSchema>;
 
 export const BoardSpecSchema = z.object({
   id: z.string().min(1, "Board id is required"),
-  /** Catalog origin used when restoring model-specific electrical defaults. */
-  catalogId: z.string().optional(),
+  /** Selects the same preset as Add Part; explicit instance fields still override defaults. */
+  catalogId: z.string().describe("Palette preset ID returned as templateId by component discovery. Inherits its pins and defaults; explicit manufacturer template takes precedence.").optional(),
   /** Optional presentation override. Unknown future icon IDs retain the type's fallback icon. */
   iconId: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/, "Invalid component icon ID").optional(),
   /** Optional manufacturer-keyed revision template (e.g. "espressif/esp32-s3-devkitc-1-n16r8", "seeed/xiao-esp32c3") */
@@ -433,10 +433,17 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
   const boardMap = new Map<string, NormalizedBoard>();
   const pinMap = new Map<string, NormalizedPin>();
   const boards: NormalizedBoard[] = [];
+  let catalogDefaults: Map<string, Omit<BoardSpec, "id">> | undefined;
 
   for (const inputBoard of parsed.boards) {
-    const dbEntry = getBoardDatabaseEntry(inputBoard.template);
-    const defaults = dbEntry?.spec;
+    // A catalog ID discovered through MCP must instantiate the same preset as
+    // Add Part. Explicit manufacturer templates keep precedence over palette IDs.
+    const palette = inputBoard.catalogId && !inputBoard.template
+      ? (catalogDefaults ??= new Map(getAllComponentTemplates().map(item => [item.templateId, item.spec]))).get(inputBoard.catalogId)
+      : undefined;
+    const dbEntry = getBoardDatabaseEntry(inputBoard.template ?? palette?.template);
+    const defaults = palette || dbEntry ? { ...palette, ...dbEntry?.spec,
+      props: palette?.props || dbEntry?.spec.props ? { ...palette?.props, ...dbEntry?.spec.props } : undefined } : undefined;
     const rawBoard: typeof inputBoard = {
       ...inputBoard,
       ...defaults,
@@ -449,9 +456,9 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     }
 
     const resolvedKind =
-      rawBoard.kind !== "module" || !dbEntry ? rawBoard.kind : (dbEntry.spec.kind ?? rawBoard.kind);
+      rawBoard.kind !== "module" || !defaults ? rawBoard.kind : (defaults.kind ?? rawBoard.kind);
     const resolvedVisual =
-      rawBoard.visual !== "auto" || !dbEntry ? rawBoard.visual : (dbEntry.spec.visual ?? rawBoard.visual);
+      rawBoard.visual !== "auto" || !defaults ? rawBoard.visual : (defaults.visual ?? rawBoard.visual);
     const boardVoltage = parseVoltageRange(rawBoard.voltage ?? dbEntry?.spec.voltage);
     const pinsBySide: Record<PinSide, NormalizedPin[]> = {
       left: [],
