@@ -83,8 +83,8 @@ export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "templ
     const database = getBoardDatabaseEntry(board.template);
     return { wiring: true, artwork: Boolean(def?.renderGlyph || database?.spec.visual),
         properties: Boolean(def?.guide?.properties.length), trace: def?.trace ? "internal" : "wires-only",
-        simulation: getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : database?.electrical ? "supply-load" : "unsupported",
-        controls: def?.controls ?? {}, hardwareAdapter: database?.hardware?.adapterId ?? null } as const;
+        simulation: getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : typeof database?.electrical?.typicalMa === "number" ? "supply-load" : "unsupported",
+        controls: def?.controls ?? {}, ...(def?.firmwareExport === false ? { firmwareExport: false } : {}), hardwareAdapter: database?.hardware?.adapterId ?? null } as const;
 }
 export function hasPartControl(board: string | Pick<NormalizedBoard, "kind" | "template">, control: keyof NonNullable<ComponentDefinition["controls"]>): boolean {
     return (typeof board === "string" ? definitions.get(board) : getPartDefinition(board))?.controls?.[control] === true;

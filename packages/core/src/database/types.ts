@@ -11,9 +11,9 @@ export interface BoardElectricalSpec {
   /** Basis of the current figures and rail limits below. Omitted retains legacy documented ratings. */
   ratingBasis?: "documented" | "estimate";
   /** Typical steady-state operating supply current in mA, with provenance given by ratingBasis. */
-  typicalMa: number;
+  typicalMa?: number;
   /** Worst-case / peak supply current in mA (e.g., Wi-Fi TX burst, relay coil, servo stall). */
-  peakMa: number;
+  peakMa?: number;
   /** Output current limit in mA; estimates are planning assumptions, not verified safe ratings. */
   railOutputMaxMa?: {
     "3v3"?: number;
@@ -37,7 +37,7 @@ export interface BoardFirmwareMapping {
 }
 export interface BoardDatabaseEntry {
   /** Optional model-specific properties and behavior; kind-level defaults are inherited. */
-  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller">;
+  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller" | "firmwareExport">;
   firmware?: BoardFirmwareMapping;
   /** Optional physical device adapter; catalog presence alone does not enable hardware. */
   hardware?: { adapterId: string };

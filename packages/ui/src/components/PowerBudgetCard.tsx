@@ -83,7 +83,7 @@ export function DynamicPowerBudgetCard({
               color: "var(--jb-text-subtle)",
               whiteSpace: "nowrap",
             }}
-            title={`Typical–peak planning draw from declared component data${budget.hasEstimatedDraw ? " and model estimates" : ""}. Unspecified controller current is excluded.`}
+            title={`Typical–peak planning draw from declared component data${budget.hasEstimatedDraw ? " and model estimates" : ""}. Unspecified part current is excluded.`}
           >
             {estLabel}
           </span>

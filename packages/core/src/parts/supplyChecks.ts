@@ -13,7 +13,10 @@ export function findSupplyVoltageMismatches(diagram: NormalizedDiagram, input: S
   const mismatches: Array<{ key: string; message: string; boardIds: string[]; wireIds: string[] }> = [];
   const seen = new Set<string>();
   for (const board of diagram.boards) for (const source of board.pins) {
-    const output = resolvePartPowerSource(board, source.id);
+    // Fixed header rail labels remain voltage references even on an unpowered
+    // wiring-only board. This does not create a simulation or budget source.
+    const fixedRail = (source.role === "power_3v3" || source.role === "power_5v") && source.voltage?.min === source.voltage?.max && source.voltage;
+    const output = resolvePartPowerSource(board, source.id) ?? (fixedRail ? { voltageV: fixedRail.max, label: `${board.name} ${source.label} (header reference)` } : null);
     if (!output) continue;
     const path = graph.walk([source.ref]);
     for (const ref of path.refs) {

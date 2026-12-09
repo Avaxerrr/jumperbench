@@ -869,7 +869,7 @@ export function simulateDiagram(
 
       // Passive / Active Breakout Modules (OLED, TFT, BME280, MPU-6050, HC-SR04): realistic datasheet load
       const dbEntry = getBoardDatabaseEntry(board.template);
-      if (dbEntry?.electrical && board.kind !== "mcu" && !getPartSimulation(board)) {
+      if (typeof dbEntry?.electrical?.typicalMa === "number" && board.kind !== "mcu" && !getPartSimulation(board)) {
         const vccPin = findPinByPattern(board, /^vcc$|^3v3$|^5v$/i);
         const gndPin = findGndPin(board);
         if (vccPin && gndPin) {

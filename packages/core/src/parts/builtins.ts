@@ -1,3 +1,4 @@
+import { definition as part21 } from "./sbc/definition.js";
 import { definition as part0 } from "./mcu/definition.js";
 import { definition as part1 } from "./sensor/definition.js";
 import { definition as part2 } from "./display/definition.js";
@@ -20,5 +21,5 @@ import { definition as part18 } from "./actuator/definition.js";
 import { definition as part19 } from "./switch/definition.js";
 import { definition as part20 } from "./motor/definition.js";
 /** Shared, static manifest loaded by both browser and server. Add new families here. */
-export const BUILTIN_PARTS = [part0, part1, part2, part3, part4, part5, part6, part7, part8, part9, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20] as const;
+export const BUILTIN_PARTS = [part0, part1, part2, part3, part4, part5, part6, part7, part8, part9, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20, part21] as const;
 export { BUILTIN_BOARDS } from "./boards/index.js";

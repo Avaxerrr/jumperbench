@@ -14,6 +14,8 @@ registerArduinoAndPicoSilhouettes();
 registerModuleSilhouettes();
 registerPowerSupplySilhouette();
 registerPhysicalModuleSilhouettes();
+registerCatalogControllerSilhouettes();
 
 export * from "./registry.js";
 export * from "./helpers.js";
+import { registerCatalogControllerSilhouettes } from "./catalogControllers.js";

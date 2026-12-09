@@ -114,6 +114,8 @@ export interface ComponentDefinition {
     category?: PartCategory;
     /** Controller identity for discovery, firmware, bus checks and layout; independent of the DC model. */
     controller?: boolean;
+    /** False for Linux/SBC controllers without an implemented firmware pin language. */
+    firmwareExport?: boolean;
     icon?: PartIcon | ((board: PartIconSource) => PartIcon);
     power?: PartPower;
     frameless?: boolean;

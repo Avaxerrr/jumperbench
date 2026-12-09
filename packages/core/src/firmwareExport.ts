@@ -135,7 +135,7 @@ export function extractFirmwarePinMap(diagram: NormalizedDiagram): PinMapEntry[]
   const seenTargets = new Set<string>();
   const targetsFor = firmwareTargets(diagram);
 
-  const mcuBoards = diagram.boards.filter(isPartController);
+  const mcuBoards = diagram.boards.filter(board => isPartController(board) && getPartDefinition(board)?.firmwareExport !== false);
   for (const mcu of mcuBoards) {
     // Group I2C shared pins so SDA/SCL emit clean shared bus constants once per bus
     const seenMcuPinRole = new Set<string>();

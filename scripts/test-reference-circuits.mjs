@@ -53,6 +53,7 @@ async function discover(id) {
   const template = result.structuredContent.boardTemplates.find(item => item.template === id);
   // A manufacturer board may be represented by a historical palette variant ID.
   const component = result.structuredContent.components.find(item => item.templateId === id)
+    ?? (template && result.structuredContent.components.find(item => item.label === template.model || item.label === `${template.manufacturer} ${template.model}`))
     ?? (template && result.structuredContent.components.length === 1 ? result.structuredContent.components[0] : undefined);
   assert.ok(component || template, `No discoverable entry for ${id}`);
   const pinIds = idsFrom(result, id);

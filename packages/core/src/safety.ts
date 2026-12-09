@@ -488,7 +488,7 @@ export interface PowerBudgetReport {
   totalPeakMa: number;
   rails: RailBudgetSummary[];
   activeSources: ActivePowerSourceSummary[];
-  /** Controller boards without a declared current draw; excluded from numeric totals. */
+  /** Parts without a declared current draw; excluded from numeric totals. */
   unknownLoads?: UnknownPowerLoad[];
   hasEstimatedDraw?: boolean;
 }
@@ -501,10 +501,10 @@ function getBoardCurrentDraw(board: NormalizedBoard, inputPins?: ReadonlySet<str
   const draw = getPartDefinition(board)?.power?.draw?.(board);
   if (draw) return { ...draw, known: true, ratingBasis: "configured" };
   const db = getBoardDatabaseEntry(board.template);
-  if (db?.electrical) {
+  if (typeof db?.electrical?.typicalMa === "number" && typeof db.electrical.peakMa === "number") {
     return { typicalMa: db.electrical.typicalMa, peakMa: db.electrical.peakMa, known: true, ratingBasis: db.electrical.ratingBasis ?? "documented" };
   }
-  if (isPartController(board)) return { typicalMa: 0, peakMa: 0, known: false, ratingBasis: "estimate" };
+  if (db || isPartController(board)) return { typicalMa: 0, peakMa: 0, known: false, ratingBasis: "estimate" };
   const estimated = { known: true, ratingBasis: "estimate" as const };
   switch (board.kind) {
     case "servo":
@@ -629,7 +629,7 @@ function getRailOutputLimitMa(
 }
 
 /**
- * Computes a planning budget, retaining the basis of limits and identifying unspecified controller draw.
+ * Computes a planning budget, retaining the basis of limits and identifying unspecified part draw.
  */
 export function computePowerBudget(
   diagram: NormalizedDiagram,
