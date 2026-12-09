@@ -68,6 +68,10 @@ export function CanvasTooltip({
             )}
           </div>
 
+          <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)", marginTop: "3px" }}>
+            Terminal: {hoveredPin.ref}
+          </div>
+
           {pinProfile && pinProfile.tags.length > 0 ? (
             <div class="jb-tooltip-pills">
               {pinProfile.tags.map((t, i) => {

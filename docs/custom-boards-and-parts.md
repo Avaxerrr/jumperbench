@@ -113,6 +113,13 @@ behavior.
   preserve IDs when resizing. `terminals.hideLabels` lets grid artwork supply
   row/column legends while sockets retain their accessible IDs and tooltips.
   Physical connector centers still take precedence for USB/barrel terminals.
+- Keep `pin.label` as the authored board/package name and `pin.row` as the
+  physical header/pad position; use aliases for chip GPIO names and alternate
+  functions. Shared pin-label helpers keep canvas/SVG text consistent, show
+  positions in details and minimally disambiguate repeated non-power labels.
+  Automatic top/bottom spacing uses visible label widths. Custom board sizes may
+  expand to preserve readable labels and minimum contact spacing; terminal/grid
+  coordinate policies still take precedence.
 - A silhouette's `connectors` supplies the centers used by artwork, hit targets and
   routing. Draw the receptacle through this hook, rather than drawing a second
   unconnected connector in the SVG body.

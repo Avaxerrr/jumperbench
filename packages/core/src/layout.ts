@@ -3,6 +3,7 @@ import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from 
 import { getBoardConnectors, getBoardSilhouette, resolveBoardSilhouette, type BoardConnector } from "./boardSilhouettes.js";
 import { isFramelessComponentKind } from "./components.js";
 import { getThreeLeadTerminalOrder, getTwoLeadTerminalOrder } from "./physicalComponents.js";
+import { estimatePinLabelWidth, getPinDisplayLabels } from "./pinLabels.js";
 
 export interface Point {
   x: number;
@@ -79,13 +80,18 @@ export const DEFAULT_LAYOUT_METRICS: LayoutMetrics = {
   canvasPadding: 64,
 };
 
-const CHAR_WIDTH = 7.2;
-
-function estimatePinTextWidth(pin: NormalizedPin): number {
-  const aliasHint = pin.aliases.length > 0 ? ` (${pin.aliases[0]})` : "";
-  const rowHint = pin.row ? ` [${pin.row}]` : "";
-  const full = `${pin.label}${aliasHint}${rowHint}`;
-  return Math.ceil(full.length * CHAR_WIDTH) + 22;
+function edgePinLayout(board: NormalizedBoard, pins: NormalizedPin[], metrics: LayoutMetrics) {
+  const fixedPitch = getPartDefinition(board)?.pinPitch;
+  const frameless = isFramelessComponentKind(board.kind);
+  const pitch = fixedPitch ?? (frameless ? 28 : metrics.topBottomPitch);
+  const labels = getPinDisplayLabels(board);
+  const widths = pins.map(pin => estimatePinLabelWidth(labels.get(pin.id) ?? pin.label, 10.5));
+  const offsets = [0];
+  for (let i = 1; i < pins.length; i++) offsets.push(offsets[i - 1]! +
+    (fixedPitch !== undefined || frameless ? pitch : Math.max(pitch, (widths[i - 1]! + widths[i]!) / 2 + 14)));
+  const span = offsets[pins.length - 1] ?? 0;
+  const margin = frameless || fixedPitch !== undefined ? 16 : Math.max(16, (widths[0] ?? 0) / 2 + 12, (widths.at(-1) ?? 0) / 2 + 12);
+  return { offsets, span, width: pins.length ? span + margin * 2 : 0 };
 }
 
 /** Use one pitch calculation for both sizing and physical terminal placement. */
@@ -161,19 +167,20 @@ function measureDefaultBoardSize(board: NormalizedBoard, metrics: LayoutMetrics)
   const topPins = board.pinsBySide.top;
   const bottomPins = board.pinsBySide.bottom;
 
+  const labels = getPinDisplayLabels(board);
+  const labelWidth = (pin: NormalizedPin) => estimatePinLabelWidth(labels.get(pin.id) ?? pin.label) + 22;
+
   const maxLeftWidth =
-    leftPins.length > 0 ? Math.max(...leftPins.map(estimatePinTextWidth)) : 0;
+    leftPins.length > 0 ? Math.max(...leftPins.map(labelWidth)) : 0;
   const maxRightWidth =
-    rightPins.length > 0 ? Math.max(...rightPins.map(estimatePinTextWidth)) : 0;
+    rightPins.length > 0 ? Math.max(...rightPins.map(labelWidth)) : 0;
 
   const sideTextWidth =
     leftPins.length > 0 && rightPins.length > 0
       ? maxLeftWidth + maxRightWidth + 28
       : Math.max(maxLeftWidth, maxRightWidth) + 34;
 
-  const topBottomCount = Math.max(topPins.length, bottomPins.length);
-  const topBottomWidth =
-    topBottomCount > 0 ? topBottomCount * (getPartDefinition(board)?.pinPitch ?? metrics.topBottomPitch) + 32 : 0;
+  const topBottomWidth = Math.max(edgePinLayout(board, topPins, metrics).width, edgePinLayout(board, bottomPins, metrics).width);
 
   const badgeText = board.value ?? board.voltage?.raw;
   const titleWidth =
@@ -210,7 +217,8 @@ function measureDefaultBoardSize(board: NormalizedBoard, metrics: LayoutMetrics)
     const customH = board.customHeight
       ? Math.max(headerHeight + 48, Math.min(1000, Math.round(board.customHeight)))
       : props?.minHeight ?? autoHeight;
-    return { width: customW, height: customH, headerHeight };
+    const minCustomHeight = headerHeight + topPad + bottomPad + 24 + (sideRows - 1) * 14;
+    return { width: Math.max(customW, sideTextWidth, topBottomWidth), height: Math.max(customH, minCustomHeight), headerHeight };
   }
 
   if (effectiveMode === "silhouette" && props) {
@@ -376,11 +384,10 @@ function buildPositionedBoard(
   placeSidePins(rightPins, x + size.width, 1);
 
   if (topPins.length > 0) {
-    const pitch = getPartDefinition(board)?.pinPitch ?? (isFrameless ? 28 : metrics.topBottomPitch);
-    const span = (topPins.length - 1) * pitch;
-    const startX = x + (size.width - span) / 2;
+    const edge = edgePinLayout(board, topPins, metrics);
+    const startX = x + (size.width - edge.span) / 2;
     topPins.forEach((pin, idx) => {
-      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + idx * pitch) : startX + idx * pitch;
+      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + edge.offsets[idx]!) : startX + edge.offsets[idx]!;
       pins.push({
         pin,
         x: px,
@@ -394,11 +401,10 @@ function buildPositionedBoard(
   }
 
   if (bottomPins.length > 0) {
-    const pitch = getPartDefinition(board)?.pinPitch ?? (isFrameless ? 28 : metrics.topBottomPitch);
-    const span = (bottomPins.length - 1) * pitch;
-    const startX = x + (size.width - span) / 2;
+    const edge = edgePinLayout(board, bottomPins, metrics);
+    const startX = x + (size.width - edge.span) / 2;
     bottomPins.forEach((pin, idx) => {
-      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + idx * pitch) : startX + idx * pitch;
+      const px = getPartDefinition(board)?.pinPitch === undefined ? Math.round(startX + edge.offsets[idx]!) : startX + edge.offsets[idx]!;
       pins.push({
         pin,
         x: px,

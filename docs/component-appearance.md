@@ -74,11 +74,17 @@ footprints, fabrication files or exact component-placement drawings. Connector
 identities and terminal ordering carry the wiring meaning; spacing and decorative
 IC shapes are illustrative. Production lots, clones and fitted options can differ.
 
-Validation passed **1,291 tests across 96 files**, workspace typechecks and
+Validation passed **1,308 tests across 97 files**, workspace typechecks and
 production/demo builds. A comparison against the preceding implementation covered
 all 127 records: terminal data, voltage domains, ratings, firmware mappings, pin
 restrictions, functional capabilities and simulation results were unchanged.
 Registered package artwork is now discoverable where a generic fallback was used.
+
+The subsequent label review uses compact authored pin names and shared canvas/SVG
+placement. Chromium geometry checks cover all 127 manufacturer records; 254 native
+app cases across both themes found no text/control overlaps or label-placement
+differences. Full endpoint, header-position and alias details remain available;
+see [pin labels and canvas controls](canvas-controls.md).
 
 This was a targeted appearance/source audit, not a fresh certification of every
 electrical rating. The existing circuit tests and source work remain relevant,

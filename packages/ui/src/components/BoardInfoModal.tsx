@@ -68,6 +68,7 @@ export function BoardInfoModal({
       const haystack = [
         pin.id,
         pin.label,
+          pin.row ?? "",
         ...pin.aliases,
         pin.note ?? "",
         ...(entry?.tags.map((t) => t.label) ?? []),
@@ -325,6 +326,7 @@ export function BoardInfoModal({
                           <div key={pin.id} class="jb-pinout-row">
                             <div class="jb-pinout-pinname">
                               <span>{pin.label}</span>
+                              {pin.row && <span style={{ fontSize: "10px", fontWeight: 500, color: "var(--jb-text-subtle)" }}>Position: {pin.row}</span>}
                               {pin.aliases.length > 0 && (
                                 <span
                                   style={{

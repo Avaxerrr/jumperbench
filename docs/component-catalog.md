@@ -20,7 +20,7 @@ storage, buses, radios, motor drivers, power and protection references; and gene
 input, passive and construction models. Exact assemblies and bare ICs remain
 separate entries. Source links and model restrictions are recorded with each part.
 
-Validation passed **1,291 tests across 96 files**, workspace typechecks, catalog
+Validation passed **1,308 tests across 97 files**, workspace typechecks, catalog
 validation, production/demo builds and demo isolation/version checks. Native
 browser checks exercised 37 representative Add Part flows, 15 integration checks
 and seven targeted breadboard checks, including both themes, custom sizing,

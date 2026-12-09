@@ -1,5 +1,16 @@
 # Canvas controls
 
+Pin labels follow each board's naming: an ESP32 `4` is GPIO4, while a Nucleo
+`D4` is its Arduino-style header name. The NUCLEO-G431KB maps D4 to PB7 at
+connector position CN4.7. These names are not interchangeable. Hover a pin for
+its canonical wiring endpoint, physical position, aliases and restrictions; the
+board's **i** pinout table also shows and searches physical positions.
+
+The canvas and SVG export show compact labels without automatically appending
+every header position. Repeated non-power labels use a short position suffix
+when needed, such as `RESV 2` and `RESV 3`. Unused pins keep readable text and a
+subdued contact; their unused restrictions remain in the pin details.
+
 Workbench uses **A** for quick component search, including saved custom parts,
 and **Shift+A** for the full catalog. Search appears at the last canvas pointer
 position, or the visible canvas center when there is no pointer position. Use

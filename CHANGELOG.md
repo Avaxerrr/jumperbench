@@ -69,6 +69,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Fixed
 
+- Board pin labels share compact canvas/SVG formatting, retain full header/GPIO
+  details on hover, and reserve space for top/bottom contacts. Unused labels stay
+  readable; redundant row badges and captions no longer collide with pin text.
+
 - MCU/SBC and module overviews use source-linked approximate PCB colors instead
   of a shared green/blue default, with readable labels on light boards. Bare
   packages and non-PCB assemblies use neutral terminal artwork; appearance

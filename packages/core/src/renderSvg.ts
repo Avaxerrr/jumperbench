@@ -12,6 +12,7 @@ import {
   renderFramelessComponentMarkup,
 } from "./componentGlyphs.js";
 import { renderSvgMaterialDefs } from "./svgDefs.js";
+import { getPinDetails, getPinDisplayLabels, getPinLabelPlacement } from "./pinLabels.js";
 
 export interface SvgRenderOptions {
   theme?: ThemeMode;
@@ -51,8 +52,6 @@ export function renderDiagramSvg(
   const textMuted = theme === "light" ? "#64748B" : "#94A3B8";
   const pinHoleBg = theme === "light" ? "#FFFFFF" : "#0F172A";
   const pinRing = theme === "light" ? "#475569" : "#94A3B8";
-  const rowBadgeBg = theme === "light" ? "#F1F5F9" : "#1E293B";
-  const rowBadgeText = theme === "light" ? "#475569" : "#CBD5E1";
 
   const errorWireIds = new Set<string>();
   const warnWireIds = new Set<string>();
@@ -232,6 +231,7 @@ export function renderDiagramSvg(
 
     // Pins & Labels
     const boardPinTextColor = isFrameless ? textPrimary : silStyle.pinLabelColor;
+    const pinLabels = getPinDisplayLabels(board);
     for (const pp of pb.pins) {
       const isUnused = pp.pin.unused;
       const pinOpacity = isUnused ? ' opacity="0.5"' : "";
@@ -248,68 +248,16 @@ export function renderDiagramSvg(
                   : "#94A3B8"
               : pinRing;
 
-      lines.push(`      <g${pinOpacity}>`);
+      lines.push(`      <g data-pin-ref="${escapeXml(pp.pin.ref)}"${isUnused ? ' data-pin-unused="true"' : ""}>`);
       if (!pp.connector) lines.push(
-        `        <circle cx="${pp.x}" cy="${pp.y}" r="5" fill="${pinHoleBg}" stroke="${roleDot}" stroke-width="2.2" />`,
+        `        <circle cx="${pp.x}" cy="${pp.y}" r="5" fill="${pinHoleBg}" stroke="${roleDot}" stroke-width="2.2"${pinOpacity} />`,
       );
 
-      const labelText = pp.pin.row ? `${pp.pin.label} [${pp.pin.row}]` : pp.pin.label;
-      if (pp.connector || pb.hidePinLabels) {
-        lines.push(`        <title>${escapeXml(labelText)}</title>`, "      </g>");
-        continue;
-      }
-      if (isFrameless || pb.terminalLayout === "servo-connector") {
-        const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
-        const bottomIdx = pp.pin.side === "bottom" ? bottomPins.findIndex((p) => p.pin.id === pp.pin.id) : -1;
-        let lx = pp.pin.side === "left" ? pp.x + 8 : pp.pin.side === "right" ? pp.x - 8 : pp.x;
-        let ly = pp.pin.side === "top" ? pp.y - 10 : pp.y - 8;
-        let anchor = pp.pin.side === "left" ? "start" : pp.pin.side === "right" ? "end" : "middle";
-        if (pb.terminalLayout) {
-          lx = pp.x;
-          ly = pp.y + 18;
-          anchor = "middle";
-        } else if (pp.pin.side === "bottom" && bottomPins.length >= 2) {
-          if (bottomIdx === 0) {
-            lx = pp.x - 9;
-            ly = pp.y + 3;
-            anchor = "end";
-          } else if (bottomIdx === bottomPins.length - 1) {
-            lx = pp.x + 9;
-            ly = pp.y + 3;
-            anchor = "start";
-          } else {
-            ly = pp.y + 15;
-          }
-        }
-        lines.push(
-          `        <text x="${lx}" y="${ly}" text-anchor="${anchor}" fill="${isUnused ? textMuted : boardPinTextColor}" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="700">${escapeXml(labelText)}</text>`,
-        );
-      } else if (pp.pin.side === "left") {
-        lines.push(
-          `        <text x="${pp.x + 11}" y="${pp.y + 4}" text-anchor="start" fill="${isUnused ? textMuted : boardPinTextColor}" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">${escapeXml(labelText)}</text>`,
-        );
-      } else if (pp.pin.side === "right") {
-        lines.push(
-          `        <text x="${pp.x - 11}" y="${pp.y + 4}" text-anchor="end" fill="${isUnused ? textMuted : boardPinTextColor}" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">${escapeXml(labelText)}</text>`,
-        );
-      } else if (pp.pin.side === "top") {
-        lines.push(
-          `        <text x="${pp.x}" y="${pp.y + 18}" text-anchor="middle" fill="${isUnused ? textMuted : boardPinTextColor}" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">${escapeXml(labelText)}</text>`,
-        );
-      } else {
-        lines.push(
-          `        <text x="${pp.x}" y="${pp.y - 11}" text-anchor="middle" fill="${isUnused ? textMuted : boardPinTextColor}" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">${escapeXml(labelText)}</text>`,
-        );
-      }
-
-      if (pp.pin.row && (pp.pin.side === "top" || pp.pin.side === "bottom")) {
-        lines.push(
-          `        <rect x="${pp.x - 14}" y="${pp.y + (pp.pin.side === "top" ? 22 : -32)}" width="28" height="13" rx="4" fill="${rowBadgeBg}" />`,
-        );
-        lines.push(
-          `        <text x="${pp.x}" y="${pp.y + (pp.pin.side === "top" ? 31.5 : -22.5)}" text-anchor="middle" fill="${rowBadgeText}" font-size="8.5">${escapeXml(pp.pin.row)}</text>`,
-        );
-      }
+      lines.push(`        <title>${escapeXml(getPinDetails(pp.pin))}</title>`);
+      const label = getPinLabelPlacement(pb, pp, pinLabels.get(pp.pin.id) ?? pp.pin.label, isFrameless);
+      if (label) lines.push(
+        `        <text x="${label.x}" y="${label.y}" text-anchor="${label.anchor}" fill="${boardPinTextColor}" font-size="${label.fontSize}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="${isFrameless || pb.terminalLayout === "servo-connector" ? "700" : "600"}" data-pin-label="${escapeXml(pp.pin.ref)}">${escapeXml(label.text)}</text>`,
+      );
 
       lines.push("      </g>");
     }

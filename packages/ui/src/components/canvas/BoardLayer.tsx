@@ -14,6 +14,10 @@ import {
   getBoardProfile,
   getBoardSilhouetteStyle,
   getComponentGuide,
+  getFramelessChromeY,
+  getPinDetails,
+  getPinDisplayLabels,
+  getPinLabelPlacement,
   isFramelessComponentKind,
   renderBoardSilhouetteMarkup,
   renderComponentGlyphMarkup,
@@ -124,7 +128,9 @@ export function BoardLayer({
         const accent = resolveBoardAccent(board.kind, board.color, theme);
         const silStyle = getBoardSilhouetteStyle(board, theme);
         const boardPinTextColor = isFrameless ? textPrimary : silStyle.pinLabelColor;
+        const pinLabels = getPinDisplayLabels(board);
         const hasPartGuide = getComponentGuide(board) !== null;
+        const framelessChromeY = isFrameless ? getFramelessChromeY(pb, hasPartGuide) : rect.y + 2;
         const hasDatasheet = getBoardProfile(board) !== null || hasPartGuide;
 
         const badgeText = rect.width >= 220 ? (board.value ?? board.voltage?.raw) : undefined;
@@ -247,7 +253,7 @@ export function BoardLayer({
                     <title>{board.name} Guide &amp; Electrical Specs</title>
                     <rect
                       x={rect.x + rect.width - 41}
-                      y={rect.y + 2}
+                      y={framelessChromeY}
                       width="18"
                       height="18"
                       rx="5"
@@ -255,7 +261,7 @@ export function BoardLayer({
                     />
                     <text
                       x={rect.x + rect.width - 32}
-                      y={rect.y + 15}
+                      y={framelessChromeY + 13}
                       text-anchor="middle"
                       fill={accent.headerText}
                       font-size="11"
@@ -280,7 +286,7 @@ export function BoardLayer({
                   <title>Edit {board.name} settings and terminals</title>
                   <rect
                     x={rect.x + rect.width - 20}
-                    y={rect.y + 2}
+                    y={framelessChromeY}
                     width="18"
                     height="18"
                     rx="5"
@@ -288,7 +294,7 @@ export function BoardLayer({
                   />
                   <text
                     x={rect.x + rect.width - 11}
-                    y={rect.y + 15}
+                    y={framelessChromeY + 13}
                     text-anchor="middle"
                     fill={accent.headerText}
                     font-size="11"
@@ -555,9 +561,8 @@ export function BoardLayer({
               const isProbeRed = lens === "workbench" && probeMode && probeRedPin === pp.pin.ref;
               const isProbeBlack = lens === "workbench" && probeMode && probeBlackPin === pp.pin.ref;
 
-              const labelText = pp.pin.row
-                ? `${pp.pin.label} [${pp.pin.row}]`
-                : pp.pin.label;
+              const labelText = getPinDetails(pp.pin);
+              const label = getPinLabelPlacement(pb, pp, pinLabels.get(pp.pin.id) ?? pp.pin.label, isFrameless);
 
               return (
                 <g
@@ -565,7 +570,7 @@ export function BoardLayer({
                   class="jb-pin-group"
                   aria-label={labelText}
                   data-pin-ref={pp.pin.ref}
-                  opacity={isUnused && !isHovered ? 0.55 : 1}
+                  data-pin-unused={isUnused ? "true" : undefined}
                   style={{
                     cursor: targetBlocked
                       ? "not-allowed"
@@ -793,114 +798,19 @@ export function BoardLayer({
                         fill={pinFill}
                         stroke={pinStroke}
                         stroke-width="2.2"
+                        opacity={isUnused && !isHovered ? 0.55 : 1}
                       />
                     )
                   )}
 
-                  {pp.connector || pb.hidePinLabels ? null : isFrameless || pb.terminalLayout === "servo-connector" ? (() => {
-                    const bottomPins = pb.pins.filter((p) => p.pin.side === "bottom");
-                    const bottomIdx =
-                      pp.pin.side === "bottom"
-                        ? bottomPins.findIndex((p) => p.pin.id === pp.pin.id)
-                        : -1;
-                    let lx =
-                      pp.pin.side === "left"
-                        ? pp.x + 8
-                        : pp.pin.side === "right"
-                          ? pp.x - 8
-                          : pp.x;
-                    let ly = pp.pin.side === "top" ? pp.y - 10 : pp.y - 8;
-                    let anchor: "start" | "end" | "middle" =
-                      pp.pin.side === "left"
-                        ? "start"
-                        : pp.pin.side === "right"
-                          ? "end"
-                          : "middle";
-                    if (pb.terminalLayout) {
-                      lx = pp.x;
-                      ly = pp.y + 18;
-                      anchor = "middle";
-                    } else if (pp.pin.side === "bottom" && bottomPins.length >= 2) {
-                      if (bottomIdx === 0) {
-                        lx = pp.x - 9;
-                        ly = pp.y + 3;
-                        anchor = "end";
-                      } else if (bottomIdx === bottomPins.length - 1) {
-                        lx = pp.x + 9;
-                        ly = pp.y + 3;
-                        anchor = "start";
-                      } else {
-                        ly = pp.y + 15;
-                      }
-                    }
-                    return (
-                      <text
-                        x={lx}
-                        y={ly}
-                        text-anchor={anchor}
-                        fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
-                        font-size="9.5"
-                        font-family="var(--jb-mono)"
-                        font-weight={isHovered || isHighlighted ? "800" : "700"}
-                      >
-                        {labelText}
-                      </text>
-                    );
-                  })() : (
-                    <>
-                      {pp.pin.side === "left" && (
-                        <text
-                          x={pp.x + 11}
-                          y={pp.y + 4}
-                          text-anchor="start"
-                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
-                          font-size="11.5"
-                          font-family="var(--jb-mono)"
-                          font-weight={isHighlighted || isHovered ? "800" : "600"}
-                        >
-                          {labelText}
-                        </text>
-                      )}
-                      {pp.pin.side === "right" && (
-                        <text
-                          x={pp.x - 11}
-                          y={pp.y + 4}
-                          text-anchor="end"
-                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
-                          font-size="11.5"
-                          font-family="var(--jb-mono)"
-                          font-weight={isHighlighted || isHovered ? "800" : "600"}
-                        >
-                          {labelText}
-                        </text>
-                      )}
-                      {pp.pin.side === "top" && (
-                        <text
-                          x={pp.x}
-                          y={pp.y + 18}
-                          text-anchor="middle"
-                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
-                          font-size="10.5"
-                          font-family="var(--jb-mono)"
-                          font-weight={isHighlighted || isHovered ? "800" : "600"}
-                        >
-                          {labelText}
-                        </text>
-                      )}
-                      {pp.pin.side === "bottom" && (
-                        <text
-                          x={pp.x}
-                          y={pp.y - 11}
-                          text-anchor="middle"
-                          fill={isUnused && !isHovered ? textMuted : boardPinTextColor}
-                          font-size="10.5"
-                          font-family="var(--jb-mono)"
-                          font-weight={isHighlighted || isHovered ? "800" : "600"}
-                        >
-                          {labelText}
-                        </text>
-                      )}
-                    </>
+                  {label && (
+                    <text x={label.x} y={label.y} text-anchor={label.anchor}
+                      fill={boardPinTextColor} font-size={label.fontSize}
+                      font-family="var(--jb-mono)"
+                      font-weight={isHovered || isHighlighted ? "800" : isFrameless || pb.terminalLayout === "servo-connector" ? "700" : "600"}
+                      data-pin-label={pp.pin.ref}>
+                      {label.text}
+                    </text>
                   )}
                 </g>
               );

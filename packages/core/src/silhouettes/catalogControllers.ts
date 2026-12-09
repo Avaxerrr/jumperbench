@@ -36,7 +36,7 @@ export function registerCatalogControllerSilhouettes(): void {
           qfnChip(cx, cy, Math.min(36, w * .23), { label: sbc ? "SoC" : "MCU", pinsPerSide: 7 }),
           pico ? smdTactileButton(cx, bodyY + 20, "BOOTSEL", "#F8FAFC") : "",
           wireless ? `<rect x="${cx - 23}" y="${cy + 45}" width="46" height="34" rx="2" fill="#A1A1AA" stroke="#D4D4D8"/><text x="${cx}" y="${cy + 65}" text-anchor="middle" fill="#18181B" font-size="8">RADIO</text>` : "",
-          `<text x="${cx}" y="${y + h - 20}" text-anchor="middle" fill="${palette.text}" font-size="8">${sbc ? "HEADER REFERENCE" : "PINOUT OVERVIEW"}</text>`,
+          `<title>${sbc ? "HEADER REFERENCE" : "PINOUT OVERVIEW"} · NOT TO SCALE</title>`,
         ].join("");
       },
     });
