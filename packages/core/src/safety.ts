@@ -10,7 +10,7 @@ import { ledMissingResistorRule, ledCurrentCheckRule } from "./parts/led/safety.
 import { capacitorOvervoltageRule } from "./parts/capacitor/safety.js";
 import { mosfetGateThresholdRule } from "./parts/mosfet/safety.js";
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
-import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire } from "./schema.js";
+import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire, VoltageRange } from "./schema.js";
 import { isPowerRole } from "./schema.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { lookupPinProfile } from "./boardProfiles.js";
@@ -37,6 +37,17 @@ export interface SafetyRule {
 
 function effectiveVoltage(pin: NormalizedPin, board: NormalizedBoard) {
   return pin.voltage ?? board.voltage;
+}
+
+/** Declared signal voltage ranges may differ at any logic level, including 1.8V. */
+function signalVoltageMismatch(a: VoltageRange, b: VoltageRange) {
+  if (a.min <= b.max + 1e-7 && b.min <= a.max + 1e-7) return null;
+  const legacy5v = (a.min >= 4.5 && b.max <= 3.6) || (b.min >= 4.5 && a.max <= 3.6);
+  return {
+    divider: legacy5v,
+    title: legacy5v ? "5V / 3.3V Logic Level Mismatch" : `${a.raw} / ${b.raw} Logic Level Mismatch`,
+    advice: legacy5v ? "Verify 5V tolerance or add a level shifter" : "Verify both pin voltage limits or add a suitable level shifter",
+  };
 }
 
 function hasLevelShifterNote(wire: NormalizedWire): boolean {
@@ -125,20 +136,19 @@ const overvoltageMismatchRule: SafetyRule = {
         continue;
       }
 
-      // Logic level mismatch: 5V-only board signal wired directly to 3.3V-only board signal
+      // Check incompatible declared signal voltage ranges.
       if (!isPowerRole(from.role) && !isPowerRole(to.role)) {
         const vA = effectiveVoltage(from, fromBoard);
         const vB = effectiveVoltage(to, toBoard);
         if (vA && vB) {
-          const highToLow =
-            (vA.min >= 4.5 && vB.max <= 3.6) || (vB.min >= 4.5 && vA.max <= 3.6);
-          if (highToLow) {
+          const mismatch = signalVoltageMismatch(vA, vB);
+          if (mismatch) {
             issues.push({
               id: `logic-level-${wire.id}`,
               ruleId: this.id,
               severity: "warning",
-              title: "5V / 3.3V Logic Level Mismatch",
-              message: `Signal "${wire.fromRef} → ${wire.toRef}" links ${fromBoard.name} (${vA.raw}) and ${toBoard.name} (${vB.raw}). Verify 5V tolerance or add a level shifter / voltage divider.`,
+              title: mismatch.title,
+              message: `Signal "${wire.fromRef} → ${wire.toRef}" links ${fromBoard.name} (${vA.raw}) and ${toBoard.name} (${vB.raw}). ${mismatch.advice}${mismatch.divider ? " / voltage divider" : ""}.`,
               wireIds: [wire.id],
               boardIds: [wire.fromBoardId, wire.toBoardId],
             });
@@ -1125,17 +1135,18 @@ export function evaluateProposedWire(
     checkRevPol(fromBoard, from, to) ?? checkRevPol(toBoard, to, from);
   if (revPolWarn) return revPolWarn;
 
-  // 5. Warn: 5V / 3.3V logic level mismatch on signal pins
+  // 5. Warn: incompatible declared logic voltage ranges on signal pins
   if (!isPowerRole(from.role) && !isPowerRole(to.role)) {
     const vA = effectiveVoltage(from, fromBoard);
     const vB = effectiveVoltage(to, toBoard);
     if (vA && vB) {
-      if ((vA.min >= 4.5 && vB.max <= 3.6) || (vB.min >= 4.5 && vA.max <= 3.6)) {
+      const mismatch = signalVoltageMismatch(vA, vB);
+      if (mismatch) {
         return {
           status: "warn",
           ruleId: "overvoltage-mismatch",
-          title: "5V / 3.3V Logic Level Mismatch",
-          message: `Links ${fromBoard.name} (${vA.raw}) directly to ${toBoard.name} (${vB.raw}). Verify 5V tolerance or add a level shifter.`,
+          title: mismatch.title,
+          message: `Links ${fromBoard.name} (${vA.raw}) directly to ${toBoard.name} (${vB.raw}). ${mismatch.advice}.`,
         };
       }
     }

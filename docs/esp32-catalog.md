@@ -1,6 +1,6 @@
 # ESP32 carrier profiles
 
-The ESP32 expansions add six exact carrier/module combinations. Search
+The ESP32 expansions add seven exact carrier/module combinations. Search
 these names in Add Part or Quick Add, or use their template IDs in MCP/JSON.
 Existing template and terminal IDs remain compatible with saved circuits.
 
@@ -12,6 +12,7 @@ Existing template and terminal IDs remain compatible with saved circuits.
 | ESP32-S2-Saola-1M, v1.2 (legacy/EOL WROOM-N4) | `espressif/esp32-s2-saola-1m-v1-2` | 21 + 21; Micro-USB UART bridge |
 | ESP8684-DevKitM-1-H4X, v1.1 (ESP32-C2) | `espressif/esp8684-devkitm-1-v1-1-h4x` | 15 + 15; Micro-USB UART bridge |
 | ESP32-H2-DevKitM-1-N4S, v1.3 | `espressif/esp32-h2-devkitm-1-v1-3-n4s` | 15 + 15; UART and native USB Serial/JTAG USB-C |
+| ESP32-P4X-Function-EV-Board, schematic v1.7 baseline | `espressif/esp32-p4x-function-ev-board-sch-v1-7` | J1 2×20 breakout; Serial/JTAG, OTG full-speed and OTG high-speed USB-C |
 
 These entries cover wiring, manufacturer pin references, generic DC output tests
 and generated pin constants. Catalog presence does not add a physical hardware
@@ -97,7 +98,7 @@ exact carrier. C6 permits either or both USB sockets; header power modes are
 mutually exclusive with USB. GPIOs use a conservative 3.3V wiring ceiling and are
 not 5V tolerant. Use external drivers for loads and check exact DC conditions.
 
-The six added entries deliberately omit unverified whole-board current and rail
+The seven added entries deliberately omit unverified whole-board current and rail
 ratings. Power Summary names unspecified current and excludes it from numerical
 planning totals. The shared 300 mA / 500 mA rail assumptions are explicitly marked
 as estimates. Existing ESP32 current/rail figures are also marked as estimates;
@@ -108,3 +109,45 @@ Repeated headers on the same MCU supply rail share continuity. The simplified
 model accepts external 3.3V with USB disabled and does not create a 5V output from
 that input. It does not model regulator thermal limits, transient behavior,
 reverse leakage, USB negotiation or protection-device behavior.
+
+
+## P4X header and interface scope
+
+The current P4X profile follows the [official P4X guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html),
+[Arduino board guide](https://docs.espressif.com/projects/arduino-esp32/en/latest/boards/ESP32-P4X-Function-EV-Board.html),
+[chip datasheet](https://documentation.espressif.com/esp32-p4_datasheet_en.pdf)
+and [official reference package](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/_downloads/3ccd3fcf4b943035f2313b42bcff07e7/ESP32-P4X-Function-EV-Board-EN.zip).
+The reference package contains a schematic marked v1.7 (February 3, 2026) and
+PCB/placement files marked v1.6 (September 25, 2025). The template identity names
+the schematic baseline explicitly. The official Arduino guide calls the board
+v1.6 with silicon v3.1 or later; the old P4 v1.4/v1.5.2 boards are separate EOL
+variants. Matching a board name alone does not establish a matching assembly.
+
+The 40 J1 terminals are shown as a numbered breakout: odd positions on the left,
+even positions on the right. This maps the two-row header, rather than claiming
+that the physical PCB has two separate edge headers. J1 positions 22, 23, 27, 28
+and 40 remain NC with stock resistor links. GPIO0/1 require crystal-link changes;
+GPIO45 requires an SD power-control link change. These modified configurations
+are not part of the stock profile.
+
+GPIO46–48 use the firmware-controlled ESP_LDO_VO4 / VDD_IO_5 domain, which may be
+off, 1.8V or 3.3V. The profile applies a conservative **1.8V planning ceiling**
+and excludes these pins from simulated output controls and generated firmware
+assignments until a separate, verified domain configuration is supplied. This
+restriction does not mean the silicon is input-only or has an absolute 1.8V
+rating. The generic DC model does not configure or emulate that regulator.
+The remaining J1 GPIOs use the verified 3.3V domains in this schematic.
+
+Shared connections need firmware coordination: GPIO7/8 are the onboard I2C bus,
+GPIO6 is C6 wakeup, GPIO53 controls the audio amplifier and GPIO54 controls C6
+enable. GPIO26/27 also connect to full-speed USB. UART0 TX37/RX38 are distinct
+from native USB Serial/JTAG on GPIO24/25, which are not J1 terminals.
+
+The three USB-C terminals represent bundled power inputs, assuming the board
+power switch is ON. They keep separate socket centers for wiring and hit targets.
+MIPI, Ethernet, audio, MicroSD, the C6 programming header and USB-A host interfaces
+are reference artwork/notes, without connectable terminals or protocol simulation
+in this profile. The documented 500mA USB-A host limit does not establish a board
+3.3V peripheral budget. P4 itself has no Wi-Fi/Bluetooth radio; the board's C6
+module provides wireless connectivity. Catalog presence adds no hardware adapter,
+flashing support or physical test results.

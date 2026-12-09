@@ -27,6 +27,7 @@ it("discovers, wires, edits and reopens the exact ESP32 carriers through product
     ["espressif/esp32-s2-saola-1m-v1-2", "saola-1m-v1-2", "GPIO43"],
     ["espressif/esp8684-devkitm-1-v1-1-h4x", "devkitm-1-v1-1-h4x", "GPIO20"],
     ["espressif/esp32-h2-devkitm-1-v1-3-n4s", "devkitm-1-v1-3-n4s", "GPIO24"],
+    ["espressif/esp32-p4x-function-ev-board-sch-v1-7", "p4x-function-ev-board-sch-v1-7", "GPIO37"],
   ];
   try {
     await connect();
@@ -45,7 +46,7 @@ it("discovers, wires, edits and reopens the exact ESP32 carriers through product
     let revision = patched.revision;
     let previous = "mcu2.tx";
     // Exercise new family aliases through revision-safe production edits too.
-    for (const index of [3, 4, 5]) {
+    for (const index of [3, 4, 5, 6]) {
       const current = `mcu${index}.TX`;
       const edit = await call("edit_wiring_diagram", { diagramId: "esp32-contract", expectedRevision: revision,
         removeWires: [{ from: "r.A", to: previous }], addWires: [{ from: current, to: "r.A" }] });
@@ -55,9 +56,9 @@ it("discovers, wires, edits and reopens the exact ESP32 carriers through product
       previous = current;
     }
     const read = await call("read_wiring_diagram", { diagramId: "esp32-contract" });
-    expect(read.spec.wires[0]).toMatchObject({ from: "mcu5.TX", to: "r.A" });
-    expect(normalizeWiringSpec(read.spec).wires[0]!.fromRef).toBe("mcu5.GPIO24");
-    expect(read.spec.boards.slice(0, 6).map((b: any) => b.template)).toEqual(records.map(([id]) => id));
+    expect(read.spec.wires[0]).toMatchObject({ from: "mcu6.TX", to: "r.A" });
+    expect(normalizeWiringSpec(read.spec).wires[0]!.fromRef).toBe("mcu6.GPIO37");
+    expect(read.spec.boards.slice(0, 7).map((b: any) => b.template)).toEqual(records.map(([id]) => id));
     await Promise.all([client.close(), server.close()]);
     server = createJumperBenchMcpServer({ dataDir }).server;
     client = new Client({ name: "esp32-reopened", version: "1" });

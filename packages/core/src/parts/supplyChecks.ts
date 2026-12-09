@@ -18,7 +18,8 @@ export function findSupplyVoltageMismatches(diagram: NormalizedDiagram, input: S
     const path = graph.walk([source.ref]);
     for (const ref of path.refs) {
       const target = diagram.pinMap.get(ref)!;
-      if (target.boardId === board.id) continue;
+      // A header rail can overvolt a signal on the same controller too.
+      if (target.ref === source.ref) continue;
       const targetBoard = diagram.boardMap.get(target.boardId)!;
       const range = target.voltage ?? (isPowerRole(target.role) && target.role !== "gnd" ? targetBoard.voltage : null);
       const sourceReturn = getPartCableReturn(board, source.id), targetReturn = getPartCableReturn(targetBoard, target.id);
@@ -31,7 +32,7 @@ export function findSupplyVoltageMismatches(diagram: NormalizedDiagram, input: S
       seen.add(key);
       mismatches.push({ key,
         message: `${output.label ?? board.name + " " + source.label} supplies ${Number(voltageV.toFixed(6))}V relative to the target return; ${targetBoard.name} ${target.label} requires ${range.raw}.`,
-        boardIds: [board.id, targetBoard.id], wireIds: [...path.wireIds] });
+        boardIds: [...new Set([board.id, targetBoard.id])], wireIds: [...path.wireIds] });
     }
   }
   return mismatches;

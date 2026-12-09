@@ -8,6 +8,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- An ESP32-P4X Function EV profile scoped to the v1.7 schematic, with all 40 J1
+  positions, three USB-C power sockets, numbered breakout artwork and conservative
+  restrictions for firmware-controlled GPIO voltage domains.
+
 - Exact ESP32-S2-Saola-1M v1.2 (legacy/EOL), ESP8684-DevKitM-1-H4X v1.1
   (ESP32-C2) and ESP32-H2-DevKitM-1-N4S v1.3 profiles, including assembly-specific
   ADC, crystal, USB, UART and GPIO restrictions.
@@ -48,6 +52,10 @@ batch; it does not mean packages or a Git tag have been published.
   internal dependency ranges and the npm lockfile.
 
 ### Fixed
+
+- Supply voltage checks also validate connections from a board header rail to
+  a voltage-restricted signal on the same board. Logic-level warnings also cover
+  incompatible 1.8V signal ranges.
 
 - MCP wire removal resolves pin aliases and case consistently with wire creation,
   including direction-insensitive endpoint selectors.
