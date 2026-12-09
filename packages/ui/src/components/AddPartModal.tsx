@@ -172,7 +172,7 @@ export function AddPartModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div class="jb-modal jb-modal-lg" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Add part or board to bench">
+      <div class="jb-modal jb-modal-lg jb-catalog-modal" role="dialog" ref={dialog} tabIndex={-1} aria-modal="true" aria-label="Add part or board to bench">
         <div class="jb-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "9px" }}>
             <div class="jb-part-icon-box" style={{ width: "28px", height: "28px" }}>
@@ -195,7 +195,7 @@ export function AddPartModal({
           </button>
         </div>
 
-        <div class="jb-modal-tabbar">
+        <div class="jb-modal-tabbar" role="group" aria-label="Component categories">
           <button
             type="button"
             class={`jb-tab ${tab === "library" && !q ? "jb-tab-active" : ""}`}
@@ -369,16 +369,8 @@ export function AddPartModal({
                         <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 650, fontSize: "12px" }}>{tpl.label}</div>
-                        <div
-                          style={{
-                            fontSize: "10.5px",
-                            color: "var(--jb-text-subtle)",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
+                        <div class="jb-template-title">{tpl.label}</div>
+                        <div class="jb-template-description" title={tpl.shortDesc}>
                           {tpl.shortDesc}
                         </div>
                       </div>

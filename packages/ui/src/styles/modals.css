@@ -748,6 +748,76 @@
   background: var(--jb-surface);
 }
 
+/* Keep every category and card inside the catalog, including long model names. */
+.jb-catalog-modal {
+  width: 800px;
+  overflow: hidden;
+}
+
+.jb-catalog-modal .jb-modal-header,
+.jb-catalog-modal .jb-modal-tabbar,
+.jb-catalog-modal .jb-modal-footer {
+  flex-shrink: 0;
+}
+
+.jb-catalog-modal .jb-modal-tabbar {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.jb-catalog-modal .jb-modal-body {
+  min-height: 0;
+  min-width: 0;
+}
+
+.jb-catalog-modal .jb-template-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  max-height: 320px;
+  overscroll-behavior-y: contain;
+}
+
+.jb-catalog-modal .jb-template-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jb-template-title {
+  font-weight: 650;
+  font-size: 12px;
+}
+
+.jb-template-description {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--jb-text-subtle);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.jb-catalog-modal .jb-field-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.jb-catalog-modal .jb-modal-footer > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jb-catalog-modal .jb-modal-footer .jb-btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  .jb-catalog-modal .jb-template-grid,
+  .jb-catalog-modal .jb-field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .jb-library-row {
   display: flex;
   align-items: center;

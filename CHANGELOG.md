@@ -69,6 +69,9 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Fixed
 
+- The part catalog wraps category buttons and long component names within the
+  modal, with a single-column layout on narrow screens and no horizontal scrolling.
+
 - Supply voltage checks also validate connections from a board header rail to
   a voltage-restricted signal on the same board. Logic-level warnings also cover
   incompatible 1.8V signal ranges.
