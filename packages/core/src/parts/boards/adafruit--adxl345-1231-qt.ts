@@ -36,6 +36,7 @@ export const board: BoardDatabaseEntry = {
   "source": "https://raw.githubusercontent.com/adafruit/Adafruit_ADXL345_PCB/0d863e1e75eeb2bbb8324bbc15c622388ea3f0de/ADXL345%20STEMMA%20QT.sch",
   "chipSource": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCL','SDA']}],
   "chipMinVoltageV": 2,
   "conditions": "Exact QT regulator path is represented separately from assembly overhead. ADXL345 RevG Tables7/8 at VS2.5V/VDDIO1.8V/25°C: normal100Hz140µA, low-power100Hz50µA and standby0.1µA typical. Use at the board3.3V rail is explicitly an indicative current approximation; equal peak is not a maximum rating.",
   "modes": [
@@ -82,7 +83,7 @@ export const board: BoardDatabaseEntry = {
           "label": "3Vo OUT",
           "role": "other",
           "row": "JP1.2",
-          "note": "3.3V regulator OUTPUT; do not backfeed. No regulated output-source model.",
+          "note": "3.3V regulator OUTPUT; do not backfeed. The AP2112 path uses a configured DC/dropout model.",
           "voltage": "3.3V",
           "aliases": [
             "3Vo",
@@ -173,7 +174,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "STEMMA QT 6+4-PTH layout · 3.3V profile",
     "mcu": "ADXL345 STEMMA QT peripheral; no user-programmable MCU",
-    "logicVoltage": "Selected3.3V logic profile; inspect direct and shifted terminals",
+    "logicVoltage": "SCL/SDA HIGH follows wired VIN; direct sensor terminals retain 3.3V limits",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Peripheral configuration only; no user MCU memory",
     "usb": "I2C 0x53 /SPI sharedterminals; no USB",
@@ -182,7 +183,7 @@ export const board: BoardDatabaseEntry = {
     "notes": [
       "The attached power profile adds a documented regulator path and selected chip-current contribution; full assembly/bus demand remains incomplete. It does not synthesize sensor data or execute register commands.",
       "Exact product 1231 STEMMA QT revision: bottom JP1 has six pads; top JP2 has four pads including an extra GND. Both rows are shown left-to-right from the component side.",
-      "VIN supports 3–5V and sets the host-side SCL/SDA pull-ups. The static signal-pin limits retain a conservative 3.3V host baseline and do not follow VIN dynamically: at 5V VIN, use a compatible host or external level translation. SDO, CS and interrupt terminals connect directly to the 3.3V sensor domain.",
+      "VIN supports 3–5V and sets the host-side SCL/SDA pull-ups. The declared signal domain resolves wired VIN and checks connected host voltage limits; at 5V VIN, use a compatible host or external level translation. SDO, CS and interrupt terminals retain their separate 3.3V sensor-domain limits.",
       "Three-axis accelerometer only; no gyroscope or magnetometer. Range selection, event setup, calibration and drivers remain host responsibilities.",
       "The passive model joins only the two physical ground pads. No acceleration, motion, SPI/I2C transactions or interrupt events are generated.",
       "Generic schematic artwork with fixed connector identities. No firmware execution, physical hardware adapter or fabricated sensor reading is included."

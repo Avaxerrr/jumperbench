@@ -28,20 +28,23 @@ describe.each(tables)("$entry.model source wiring reference", row => {
   expect(reopened.boards[0]!.pins).toEqual(board.pins);
   expect(new Set(board.pins.map(p => p.id)).size).toBe(board.pins.length);
  });
- it("does not imply a regulated source, charger, cutoff or relay execution model", () => {
+ it("declares electrical support only for its registered execution model", () => {
   const board = normalized(row.entry.id).boards[0]!;
   expect(isPartController(board)).toBe(false);
   expect(row.entry.firmware).toBeUndefined();
   expect(row.entry.hardware).toBeUndefined();
   expect(row.entry.electrical).toBeUndefined();
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
-  const passive = row.entry === boost || row.entry === charger;
+  const passive = row.entry === boost || row.entry === charger || row.entry === relay;
   const explicitDemand = row.entry===carrier||row.entry===charger||row.entry===protector;
   const converter = row.entry === buck || row.entry === boost;
   expect(getPartCapabilities(board).simulation).toBe(converter||explicitDemand ? "profile-dc" : passive ? "model" : "unsupported");
   if (!passive && !converter && !explicitDemand) expect(getPartSimulation(board)).toBeUndefined();
   if(explicitDemand)expect(getPartSimulation(board)).toBeDefined();
   if (converter) expect(board.powerProfile).toMatchObject({ kind: "converter", evidence: { basis: "estimate" } });
+  else if(row.entry===charger)expect(board.powerProfile).toMatchObject({kind:'system',charger:{model:{fastChargeMa:500,safetyTimeoutSeconds:0}}});
+  else if(row.entry===protector)expect(board.powerProfile).toMatchObject({kind:'system',protection:{model:{overvoltageV:4.275}}});
+  else if(row.entry===relay)expect(row.entry.profile.notes.join(' ')).toContain('Software model');
   else expect(row.entry.profile.notes.join(" ")).toContain("Reference only");
  });
 });

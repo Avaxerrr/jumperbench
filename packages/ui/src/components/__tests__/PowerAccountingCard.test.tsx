@@ -25,7 +25,7 @@ it("uses primary input watts and never adds converter output power or mixed mA t
   expect(root.querySelector(".jb-power-live")?.textContent).toBe("0.35 W DC modeled");
   expect(root.textContent).not.toContain("9999");
   expect(root.querySelectorAll(".jb-insp-source-chip")).toHaveLength(1);
-  expect(root.textContent).toContain("Converter output: 3.3 V relative to GND. 100–200 mA");
+  expect(root.textContent).toContain("Converter output plan: 3.3 V relative to GND. 100–200 mA");
   expect(root.textContent).toContain("Do not add the rail rows together");
 });
 
@@ -104,4 +104,22 @@ it("uses DC watts and applicability warnings in the top bar without claiming mea
   act(() => render(<TopBar {...props} />, root)); expect(root.querySelector(".jb-topbar-ma-chip")?.textContent).toBe("0.35 W DC modeled");
   act(() => render(<TopBar {...props} simulation={{ ...simulation, profileValidity: { valid: false, issues: [] } }} />, root));
   expect(root.querySelector(".jb-topbar-ma-chip")?.textContent).toBe("DC outside model");
+});
+
+
+it("updates source rows from the actual DC point while keeping the nominal input plan separate", () => {
+  const live = { ...simulation, sourcePower: [{ boardId: "usb", pinRef: "usb.OUT", returnRef: "usb.GND", voltageV: 5, currentMa: 100, powerMw: 500 }] };
+  draw(accounting(), live);
+  expect(root.querySelector(".jb-power-estimate")?.textContent).toBe("Input plan: 0.367–0.733 W");
+  expect(root.querySelector(".jb-power-usage")?.textContent).toBe("0.5 W DC");
+  draw(accounting(), { ...live, sourcePower: [{ ...live.sourcePower[0]!, currentMa: 150, powerMw: 750 }] });
+  expect(root.querySelector(".jb-power-usage")?.textContent).toBe("0.75 W DC");
+  expect(root.textContent).toContain("Primary input plan: 5 V");
+});
+
+it("keeps a source with a live overload visible even when its planning demand is below the limit", () => {
+  const sources = Array.from({ length: 6 }, (_, i) => source(`s${i}`));
+  draw(accounting({ sources }), { ...simulation, sourcePower: [{ boardId: "s5", pinRef: "s5.OUT", returnRef: "s5.GND", voltageV: 5, currentMa: 1000, powerMw: 5000 }] });
+  const first = root.querySelector(".jb-power-rail")!;
+  expect(first.textContent).toContain("Supply s5"); expect(first.textContent).toContain("Over limit"); expect(first.textContent).toContain("5 W DC");
 });

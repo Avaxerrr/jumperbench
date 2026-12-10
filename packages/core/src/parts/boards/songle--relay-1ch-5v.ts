@@ -1,3 +1,5 @@
+import { numeric } from "./installDeviceSoftwareModel.js";
+import {moduleRelayLiveConnections} from './deviceSoftwareModels.js';
 import { simulation } from "./songle--relay-1ch-5v.simulation.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -8,7 +10,9 @@ export const board: BoardDatabaseEntry = {
     model: "1-Ch 5V Relay Module",
     revision: "SRD-05VDC-SL-C · 10A",
     silkscreenModel: "SRD-05VDC",
-    electrical: { typicalMa: 5, peakMa: 75 },
+    electrical: { typicalMa: 5, peakMa: 75, ratingBasis: "estimate" },
+    powerSupport: {scope:"dc",sources:[],detail:"Configured generic 5V relay carrier: 70Ω coil-on, 2500Ω idle, 0.1Ω contacts, selectable trigger polarity, 10ms pickup/5ms release defaults. Exact carrier LEDs/driver/optocoupler require characterization."},
+    definition: {power:{liveConnections:moduleRelayLiveConnections},guide:{kind:"actuator",title:"Configured relay carrier",designator:"K",category:"electromechanical",summary:"Transistor-driven 5V SPDT relay; polarity and mechanical times are explicit scenario inputs.",howItWorks:"IN controls the coil load. Contact position follows configured pickup/release delays in timelines; the contact circuit remains galvanically separate.",pinGuide:[],tips:["Default trigger is active HIGH for compatibility. Select LOW to match an active-low carrier.","Coil-on current is VCC/70Ω; idle is VCC/2500Ω. Exact board LEDs, flyback and thermal behavior need measured data."],properties:[{key:"triggerPolarity",label:"Trigger polarity",type:"select",defaultValue:"high",options:[{value:"high",label:"Active HIGH"},{value:"low",label:"Active LOW"}]},numeric("operateTimeMs","Pickup delay",10,0,10000,"ms"),numeric("releaseTimeMs","Release delay",5,0,10000,"ms")] }},
     spec: {
         name: "1-Ch 5V Relay",
         subtitle: "SRD-05VDC · 10A Switch",

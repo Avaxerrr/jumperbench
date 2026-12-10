@@ -1,12 +1,14 @@
+import {optocouplerLiveConnections} from "./deviceLiveConnections.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import {optocouplerModel} from './deviceSoftwareModels.js';
+import {installDeviceSoftwareModel,numeric} from './installDeviceSoftwareModel.js';
 
 /**
  * 4N35 (DIP-6); exact pinout / package reference.
  * https://www.vishay.com/docs/81181/4n35.pdf
  */
 export const board: BoardDatabaseEntry = {
-  powerSupport: {"scope": "reference", "detail": "No independent supply pair. Device conduction, transfer, temperature, switching or surge behavior needs an exact component model; pinout alone is not a verified power calculation.", "sources": ["https://www.vishay.com/docs/81181/4n35.pdf"]},
     id: "vishay/4n35-dip6",
     silkscreenModel: "4N35",
     manufacturer: "Vishay",
@@ -19,7 +21,7 @@ export const board: BoardDatabaseEntry = {
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "4N35 (DIP-6)",
-        subtitle: "Phototransistor optocoupler · Reference only",
+        subtitle: "Phototransistor optocoupler · Configured DC model",
         kind: "module",
         pins: {
             left: [
@@ -43,14 +45,14 @@ export const board: BoardDatabaseEntry = {
         logicVoltage: "Current-driven LED input and isolated phototransistor output; no logic-supply pin",
         inputVoltage: "No VCC pin; LED and transistor circuits have independent references",
         memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        usb: "No USB; configured two-channel bridge model",
         gpioMaxCurrent: "LED and collector limits depend on temperature and test conditions; choose resistor and output pull-up from CTR requirements",
         strappingPins: [],
         notes: [
             "DIP-6 top view, notch up: 1 anode, 2 cathode, 3 NC, 4 emitter, 5 collector, 6 base. K avoids confusing the LED cathode with collector C.",
             "Use an LED series resistor. Current-transfer ratio depends on LED current, temperature and collector conditions; a threshold-only digital isolator model would be misleading.",
             "The input and output domains are galvanically separate. Do not join K and E automatically. The isolation test voltage is not a blanket permitted working voltage for an assembled circuit.",
-            "Reference only: optical transfer, CTR, leakage, saturation, timing and isolation certification are not simulated. No automatic transistor conduction or LED/transistor electrical bridge is created.",
+            "Configured DC model: LED current produces isolated optical base drive with editable CTR, leakage and output compliance. Base bias/shunting is explicit; the LED and transistor circuits never gain a conductive bond. Timing and isolation certification require separate data and testing.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [
@@ -63,3 +65,7 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+installDeviceSoftwareModel(board,optocouplerModel,"Isolated LED-to-phototransistor transfer, explicit CTR/base bias and output compliance; K and E are never bonded.",[
+ numeric('ledOffsetV','LED voltage offset',1.2,0,6,'V'),numeric('ledResistanceOhms','LED dynamic resistance',10,.001,1e6,'Ω'),numeric('currentTransferRatio','Configured current transfer ratio',1,0,10),numeric('transistorGain','Configured transistor gain',100,10,10000),numeric('baseOffsetV','Base-emitter offset',.65,0,2,'V'),numeric('baseResistanceOhms','Base dynamic resistance',100,.001,1e9,'Ω'),numeric('baseLeakageResistanceOhms','Configured base leakage resistance',1e9,1,1e15,'Ω'),numeric('saturationV','Collector saturation voltage',.2,0,30,'V'),numeric('saturationResistanceOhms','Saturated collector resistance',10,.001,1e9,'Ω')]);
+
+board.definition!.power={...board.definition!.power,liveConnections:optocouplerLiveConnections};

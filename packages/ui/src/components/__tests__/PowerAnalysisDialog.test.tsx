@@ -52,6 +52,16 @@ it("exports recorded scenario results with the exact wire model and explicit syn
   const clicks = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   try { draw(); change("Scenario duration (s)", "1"); click("Run scenario"); await vi.waitFor(() => expect(root.querySelector('[aria-label="Scenario results"]')).not.toBeNull()); click("Export validation report");
     const blob = create.mock.lastCall![0] as Blob; const text = await blob.text(); const report = JSON.parse(text);
-    expect(report.circuit.wires[0].electrical).toEqual({ resistanceOhms: .2 }); expect(report.timeline.samples).toHaveLength(2); expect(report.simulationInput.powered).toBe(true); expect(report.scope).toContain("No firmware execution"); expect(report.appBuild).toBeTruthy();
+    expect(report.circuit.wires[0].electrical).toEqual({ resistanceOhms: .2 }); expect(report.timeline.samples).toHaveLength(2); expect(report.simulationInput.powered).toBe(true); expect(report.scope).toContain("no compiled firmware emulation"); expect(report.appBuild).toBeTruthy();
   } finally { create.mockRestore(); revoke.mockRestore(); clicks.mockRestore(); }
+});
+
+
+it("validates device commands, runs property events, and clears stale results after editing advanced JSON", async () => {
+  draw(); change("Scenario duration (s)", "2");
+  change("Advanced scenario events (JSON)", '{"not":"an array"}'); expect(button("Run scenario").disabled).toBe(true);
+  change("Advanced scenario events (JSON)", JSON.stringify([{timeSeconds:1,componentProps:{source:{outputVoltageV:4.5}}}]));
+  expect(button("Run scenario").disabled).toBe(false); click("Run scenario");
+  await vi.waitFor(() => expect(root.querySelector('[aria-label="Scenario results"]')).not.toBeNull());
+  change("Advanced scenario events (JSON)", "["); expect(root.querySelector('[aria-label="Scenario results"]')).toBeNull(); expect(button("Run scenario").disabled).toBe(true);
 });

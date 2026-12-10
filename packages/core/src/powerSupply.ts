@@ -1,3 +1,5 @@
+import {resolveComponentProps} from "./parts/properties.js";
+import type { NormalizedPin } from "./schema.js";
 import type { NormalizedBoard } from "./schema.js";
 
 type Supply = Pick<NormalizedBoard, "kind" | "props"> & { powerProfile?: unknown };
@@ -28,4 +30,15 @@ export function getPsuChannel(board: Supply, pinId: string) {
     voltageV: definition.id === "usb" ? 5 : number(`${definition.id}VoltageV`, definition.voltage, 0, 30),
     maxCurrentA: number(`${definition.id}CurrentA`, definition.current, 0.01, 10),
   };
+}
+
+/** Generic source setpoint wins over serialized terminal annotations. Bench
+ * channels retain their independent fixed/adjustable policies above. */
+export function getPsuOutputVoltage(board:NormalizedBoard,pin?:NormalizedPin):number {
+ const channel=pin?getPsuChannel(board,pin.id):null;if(channel)return channel.voltageV;
+ const raw=resolveComponentProps(board).outputVoltageV;
+ const value=raw===undefined?(pin?.voltage?.min??board.voltage?.min??(pin?.role==='power_3v3'?3.3:5)):
+   typeof raw==='number'?raw:typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;
+ if(!Number.isFinite(value)||value<0||value>48)throw new Error('Generic PSU output voltage must be finite in0..48V.');
+ return value;
 }

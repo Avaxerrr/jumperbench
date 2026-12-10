@@ -70,6 +70,7 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
         polarized?: boolean;
         color?: string;
         powerProfile?: PowerProfileInput | null;
+      behaviorProgram?: import("@jumperbench/core").BehaviorProgramInput | null;
       },
       options?: { silent?: boolean },
     ) => {

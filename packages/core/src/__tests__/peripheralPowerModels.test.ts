@@ -10,7 +10,8 @@ const input={...DEFAULT_SIMULATION_INPUT,powered:true,requireExplicitPowerSource
 const source=(v:number):WiringSpecInput["boards"][number]=>({id:"supply",kind:"psu",name:"Independent DC source",voltage:`${v}V`,props:{outputVoltageV:v,maxCurrentA:5},pins:{right:[{id:"VCC",role:"power_vcc",voltage:`${v}V`},{id:"GND",role:"gnd"}]}});
 const direct=(template:string,voltage:number,pinId:string,returnPinId:string,mode?:string)=>{
  const inherited=getBoardDatabaseEntry(template)!.spec.powerProfile;
- if(!inherited||inherited.kind!=="load"&&inherited.kind!=="system")throw new Error("Expected peripheral profile");
+ if(!inherited)return normalizeWiringSpec({title:"Functional manufacturer scenario",boards:[source(voltage),{id:"part",template,...(mode?.startsWith("sleep")?{props:{oscillatorSleep:true}}:{})}],wires:[{id:"feed",from:"supply.VCC",to:`part.${pinId}`},{id:"return",from:`part.${returnPinId}`,to:"supply.GND"}]});
+ if(inherited.kind!=="load"&&inherited.kind!=="system")throw new Error("Expected peripheral profile");
  return normalizeWiringSpec({title:"Manufacturer current scenario",boards:[source(voltage),{id:"part",template,powerProfile:{...inherited,...(mode?{selectedMode:mode}:{})}}],wires:[{id:"feed",from:"supply.VCC",to:`part.${pinId}`},{id:"return",from:`part.${returnPinId}`,to:"supply.GND"}]});
 };
 // Independent values from the referenced manufacturer current tables. These
@@ -39,19 +40,27 @@ const currentCases:[string,number,string,string,string,number][]=[
  ["ti/sn65hvd230d-soic8",3.3,"VCC","GND","receiver-active-standby",.37],
  ["microchip/mcp2515-i-p-pdip18",5,"VDD","VSS","active-upper-bound",10],
  ["microchip/mcp2515-i-p-pdip18",5,"VDD","VSS","sleep-upper-bound",.005],
- ["ti/bq29700dser-wson6",3.9,"BAT","VSS","normal-typical-scenario",.004],
  ["panasonic/ekmc1601111",3.3,"VDD","GND","standby-typical-scenario",.17],
  ["allegro/a3144eua",5,"VCC","GND","output-off-indicative",4.4],
 ];
 describe("peripheral manufacturer power scenarios",()=>{
+ it('accounts BQ29700 quiescent current in its stateful protection model rather than double-counting an obsolete load mode',()=>{
+  const d=direct('ti/bq29700dser-wson6',3.9,'BAT','VSS','protection-active'),p=d.boardMap.get('part')!,result=simulateDiagram(d,input);
+  expect(getPowerProfileLoads(p)).toEqual([]);
+  expect(result.boardStates.part?.currentMa).toBeCloseTo(.004,6);
+  expect(result.sourcePower?.find(source=>source.boardId==='supply')?.currentMa).toBeCloseTo(.004,4);
+  const account=computePowerBudget(d,input).accounting!;
+  expect(account.complete).toBe(false);
+  expect(account.issues.some(issue=>issue.code==='dynamic-power-model')).toBe(true);
+ });
  it.each(currentCases)("%s %sV %s/%s mode%s draws%s mA",(template,voltage,pinId,returnPinId,mode,currentMa)=>{
   const diagram=direct(template,voltage,pinId,returnPinId,mode),part=diagram.boardMap.get("part")!;
-  expect(profileLoadCurrentA(getPowerProfileLoads(part)[0]!,voltage)*1000).toBeCloseTo(currentMa,9);
+  if(part.powerProfile)expect(profileLoadCurrentA(getPowerProfileLoads(part)[0]!,voltage)*1000).toBeCloseTo(currentMa,9);
   const result=simulateDiagram(diagram,input);
   expect(result.shortCircuit).toBe(false);
   expect(result.boardStates.part?.currentMa).toBeCloseTo(currentMa,6);
   expect(result.wireStates.feed?.currentMa).toBeCloseTo(currentMa,1);
-  expect(computePowerBudget(diagram,input).accounting!.loads.find(port=>port.boardId==="part")?.typicalMa).toBeCloseTo(currentMa,6);
+  if(part.powerProfile)expect(computePowerBudget(diagram,input).accounting!.loads.find(port=>port.boardId==="part")?.typicalMa).toBeCloseTo(currentMa,6);
  });
  it("does not add the different MAX481 shutdown feature to MAX485",()=>{
   const p=getBoardDatabaseEntry("analog/max485cpa-pdip8")!.spec.powerProfile!;
@@ -89,17 +98,17 @@ describe("peripheral manufacturer power scenarios",()=>{
   expect(simulateDiagram(d,input).powerValidity?.valid).toBe(false);
  });
  it.each([
-  ["pololu/a4988-carrier-1182",3.3,"VDD","GND",8],
+  ["pololu/a4988-carrier-1182",3.3,"VDD","GND",5],
   ["pololu/drv8833-carrier-2130",5,"VIN","GND",1.7],
   ["adafruit/tb6612-breakout-2448",3.3,"VCC","GND",1.1],
-  ["adafruit/pca9685-servo-driver-815-rev-c",3.3,"VCC_JP3","GND_JP3",6],
+  ["adafruit/pca9685-servo-driver-815-rev-c",3.3,"VCC_JP3","GND_JP3",8.54],
   ["adafruit/rfm95w-lora-breakout-3072",3.5,"VIN","GND",10.3],
  ] as const)("%s accounts for a known chip contribution without pretending the whole load is known",(template,v,supply,ground,ma)=>{
   const base=direct(template,v,supply,ground);
   const d=template==="pololu/a4988-carrier-1182"?normalizeWiringSpec({title:"Both driver domains supplied",boards:[...base.boards.map(b=>({id:b.id,...boardToLibrarySpec(b)})),{...source(12),id:"motor"}],wires:[{from:"supply.VCC",to:"part.VDD",id:"feed"},{from:"part.GND",to:"supply.GND"},{from:"motor.VCC",to:"part.VMOT"},{from:"motor.GND",to:"part.GND_M"}]}):base;
   const s=simulateDiagram(d,input),part=d.boardMap.get("part")!;
   expect(s.wireStates.feed!.currentMa).toBeCloseTo(ma,1);
-  expect(getPowerProfileLoads(part).some(load=>load.model.type==="unknown")).toBe(true);
+  expect(getPowerProfileLoads(part).some(load=>load.model.type==="unknown")||getPartPowerSupport(part).uncharacterized===true).toBe(true);
   expect(getPartPowerSupport(part).complete).toBe(false);
   expect(computePowerBudget(d,input).accounting!.complete).toBe(false);
  });

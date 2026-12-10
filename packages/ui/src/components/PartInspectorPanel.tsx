@@ -1,3 +1,4 @@
+import { BehaviorProgramEditor } from "./BehaviorProgramEditor.js";
 import { PartSimulationControls } from "./PartSimulationControls.js";
 import { DynamicPowerBudgetCard } from "./PowerBudgetCard.js";
 import { ComponentPropertyFields } from "./ComponentPropertyFields.js";
@@ -82,6 +83,7 @@ export interface PartInspectorPanelProps {
       props?: ComponentPropsMap;
       polarized?: boolean;
       powerProfile?: PowerProfileInput | null;
+      behaviorProgram?: import("@jumperbench/core").BehaviorProgramInput | null;
     },
   ) => void;
   onSaveBoardToLibrary: (board: NormalizedBoard) => void;
@@ -553,6 +555,8 @@ export function PartInspectorPanel({
                 stock={Boolean(board.template)} defaultVoltageV={board.voltage?.min}
                 onApply={powerProfile => onEditBoardInline(board.id, { powerProfile })} />
             </div>
+
+            <div class="jb-insp-section"><BehaviorProgramEditor key={`program:${board.id}`} board={board} onApply={behaviorProgram => onEditBoardInline(board.id, { behaviorProgram })} /></div>
 
             {/* Wired GPIO Outputs on MCUs when Power ON */}
             {simPowered && wiredMcuGpioPins.length > 0 && (

@@ -1,4 +1,4 @@
-import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
+import {installPca9685Simulation} from "./pca9685.simulation.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -14,68 +14,12 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     electrical: { defaultI2cAddress: "0x40" },
     spec: {
-    powerProfile: peripheralCurrentProfile({
-  "label": "PCA9685 revC carrier · logic contribution and separate servo rail",
-  "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
-  "conditions": "PCA9685 Rev4 Table14 unloaded logic contribution: operating6mA typical/10mA max at1MHz; standby2.2µA/15.5µA. Carrier VCC, V+ and all repeated contacts retain their separate nets. No servo current, PWM outputs or reverse-protection MOSFET behavior is fabricated. LEDs and bus overhead are not included in chip current.",
-  "port": {
-    "id": "supply",
-    "pinId": "VCC_JP3",
-    "returnPinId": "GND_JP3",
-    "nominalVoltageV": 3.3,
-    "minVoltageV": 3,
-    "maxVoltageV": 5
-  },
-  "modes": [
-    {
-      "id": "logic-operating-unloaded",
-      "label": "Logic operating · unloaded chip contribution",
-      "typicalMa": 6,
-      "peakMa": 10
-    },
-    {
-      "id": "logic-sleep-unloaded",
-      "label": "Logic sleep · unloaded chip contribution",
-      "typicalMa": 0.0022,
-      "peakMa": 0.0155
-    }
-  ],
-  "auxiliary": [
-    {
-      "id": "assembly-overhead",
-      "pinId": "VCC_JP3",
-      "returnPinId": "GND_JP3",
-      "nominalVoltageV": 3.3,
-      "minVoltageV": 3,
-      "maxVoltageV": 5,
-      "reason": "Exact carrier power LED, bus pullup and output loading are uncharacterized."
-    },
-    {
-      "id": "servo-distribution",
-      "pinId": "VPLUS_JP3",
-      "returnPinId": "GND_JP3",
-      "nominalVoltageV": 5,
-      "minVoltageV": 0,
-      "maxVoltageV": 12,
-      "reason": "External servo demand and copper losses are separate from VCC logic draw. Configure external servos and verify the power path; PWM control is not simulated."
-    },
-    {
-      "id": "protected-servo-input",
-      "pinId": "VIN_SERVO",
-      "returnPinId": "GND_TERM",
-      "nominalVoltageV": 5,
-      "minVoltageV": 0,
-      "maxVoltageV": 12,
-      "reason": "The reverse-protection MOSFET path is not characterized; do not assume VIN_SERVO supplies V+ in this passive-contact model."
-    }
-  ],
-  "connections": bonds
-}),
+
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/815 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#1565A8",
-        name: "PCA9685 16-Channel Servo Driver (#815 rev C)", subtitle: "Carrier wiring reference", kind: "module", voltage: "3V-5V",
+        name: "PCA9685 16-Channel Servo Driver (#815 rev C)", subtitle: "Configured PWM mean / timed model", kind: "module", voltage: "3V-5V",
         pins: {
             left: [
                 pin("GND_JP3", "GND", {"role":"gnd","row":"JP3.6","aliases":["GND"]}),
@@ -154,7 +98,7 @@ export const board: BoardDatabaseEntry = {
         mcu: "PCA9685", logicVoltage: "VCC 3–5V; separate servo V+ rail", inputVoltage: "3V-5V operating profile; see individual supply domains",
         memory: "No simulated registers or programmable execution", usb: "No USB execution or automatic power-source model",
         gpioMaxCurrent: "No carrier draw or rail-current estimate; consult documented load, thermal and supply conditions", strappingPins: [],
-        notes: ["Exact PID 815 published Eagle rev C: both six-pin control headers, all sixteen three-pin output headers, and both screw-terminal contacts are present (62 terminals). Side headers top-to-bottom GND,OE,SCL,SDA,VCC,V+. Servo groups 0–3 JP2,4–7 JP1,8–11 JP6,12–15 JP5; each group's channel pad triplets run 10/11/12,7/8/9,4/5/6,1/2/3. Solder-jumper halves, test points and optional bulk-capacitor footprint are configuration/component pads outside this connector overview.","VCC powers the chip and 10kΩ SCL/SDA pull-ups; match it to host logic. V+ feeds servos and is separate from VCC. The screw-terminal V+ input is before Q1 reverse-polarity protection; side V+ headers are directly on the post-protection servo rail. No simulated Q1 transfer is provided.","Manufacturer suggests 5–6V for servos and permits V+ up to 12V for suitable loads; choose the load's own rating. Current draw and servo stall budgets are unknown here. PWM output is logic at VCC through 220Ω, not a power motor driver.","Stock A0–A5 open gives individual address 0x40; closed bits change it. Default All Call 0x70 may conflict with other devices; this catalog's single-address checker does not cover All Call or dynamically changed jumper addresses. OE LOW enables outputs; HIGH disables them, with a default pull-down.","No I2C register, PWM generation, oscillator, servo mechanics, output-current or reverse-protection simulation. The only modeled connections are verified identical header nets; PWM outputs remain independent.","Reference only: catalog wiring metadata supplies no hardware adapter or firmware execution. The schematic overview preserves cited connector/pad identities; placement and dimensions are illustrative."],
+        notes: ["Exact PID 815 published Eagle rev C: both six-pin control headers, all sixteen three-pin output headers, and both screw-terminal contacts are present (62 terminals). Side headers top-to-bottom GND,OE,SCL,SDA,VCC,V+. Servo groups 0–3 JP2,4–7 JP1,8–11 JP6,12–15 JP5; each group's channel pad triplets run 10/11/12,7/8/9,4/5/6,1/2/3. Solder-jumper halves, test points and optional bulk-capacitor footprint are configuration/component pads outside this connector overview.","VCC powers the chip and 10kΩ SCL/SDA pull-ups; match it to host logic. V+ feeds servos and is separate from VCC. The screw-terminal V+ input is before Q1 reverse-polarity protection; side V+ headers are directly on the post-protection servo rail. A configured Q1 DC transfer uses declared gate threshold and path resistance; characterize the assembly.","Manufacturer suggests 5–6V for servos and permits V+ up to 12V for suitable loads; choose the load's own rating. Current draw and servo stall budgets are unknown here. PWM output is logic at VCC through 220Ω, not a power motor driver.","Stock A0–A5 open gives individual address 0x40; closed bits change it. Default All Call 0x70 may conflict with other devices; this catalog's single-address checker does not cover All Call or dynamically changed jumper addresses. OE LOW enables outputs; HIGH disables them, with a default pull-down.","Configured mean-voltage and timed-PWM output models include driver mode, OE, sleep hold, output loading and an explicit reverse-protection DC path. I2C byte transactions, physical oscillator waveforms and servo mechanics remain outside this model.","The model supplies no physical hardware adapter or compiled firmware execution. The schematic overview preserves cited connector/pad identities; placement and dimensions are illustrative."],
         pins: [
             {"keys":["GND_JP3","GND"],"tags":[{"label":"GND","category":"gnd"}],"gpioOutput":false},
             {"keys":["OE_JP3","OE"],"tags":[{"label":"OE","category":"system"}],"gpioOutput":false},
@@ -222,3 +166,5 @@ export const board: BoardDatabaseEntry = {
     },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
 };
+
+installPca9685Simulation(board,{supply:'VCC_JP3',ground:'GND_JP3',oe:'OE_JP3',outputPrefix:'PWM',seriesOhms:220,bonds,carrier:true});

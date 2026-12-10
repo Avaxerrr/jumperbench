@@ -186,6 +186,7 @@ export function updateBoardInSpec(
     value?: string;
     props?: Record<string, string | number | boolean>;
     powerProfile?: BoardSpec["powerProfile"];
+    behaviorProgram?: BoardSpec["behaviorProgram"] | null;
     polarized?: boolean;
     color?: string;
   },
@@ -206,6 +207,10 @@ export function updateBoardInSpec(
   if (Object.prototype.hasOwnProperty.call(patch, "powerProfile")) {
     if (patch.powerProfile === undefined) delete target.powerProfile;
     else target.powerProfile = structuredClone(patch.powerProfile);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "behaviorProgram")) {
+    if (patch.behaviorProgram == null) delete target.behaviorProgram;
+    else target.behaviorProgram = structuredClone(patch.behaviorProgram);
   }
   if (patch.subtitle !== undefined) target.subtitle = patch.subtitle.trim() || undefined;
   if (patch.kind !== undefined) target.kind = patch.kind;

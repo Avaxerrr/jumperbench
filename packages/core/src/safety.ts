@@ -18,6 +18,8 @@ import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { computePowerAccounting, type PowerAccountingReport } from "./powerAccounting.js";
 import { getPowerProfileLoads, resolvePowerProfile } from "./powerProfiles.js";
 import { profileLoadCurrentA } from "./powerProfileSimulation.js";
+import {getPinSignalDomain} from './signalDomains.js';
+import {findSignalDomainIssues} from './parts/signalDomainChecks.js';
 
 export type SafetySeverity = "error" | "warning" | "info";
 
@@ -140,7 +142,7 @@ const overvoltageMismatchRule: SafetyRule = {
       }
 
       // Check incompatible declared signal voltage ranges.
-      if (!isPowerRole(from.role) && !isPowerRole(to.role)) {
+      if (!isPowerRole(from.role) && !isPowerRole(to.role)&&!getPinSignalDomain(fromBoard,from.id)&&!getPinSignalDomain(toBoard,to.id)) {
         const vA = effectiveVoltage(from, fromBoard);
         const vB = effectiveVoltage(to, toBoard);
         if (vA && vB) {
@@ -954,8 +956,11 @@ const psuPortVoltageRule: SafetyRule = {
   },
 };
 
+const signalDomainVoltageRule:SafetyRule={id:'signal-domain-voltage',evaluate(diagram){return findSignalDomainIssues(diagram,DEFAULT_SIMULATION_INPUT).map(issue=>({id:`signal-domain-${issue.key}`,ruleId:this.id,severity:issue.kind==='overvoltage'||issue.kind==='conflict'?'error' as const:'warning' as const,title:issue.kind==='overvoltage'?'Signal pull-up voltage exceeds host limit':issue.kind==='conflict'?'Conflicting signal-domain supplies':'Signal domain voltage unknown',message:issue.message,wireIds:issue.wireIds,boardIds:issue.boardIds}));}};
+
 export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
   psuPortVoltageRule,
+  signalDomainVoltageRule,
   directPowerShortRule,
   overvoltageMismatchRule,
   reversePolarityRule,
@@ -1094,6 +1099,12 @@ export function evaluateProposedWire(
   const mismatch = findSupplyVoltageMismatches(diagram, DEFAULT_SIMULATION_INPUT, [fromRef, toRef]).find(issue => !existingVoltageIssues.has(issue.key));
   if (mismatch) return { status: "block", ruleId: "psu-port-voltage", title: "Incompatible supply voltage", message: mismatch.message + " Adjust the supply output first." };
 
+  const existingDomains=new Set(findSignalDomainIssues(diagram,DEFAULT_SIMULATION_INPUT).map(issue=>issue.key));
+  const domainIssues=findSignalDomainIssues(diagram,DEFAULT_SIMULATION_INPUT,[fromRef,toRef]).filter(issue=>!existingDomains.has(issue.key));
+  const unsafeDomain=domainIssues.find(issue=>issue.kind!=='unknown');
+  if(unsafeDomain)return{status:'block',ruleId:'signal-domain-voltage',title:'Incompatible signal-domain voltage',message:unsafeDomain.message};
+  const unknownDomain=domainIssues.find(issue=>issue.kind==='unknown');
+
   const references = buildSourceReferences(diagram, DEFAULT_SIMULATION_INPUT, [fromRef, toRef]);
 
   // 1. Hard-block: Direct Power <-> GND dead short
@@ -1176,7 +1187,7 @@ export function evaluateProposedWire(
   if (revPolWarn) return revPolWarn;
 
   // 5. Warn: incompatible declared logic voltage ranges on signal pins
-  if (!isPowerRole(from.role) && !isPowerRole(to.role)) {
+  if (!isPowerRole(from.role) && !isPowerRole(to.role)&&!getPinSignalDomain(fromBoard,from.id)&&!getPinSignalDomain(toBoard,to.id)) {
     const vA = effectiveVoltage(from, fromBoard);
     const vB = effectiveVoltage(to, toBoard);
     if (vA && vB) {
@@ -1229,5 +1240,6 @@ export function evaluateProposedWire(
     };
   }
 
+  if(unknownDomain)return{status:'warn',ruleId:'signal-domain-voltage',title:'Signal domain voltage unknown',message:unknownDomain.message};
   return { status: "ok" };
 }

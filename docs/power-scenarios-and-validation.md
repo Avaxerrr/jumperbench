@@ -78,6 +78,8 @@ measurements**. Analysis uses a frozen copy of the circuit and controls.
 
 1. Choose the starting power state, duration and sample interval.
 2. Add events for operating modes, switches, manual GPIO or circuit power.
+   **Device and power commands** accepts advanced JSON events with `runtimeCommands`
+   and `componentProps`. Saved [behavior programs](behavior-programs.md) also run.
 3. Run the scenario. The dialog yields between operating points and supports
    cancellation after the current solve.
 4. Inspect source watts, integrated Wh, battery SOC, temperature, validity and
@@ -95,9 +97,11 @@ samples, including additional boundaries, to avoid unbounded work.
 Battery SOC uses signed coulomb counting and supplied charge/discharge efficiency.
 The OCV curve and resistance determine terminal behavior. Capacity does not imply
 a current rating. Charging requires declared charge-current limits; full SOC and
-unsupported charging conditions produce diagnostics. This is not a CC/CV charger,
-cell-balancing, BMS, calendar-aging, Peukert or temperature-dependent chemistry
-model. Such hardware behavior requires its own characterized model.
+unsupported charging conditions produce diagnostics. Separate [charger and
+protection models](charging-and-protection-models.md) implement configured CC/CV
+and delayed gate control with actual connected cells and external FETs. The battery
+chemistry model itself does not infer balancing, aging, Peukert effects or
+temperature-dependent chemistry from capacity alone.
 
 ## Compare recorded measurements
 

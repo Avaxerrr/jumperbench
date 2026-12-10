@@ -52,7 +52,7 @@ export interface BoardDatabaseEntry {
   /** Additional discovery terms; these never change pin identity or electrical behavior. */
   searchTerms?: readonly string[];
   /** Explicit power-model scope where a passive wiring simulation could otherwise look like a complete device model. */
-  powerSupport?: { scope: "dc" | "passive-only" | "ratings-only" | "reference"; detail: string; sources?: readonly string[] };
+  powerSupport?: { scope: "dc" | "partial-dc" | "passive-only" | "ratings-only" | "reference"; detail: string; sources?: readonly string[] };
   /** Short silkscreen badge shown on the board silhouette (e.g. "XIAO-ESP32C3", "N16R8") */
   silkscreenModel: string;
   /** Datasheet-grounded electrical ratings (current draw, rail limits, I2C address). */

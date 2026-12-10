@@ -17,6 +17,9 @@ import {
   DUPONT_PRESETS,
   PersistedDiagramStateSchema,
   PowerProfileSchema,
+  BehaviorProgramSchema,
+  PowerTimelineOptionsSchema,
+  type BehaviorProgramInput,
   SEMANTIC_PRESETS,
   SavedLibraryItemSchema,
   WireSpecSchema,
@@ -52,7 +55,12 @@ const PowerProfileToolSchema = z.record(z.string(), z.unknown()).superRefine((va
 }) as unknown as z.ZodType<PowerProfileInput>;
 const OptionalPowerProfileToolSchema = PowerProfileToolSchema.nullable().optional()
   .describe("Version1 power profile (reference, load, converter, system or battery); get_jumperbench_reference topic:power returns its strict schema. null suppresses inherited profile.");
-const ToolBoardSpecSchema = BoardSpecSchema.extend({ powerProfile: OptionalPowerProfileToolSchema });
+const BehaviorProgramToolSchema = z.record(z.string(), z.unknown()).superRefine((value, context) => {
+  const parsed = BehaviorProgramSchema.safeParse(value);
+  if (!parsed.success) for (const issue of parsed.error.issues) context.addIssue({ code: "custom", path: issue.path, message: issue.message });
+}) as unknown as z.ZodType<BehaviorProgramInput>;
+const OptionalBehaviorProgramToolSchema = BehaviorProgramToolSchema.optional().describe("Version1 executable behavior program for timed scenarios; topic:power returns its strict schema. Does not emulate compiled firmware binaries.");
+const ToolBoardSpecSchema = BoardSpecSchema.extend({ powerProfile: OptionalPowerProfileToolSchema, behaviorProgram: OptionalBehaviorProgramToolSchema });
 const ToolWiringSpecSchema = WiringSpecSchema.extend({ boards: z.array(ToolBoardSpecSchema) });
 
 function failedEdit(error: unknown) {
@@ -433,6 +441,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     value: z.string().optional(),
     props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
     powerProfile: OptionalPowerProfileToolSchema,
+    behaviorProgram: BehaviorProgramToolSchema.nullable().optional().describe("Executable behavior program for timed power scenarios; null removes it. No compiled firmware emulation."),
     resetPowerProfile: z.boolean().optional().describe("Restore the component's inherited profile by removing the instance override. Cannot be combined with powerProfile."),
     polarized: z.boolean().optional(),
     color: z.string().optional(),
@@ -728,6 +737,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         "Attach powerProfile to a stock or custom board. Profiles replace the prior internal model. System profiles compose own consumption, converters, internal connections and GPIO supplied from an actual logic rail. Canonical supply/return IDs and every mode are validated.",
         "Kinds: reference (unsupported/unknown), load (selectedMode + CC/resistance/constant-power/unknown loads), converter (switching or linear), system (modes + converters + connections + optional supplied GPIO), battery (declared OCV/SOC curve, capacity, resistance and current bounds).",
         "Live load models use typical values; peak ratings belong to planning scenarios. Efficiency excludes separately specified quiescentMa; use quiescentMa:0 with an overall measured efficiency. Evidence labels data provenance, not physical certification. Missing consumption stays unknown.",
+        "Optional behaviorProgram runs bounded GPIO/mode/read/wait/branch/device-command logic in timed power scenarios; compiled firmware binaries are not emulated. Use behaviorProgram:null on edits to remove it.",
         "Set powerProfile:null to suppress inheritance. On edits use resetPowerProfile:true to restore the component default. See structuredContent.powerProfileSchema for all exact field names, limits and required values.",
         "Optional load startup envelopes, converter efficiency curves/thermal/analytical CCM buck ripple and wire.electrical DC resistance/copper geometry have explicit model limits. edit_wiring_diagram updateWires patches resistance without replacing the circuit. UI scenarios run successive DC points with SOC/thermal integration; measurement comparison distinguishes synthetic data from instrument records.",
       );
@@ -846,7 +856,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)! } : {}),
           })),
           userLibrary: filteredLibrary,
-          ...(topic === "power" ? { powerProfileSchema: z.toJSONSchema(PowerProfileSchema) } : {}),
+          ...(topic === "power" ? { powerProfileSchema: z.toJSONSchema(PowerProfileSchema), behaviorProgramSchema:z.toJSONSchema(BehaviorProgramSchema), timelineOptionsSchema:z.toJSONSchema(PowerTimelineOptionsSchema) } : {}),
         },
       };
     },

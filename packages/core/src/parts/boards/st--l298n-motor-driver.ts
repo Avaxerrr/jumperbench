@@ -1,4 +1,6 @@
+import {numeric} from "./installDeviceSoftwareModel.js";
 import { simulation } from "./st--l298n-motor-driver.simulation.js";
+import {l298DependentSources} from "./motorBridgeModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -8,7 +10,10 @@ export const board: BoardDatabaseEntry = {
     model: "L298N Motor Driver",
     revision: "Dual H-Bridge · 2A/Ch",
     silkscreenModel: "L298N",
-    electrical: { typicalMa: 36, peakMa: 1500 },
+    electrical: { typicalMa: 36, peakMa: 1500, ratingBasis:"estimate" },
+    datasheetUrl:"https://www.st.com/resource/en/datasheet/l298.pdf",
+    powerSupport:{scope:"dc",sources:["https://www.st.com/resource/en/datasheet/l298.pdf"],detail:"Configured generic carrier DC scenario: 36mA own draw from selected supply, 1.4V bridge offset plus 1.5Ω per output leg. ENA/ENB wired levels override configured enable jumpers; input truth table applies 2.3V HIGH/1.5V LOW. Exact regulator jumper, separate VSS supply, switching and regenerative hardware require exact carrier data."},
+    definition:{power:{dependentSources:l298DependentSources},guide:{kind:"actuator",title:"L298 configured bridge",designator:"U",category:"electromechanical",summary:"Two enabled bridges with explicit DC loss assumptions and source-current conservation.",howItWorks:"Each enabled channel follows IN truth table. Equal inputs brake; low enable makes outputs high impedance. The selected input rail supplies configured own draw and positive high-side output current.",pinGuide:[],tips:["An unwired enable uses the selected jumper scenario. A physical enable wire always controls that channel.","This generic carrier combines own draw on the selected input rail. Exact separate VSS/regulator paths need the carrier schematic and its profile.","PWM can be stepped in time; carrier-frequency switching, motor inductance and regenerative energy need an appropriate transient model."],properties:[{key:"enaJumper",label:"ENA jumper when unwired",type:"select",defaultValue:"true",options:[{value:"true",label:"Enabled"},{value:"false",label:"Removed"}]},{key:"enbJumper",label:"ENB jumper when unwired",type:"select",defaultValue:"true",options:[{value:"true",label:"Enabled"},{value:"false",label:"Removed"}]},numeric("idleCurrentMa","Configured own draw",36,0,1e6,"mA"),numeric("bridgeOffsetV","Bridge offset",1.4,0,50,"V"),numeric("legResistanceOhms","Output leg resistance",1.5,.001,1e6,"Ω")] }},
     spec: {
         name: "L298N Motor Driver",
         subtitle: "Dual H-Bridge · 7–12V · 2A",

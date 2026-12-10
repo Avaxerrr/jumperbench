@@ -2,13 +2,13 @@
 
 Generated from the registered catalog by `node scripts/validate-power-coverage.mjs --write-docs` after `npm run build:core`.
 
-The catalog contains **187 entries**, including **116 explicit power-profile defaults**. Every entry has a support classification. Entries without verified consumption retain unknowns; a coverage count is not a hardware accuracy score.
+The catalog contains **190 entries**, including **114 explicit power-profile defaults**. Every entry has a support classification. Entries without verified consumption retain unknowns; a coverage count is not a hardware accuracy score.
 
 | Support | Entries | Meaning |
 | --- | ---: | --- |
-| DC modeled | 59 | An implemented component/source/path model uses its configured parameters. |
-| Estimated | 95 | Configured or legacy scenario assumptions; inspect conditions and incomplete ports. |
-| Wiring reference | 10 | Pinout/passive contacts without a complete consumption model. |
+| DC modeled | 68 | An implemented component/source/path model uses its configured parameters. |
+| Estimated | 99 | Configured or legacy scenario assumptions; inspect conditions and incomplete ports. |
+| Wiring reference | 0 | Pinout/passive contacts without a complete consumption model. |
 | Unknown | 23 | Consumption data is not supplied, including explicitly unknown rail allocations. |
 
 `Complete` below means the declared power scope is implemented under its assumptions. It does not establish physical tolerances, safe current capacity, firmware behavior or a successful bench measurement. A manufacturer reference may document only the pinout; it does not automatically verify consumption.
@@ -45,6 +45,7 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | I2C Sensor Module | Power unknown | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/sensor/definition.ts) |
 | 0.96" OLED (SSD1306) | Estimated DC | load | Under assumptions | [Configured model](../packages/core/src/parts/boards/solomon--ssd1306-oled-096.ts) |
 | 1.3" IPS TFT (ST7789) | Estimated DC | load | Under assumptions | [Configured model](../packages/core/src/parts/boards/sitronix--st7789-tft-13.ts) |
+| PMIC source priority and rail sequence (configured) | Estimated DC | system | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/tps65217.pdf) |
 | Buck / step-down converter (configured) | Estimated DC | converter | Under assumptions | [Configured model](../packages/core/src/parts/module/definition.ts) |
 | Boost / step-up converter (configured) | Estimated DC | converter | Under assumptions | [Configured model](../packages/core/src/parts/module/definition.ts) |
 | Power Rail | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/rail/definition.ts) |
@@ -53,6 +54,8 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | 9V Battery | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | 3.7V LiPo Pouch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | 3.7V 18650 Cell | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| USB-PD negotiated source (configured) | Estimated DC | system | Under assumptions | [Reference](https://www.usb.org/sites/default/files/D2T2-1%20-%20USB%20Power%20Delivery.pdf) |
+| PoE negotiated source (configured) | Estimated DC | system | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/tps2373.pdf) |
 | USB5V supply | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/psu/definition.ts) |
 | Bench Power Supply | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/psu/definition.ts) |
 | 3.3V Regulator | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/regulator/definition.ts) |
@@ -79,8 +82,8 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Active Buzzer | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/buzzer/definition.ts) |
 | Potentiometer | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/potentiometer/definition.ts) |
 | SG90 Servo | Power unknown | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/servo/definition.ts) |
-| L298N Motor Driver | Passive paths only | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/boards/st--l298n-motor-driver.ts) |
-| 1-Ch 5V Relay Module | Passive paths only | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/boards/songle--relay-1ch-5v.ts) |
+| L298N Motor Driver | DC modeled | Existing / none | Under assumptions | [Reference](https://www.st.com/resource/en/datasheet/l298.pdf) |
+| 1-Ch 5V Relay Module | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/boards/songle--relay-1ch-5v.ts) |
 | SPST toggle switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
 | SPDT changeover switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
 | SPDT limit switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
@@ -144,12 +147,12 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Radxa ZERO 3W (v1.12) | Partial DC model | system | Incomplete | [Reference](https://dl.radxa.com/zero3/docs/hw/3w/radxa_zero_3w_schematic_v1.12_20250116.pdf) |
 | NanoPi NEO (v1.4) | Partial DC model | system | Incomplete | [Reference](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO) |
 | BeagleBone Black RevC | Partial DC model | system | Incomplete | [Reference](https://docs.beagleboard.org/boards/beaglebone/black/ch08.html) |
-| A4988 Stepper Motor Driver Carrier (#1182) | Partial DC model | system | Incomplete | [Reference](https://www.allegromicro.com/~/Media/Files/Datasheets/A4988-Datasheet.ashx) |
-| DRV8833 Dual Motor Driver Carrier (#2130) | Partial DC model | system | Incomplete | [Reference](https://www.ti.com/lit/ds/symlink/drv8833.pdf) |
-| TB6612 Motor Driver Breakout (#2448) | Partial DC model | system | Incomplete | [Reference](https://cdn-shop.adafruit.com/datasheets/TB6612FNG_datasheet_en_20121101.pdf) |
-| ULN2003AN (PDIP-16) | Wiring reference | Existing / none | Incomplete | [Reference](https://www.ti.com/lit/ds/symlink/uln2003a.pdf) |
-| 4N35 (DIP-6) | Wiring reference | Existing / none | Incomplete | [Reference](https://www.vishay.com/docs/81181/4n35.pdf) |
-| IRLZ44NPBF (TO-220AB) | Wiring reference | Existing / none | Incomplete | [Reference](https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44n-datasheet-en.pdf) |
+| A4988 Stepper Motor Driver Carrier (#1182) | Partial DC model | Existing / none | Incomplete | [Reference](https://www.pololu.com/product/1182) |
+| DRV8833 Dual Motor Driver Carrier (#2130) | Partial DC model | Existing / none | Incomplete | [Reference](https://www.pololu.com/product/2130) |
+| TB6612 Motor Driver Breakout (#2448) | Partial DC model | Existing / none | Incomplete | [Reference](https://learn.adafruit.com/adafruit-tb6612-h-bridge-dc-stepper-motor-driver-breakout/pinouts) |
+| ULN2003AN (PDIP-16) | DC modeled | Existing / none | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/uln2003a.pdf) |
+| 4N35 (DIP-6) | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/81181/4n35.pdf) |
+| IRLZ44NPBF (TO-220AB) | DC modeled | Existing / none | Under assumptions | [Reference](https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44n-datasheet-en.pdf) |
 | LM1117MP-3.3/NOPB (SOT-223) | Estimated DC | converter | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm1117.pdf) |
 | Vishay 1N5819 (DO-41) | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/88525/1n5817.pdf) |
 | Analog Devices DS18B20+ (TO-92) | Estimated DC | load | Under assumptions | [Reference](https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf) |
@@ -167,7 +170,7 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | SparkFun Electronics HX711 Load Cell Amplifier | Power unknown | system | Incomplete | [Reference](https://cdn.sparkfun.com/assets/f/5/5/b/c/SparkFun_HX711_Load_Cell.pdf) |
 | Plantower PMS5003 | Estimated DC | load | Under assumptions | [Reference](https://cdn-shop.adafruit.com/product-files/3686/plantower-pms5003-manual_v2-3.pdf) |
 | PCF8574N (PDIP-16) | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/pcf8574.pdf) |
-| PCA9685PW (TSSOP-28) | Estimated DC | load | Under assumptions | [Reference](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) |
+| PCA9685PW (TSSOP-28) | DC modeled | Existing / none | Under assumptions | [Reference](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) |
 | MCP23017-I/SP (SPDIP-28) | Estimated DC | load | Under assumptions | [Reference](https://ww1.microchip.com/downloads/en/DeviceDoc/20001952C.pdf) |
 | TCA9548APW (TSSOP-24) | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/tca9548a.pdf) |
 | SN74HC595N (PDIP-16) | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc595.pdf) |
@@ -195,26 +198,26 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | MAX7219CNG (PDIP-24) | Power unknown | load | Incomplete | [Reference](https://www.analog.com/media/en/technical-documentation/data-sheets/max7219-max7221.pdf) |
 | WS2812B-V5/W (5050) | Power unknown | load | Incomplete | [Reference](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) |
 | ILI9341 2.8in TFT #1770 v2 (40-header) | Power unknown | system | Incomplete | [Reference](https://www.adafruit.com/product/1770) |
-| USB–TTL Serial Cable #954 (3.3V logic) | Wiring reference | Existing / none | Incomplete | [Reference](https://www.adafruit.com/product/954) |
+| USB–TTL Serial Cable #954 (3.3V logic) | Partial DC model | Existing / none | Incomplete | [Reference](https://www.adafruit.com/product/954) |
 | MAX485CPA+ (PDIP-8) | Estimated DC | load | Under assumptions | [Reference](https://www.analog.com/media/en/technical-documentation/data-sheets/max1487-max491.pdf) |
 | SN65HVD230D (SOIC-8) | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn65hvd230.pdf) |
 | MCP2515-I/P (PDIP-18) | Estimated DC | load | Under assumptions | [Reference](https://ww1.microchip.com/downloads/en/DeviceDoc/MCP2515-Stand-Alone-CAN-Controller-with-SPI-20001801J.pdf) |
 | BSS138 4-Channel Level Converter #757 | Power unknown | system | Incomplete | [Reference](https://www.adafruit.com/product/757) |
 | PCA9306DCTR (SSOP-8) | Power unknown | load | Incomplete | [Reference](https://www.ti.com/lit/ds/symlink/pca9306.pdf) |
-| BZX55C5V1-TAP Zener | Wiring reference | Existing / none | Incomplete | [Reference](https://www.vishay.com/docs/85604/bzx55.pdf) |
-| SMBJ5.0A-E3/52 TVS | Wiring reference | Existing / none | Incomplete | [Reference](https://www.vishay.com/docs/88392/smbj.pdf) |
+| BZX55C5V1-TAP Zener | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/85604/bzx55.pdf) |
+| SMBJ5.0A-E3/52 TVS | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/88392/smbj.pdf) |
 | TS0201 1-Channel Relay (LOW) | Power unknown | load | Incomplete | [Reference](https://www.sunfounder.com/products/1channel-relay-module) |
-| G5LE-1 DC5 (SPDT bare relay) | Wiring reference | Existing / none | Incomplete | [Reference](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf) |
+| G5LE-1 DC5 (SPDT bare relay) | DC modeled | Existing / none | Under assumptions | [Reference](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf) |
 | D24V5F5 5V Buck Regulator (#2843) | Estimated DC | converter | Under assumptions | [Reference](https://www.pololu.com/product/2843/specs) |
 | PowerBoost 1000 Basic (#2030) | Estimated DC | converter | Under assumptions | [Reference](https://www.adafruit.com/product/2030) |
-| USB LiIon/LiPoly Charger #259 v1.2 | Power unknown | system | Incomplete | [Reference](https://www.adafruit.com/product/259) |
-| BQ29700DSER (WSON-6 battery protector) | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/bq2970.pdf) |
+| USB LiIon/LiPoly Charger #259 v1.2 | Power unknown | system | Incomplete | [Reference](https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP73833-4-Stand-Alone-Linear-Li-Ion-Li-Polymer-Charge-Management-Controller-DS20002005.pdf) |
+| BQ29700DSER (WSON-6 battery protector) | Estimated DC | system | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/bq2970.pdf) |
 | DS3231 Precision RTC Breakout (#3013) | Power unknown | system | Incomplete | [Reference](https://www.adafruit.com/product/3013) |
-| PCA9685 16-Channel Servo Driver (#815 rev C) | Partial DC model | system | Incomplete | [Reference](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) |
+| PCA9685 16-Channel Servo Driver (#815 rev C) | Partial DC model | Existing / none | Incomplete | [Reference](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) |
 | CAN Bus FeatherWing MCP2515 (#5709) | Power unknown | system | Incomplete | [Reference](https://www.adafruit.com/product/5709) |
 | D36V6ALV Adjustable Buck 2.5–7.5V (#3798) | Estimated DC | converter | Under assumptions | [Reference](https://www.pololu.com/product/3798) |
 | SBC-RFID-RC522 SPI Reader Module | Power unknown | load | Incomplete | [Reference](https://joy-it.net/en/products/SBC-RFID-RC522) |
 | MAX7219 8×8 Red Matrix Module (10-contact) | Power unknown | system | Incomplete | [Reference](https://www.az-delivery.de/en/products/64er-led-matrix-display) |
-| Adafruit PIR Motion Sensor #189 | Passive paths only | Existing / none | Incomplete | [Reference](https://www.adafruit.com/product/189) |
+| Adafruit PIR Motion Sensor #189 | Partial DC model | Existing / none | Incomplete | [Reference](https://www.adafruit.com/product/189) |
 | Keyestudio KS0140 28BYJ-48 5V | DC modeled | Existing / none | Under assumptions | [Reference](https://docs.keyestudio.com/projects/KS0140/en/latest/docs/KS0140.html) |
 | TDK InvenSense ICM-42688-P (LGA-14) | Power unknown | load | Incomplete | [Reference](https://product.tdk.cn/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf) |

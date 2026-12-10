@@ -1,0 +1,378 @@
+{
+  "id": "power-management-bench",
+  "title": "Power contracts and ordered rail bench",
+  "description": "Three independent configured DC demonstrations: USB-PD request/contract, PoE detection/inrush/MPS, and PMIC adapter/backup sequence. Run power-management-scenario.mjs for timed events. Explicit logical boundaries; no physical connector or factory PMIC pinout is claimed.",
+  "boards": [
+    {
+      "id": "pd",
+      "kind": "module",
+      "name": "Configured PD DC boundary",
+      "pins": {
+        "right": [
+          {
+            "id": "VOUT",
+            "role": "power_vcc"
+          },
+          {
+            "id": "GND",
+            "role": "gnd"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "system",
+        "selectedMode": "managed",
+        "modes": [
+          {
+            "id": "managed",
+            "loads": []
+          }
+        ],
+        "converters": [],
+        "connections": [],
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic logical boundary; all parameters are editable assumptions, not measured hardware or interface certification."
+        },
+        "management": {
+          "kind": "usb-pd",
+          "pinId": "VOUT",
+          "returnPinId": "GND",
+          "initialAttached": true,
+          "resistanceOhms": 0.1,
+          "offers": [
+            {
+              "id": "fixed5",
+              "type": "fixed",
+              "voltageV": 5,
+              "maxCurrentMa": 3000
+            },
+            {
+              "id": "fixed9",
+              "type": "fixed",
+              "voltageV": 9,
+              "maxCurrentMa": 3000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pd_load",
+      "kind": "resistor",
+      "name": "pd_load",
+      "props": {
+        "resistanceOhms": 1000
+      }
+    },
+    {
+      "id": "poe",
+      "kind": "module",
+      "name": "Configured rectified PoE boundary",
+      "pins": {
+        "right": [
+          {
+            "id": "VOUT",
+            "role": "power_vcc"
+          },
+          {
+            "id": "RTN",
+            "role": "gnd"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "system",
+        "selectedMode": "managed",
+        "modes": [
+          {
+            "id": "managed",
+            "loads": []
+          }
+        ],
+        "converters": [],
+        "connections": [],
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic logical boundary; all parameters are editable assumptions, not measured hardware or interface certification."
+        },
+        "management": {
+          "kind": "poe",
+          "pinId": "VOUT",
+          "returnPinId": "RTN",
+          "voltageV": 48,
+          "signatureOhms": 24900,
+          "classes": [
+            {
+              "id": "type1",
+              "powerMw": 13000
+            }
+          ],
+          "defaultClassId": "type1",
+          "automaticMps": true
+        }
+      }
+    },
+    {
+      "id": "poe_load",
+      "kind": "resistor",
+      "name": "poe_load",
+      "props": {
+        "resistanceOhms": 10000
+      }
+    },
+    {
+      "id": "adapter",
+      "kind": "psu",
+      "name": "Adapter configured DC source",
+      "props": {
+        "outputVoltageV": 5,
+        "maxCurrentA": 2,
+        "internalResistanceOhms": 0.01
+      }
+    },
+    {
+      "id": "backup",
+      "kind": "psu",
+      "name": "Backup configured DC source",
+      "props": {
+        "outputVoltageV": 4.2,
+        "maxCurrentA": 2,
+        "internalResistanceOhms": 0.01
+      }
+    },
+    {
+      "id": "pmic",
+      "kind": "module",
+      "name": "Configured adapter/backup sequencer",
+      "pins": {
+        "left": [
+          {
+            "id": "ADAPTER",
+            "role": "power_vin"
+          },
+          {
+            "id": "BAT",
+            "role": "power_vin"
+          },
+          {
+            "id": "GND",
+            "role": "gnd"
+          }
+        ],
+        "right": [
+          {
+            "id": "VSYS",
+            "role": "other"
+          },
+          {
+            "id": "VCORE",
+            "role": "power_3v3"
+          },
+          {
+            "id": "VIO",
+            "role": "power_vcc"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "system",
+        "selectedMode": "managed",
+        "modes": [
+          {
+            "id": "managed",
+            "loads": []
+          }
+        ],
+        "converters": [
+          {
+            "id": "core",
+            "input": {
+              "pinId": "VSYS",
+              "returnPinId": "GND",
+              "minVoltageV": 3,
+              "maxVoltageV": 5.5
+            },
+            "output": {
+              "pinId": "VCORE",
+              "returnPinId": "GND",
+              "voltageV": 3.3,
+              "maxCurrentMa": 300
+            },
+            "topology": "switching",
+            "efficiency": 0.9,
+            "quiescentMa": 0,
+            "outputResistanceOhms": 0.05
+          },
+          {
+            "id": "io",
+            "input": {
+              "pinId": "VCORE",
+              "returnPinId": "GND",
+              "minVoltageV": 3,
+              "maxVoltageV": 3.6
+            },
+            "output": {
+              "pinId": "VIO",
+              "returnPinId": "GND",
+              "voltageV": 1.8,
+              "maxCurrentMa": 300
+            },
+            "topology": "linear",
+            "efficiency": 1,
+            "quiescentMa": 0,
+            "outputResistanceOhms": 0.05
+          }
+        ],
+        "connections": [],
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic logical boundary; all parameters are editable assumptions, not measured hardware or interface certification."
+        },
+        "management": {
+          "kind": "sequencer",
+          "sourcePriority": [
+            {
+              "id": "adapter",
+              "inputPathIds": [
+                "adapter-path"
+              ],
+              "sensePinId": "ADAPTER",
+              "returnPinId": "GND",
+              "minVoltageV": 4.5,
+              "maxVoltageV": 5.5
+            },
+            {
+              "id": "backup",
+              "inputPathIds": [
+                "backup-path"
+              ],
+              "sensePinId": "BAT",
+              "returnPinId": "GND",
+              "minVoltageV": 3.2,
+              "maxVoltageV": 4.4
+            }
+          ],
+          "rails": [
+            {
+              "id": "core",
+              "converterIds": [
+                "core"
+              ],
+              "delaySeconds": 0.01,
+              "riseSeconds": 0.01,
+              "powerGood": {
+                "pinId": "VCORE",
+                "returnPinId": "GND",
+                "minVoltageV": 3.1,
+                "maxVoltageV": 3.5
+              }
+            },
+            {
+              "id": "io",
+              "converterIds": [
+                "io"
+              ],
+              "dependsOn": [
+                "core"
+              ],
+              "delaySeconds": 0.002
+            }
+          ]
+        },
+        "inputPaths": [
+          {
+            "id": "adapter-path",
+            "fromPinId": "ADAPTER",
+            "toPinId": "VSYS",
+            "forwardVoltageV": 0.1,
+            "resistanceOhms": 0.05
+          },
+          {
+            "id": "backup-path",
+            "fromPinId": "BAT",
+            "toPinId": "VSYS",
+            "forwardVoltageV": 0.1,
+            "resistanceOhms": 0.05
+          }
+        ]
+      }
+    },
+    {
+      "id": "io_load",
+      "kind": "resistor",
+      "name": "io_load",
+      "props": {
+        "resistanceOhms": 180
+      }
+    },
+    {
+      "id": "adapter_switch",
+      "kind": "switch",
+      "name": "Disconnect preferred adapter",
+      "props": {
+        "switchAction": "latching"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "pd.VOUT",
+      "to": "pd_load.A",
+      "label": "pd positive"
+    },
+    {
+      "from": "pd_load.B",
+      "to": "pd.GND",
+      "label": "pd return"
+    },
+    {
+      "from": "poe.VOUT",
+      "to": "poe_load.A",
+      "label": "poe positive"
+    },
+    {
+      "from": "poe_load.B",
+      "to": "poe.RTN",
+      "label": "poe return"
+    },
+    {
+      "from": "adapter.V5",
+      "to": "adapter_switch.A",
+      "label": "Preferred adapter"
+    },
+    {
+      "from": "adapter.GND",
+      "to": "pmic.GND",
+      "label": "Adapter return"
+    },
+    {
+      "from": "backup.V5",
+      "to": "pmic.BAT",
+      "label": "Backup source"
+    },
+    {
+      "from": "backup.GND",
+      "to": "pmic.GND",
+      "label": "Backup return"
+    },
+    {
+      "from": "pmic.VIO",
+      "to": "io_load.A",
+      "label": "Sequenced1V8"
+    },
+    {
+      "from": "io_load.B",
+      "to": "pmic.GND",
+      "label": "Load return"
+    },
+    {
+      "from": "adapter_switch.B",
+      "to": "pmic.ADAPTER",
+      "label": "Switched preferred source"
+    }
+  ]
+}

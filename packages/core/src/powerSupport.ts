@@ -1,10 +1,12 @@
-import type { BoardKind, BoardSpec } from "./schema.js";
+import type { BoardKind, BoardSpec, NormalizedBoard } from "./schema.js";
 import type { PowerProfileInput } from "./powerProfiles.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { getAllComponentTemplates, getPartDefinition } from "./parts/registry.js";
 
 export type PowerSupportStatus = "modeled" | "estimated" | "reference" | "unknown";
 export interface PowerSupport {
+  /** A functional model whose declared demand still needs characterization. */
+  uncharacterized?: boolean;
   status: PowerSupportStatus;
   label: string;
   detail: string;
@@ -30,6 +32,10 @@ export function getPartPowerSupport(part: PowerSupportPart): PowerSupport {
   const sources = [...new Set([...(scope?.sources ?? []), ...(database?.datasheetUrl ? [database.datasheetUrl] : [])])];
   if (profile?.evidence?.source) sources.unshift(profile.evidence.source);
   const base = { sources: [...new Set(sources)], complete: false };
+  if(!profile&&scope?.scope==='partial-dc'){
+    const characterized=definition?.power?.characterized?.(part as NormalizedBoard)??false;
+    return {...base,status:'estimated',label:characterized?'Configured DC model':'Partial DC model',complete:characterized,uncharacterized:!characterized,basis:'configured',detail:scope.detail};
+  }
   if (profile?.kind === "reference") return { ...base, status: "reference", label: "Wiring reference", basis: profile.evidence?.basis,
     detail: profile.reason ?? "Pinout and wiring reference; electrical consumption is unspecified." };
   if (profile) {

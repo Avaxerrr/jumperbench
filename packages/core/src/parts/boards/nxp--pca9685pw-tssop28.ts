@@ -1,4 +1,4 @@
-import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
+import {installPca9685Simulation} from "./pca9685.simulation.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -16,37 +16,11 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x40", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
-    powerProfile: peripheralCurrentProfile({
-  "label": "PCA9685PW (TSSOP-28) · selected supply scenario",
-  "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
-  "conditions": "Rev4 Table14: unloaded operating6mA typical/10mA maximum at1MHz; standby2.2µA/15.5µA with static inputs. Baseline supply current only; PWM, LED loading and protocol/register state are not modeled.",
-  "port": {
-    "id": "supply",
-    "pinId": "VDD",
-    "returnPinId": "VSS",
-    "nominalVoltageV": 3.3,
-    "minVoltageV": 2.3,
-    "maxVoltageV": 5.5
-  },
-  "modes": [
-    {
-      "id": "oscillator-unloaded",
-      "label": "oscillator unloaded",
-      "typicalMa": 6,
-      "peakMa": 10
-    },
-    {
-      "id": "sleep-unloaded",
-      "label": "sleep unloaded",
-      "typicalMa": 0.0022,
-      "peakMa": 0.0155
-    }
-  ]
-}),
+
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "PCA9685PW (TSSOP-28)",
-        subtitle: "Sixteen 12-bit PWM LED outputs · Reference only",
+        subtitle: "Sixteen12-bit PWM outputs · configured mean / timed model",
         kind: "module",
         voltage: "2.3V-5.5V",
         pins: {
@@ -96,7 +70,7 @@ export const board: BoardDatabaseEntry = {
         usb: "No USB; bare IC reference",
         gpioMaxCurrent: "No board current estimate; consult per-pin, total-package and thermal limits in the datasheet",
         strappingPins: [],
-        notes: ["Exact bare PCA9685PW TSSOP-28, not a servo breakout with a separate V+ rail. LED0–LED15 are outputs only, with one shared PWM frequency.","OE is active-low. Ground EXTCLK when unused. Provide decoupling, I2C pull-ups and external LED current-limiting resistors or load drivers; PWM outputs do not supply servo or motor power.","A0–A5 must be tied HIGH or LOW. Catalog 0x40 assumes all LOW. Static checks do not evaluate address straps or software addresses.","The default enabled All Call address is also 0x70; it can conflict with a TCA9548A at 0x70. Additional/changed software addresses are not covered by the single-address collision check.","Reference only: physical pinout and wiring metadata. No register, protocol, signal-transfer or peripheral execution model; the powered-state indicator does not verify functional operation.","Package pin order is source-based; the schematic overview is illustrative and is not a physical footprint."],
+        notes: ["Exact bare PCA9685PW TSSOP-28, not a servo breakout with a separate V+ rail. LED0–LED15 are outputs only, with one shared PWM frequency.","OE is active-low. Ground EXTCLK when unused. Provide decoupling, I2C pull-ups and external LED current-limiting resistors or load drivers; PWM outputs do not supply servo or motor power.","A0–A5 must be tied HIGH or LOW. Catalog 0x40 assumes all LOW. Static checks do not evaluate address straps or software addresses.","The default enabled All Call address is also 0x70; it can conflict with a TCA9548A at 0x70. Additional/changed software addresses are not covered by the single-address collision check.","Configured mean-voltage and timed-PWM outputs use explicit duty, phase, driver mode, OE and paused-clock sleep state. No I2C byte transactions, physical oscillator waveform, compiled firmware or hardware operation is asserted.","Package pin order is source-based; the schematic overview is illustrative and is not a physical footprint."],
         pins: [
             {"keys":["A0"],"tags":[{"label":"A0","category":"system"}],"gpioOutput":false,"inputOnly":true},
             {"keys":["A1"],"tags":[{"label":"A1","category":"system"}],"gpioOutput":false,"inputOnly":true},
@@ -129,3 +103,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+installPca9685Simulation(board,{supply:'VDD',ground:'VSS',oe:'OE',outputPrefix:'LED',seriesOhms:0});

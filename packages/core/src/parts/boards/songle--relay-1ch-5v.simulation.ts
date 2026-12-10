@@ -1,12 +1,14 @@
 import type { PartSimulationModel } from "../types.js";
+import { moduleRelayRuntime,moduleRelayTarget,moduleRelayEnergized } from "./deviceSoftwareModels.js";
 import type { SimulatedBoardState } from "../../simulate.js";
-const SOURCE_INTERNAL_OHMS = 0.5, WIRE_RESISTANCE_OHMS = 0.1, OPEN_RESISTANCE_OHMS = 1e8;
+const WIRE_RESISTANCE_OHMS = 0.1, OPEN_RESISTANCE_OHMS = 1e8;
 export const simulation: PartSimulationModel = {
+    runtime: moduleRelayRuntime,
     connections: board => [["VCC", "GND"], ["COM", "NO"], ["COM", "NC"]].filter(pair => pair.every(id => board.pins.some(p => p.id.toUpperCase() === id))) as [
         string,
         string
     ][],
-    stamp({ voltage, findPin, resistor, state: modelState }) {
+    stamp({ board, input, voltage, findPin, resistor, state: modelState }) {
         const vccPin = findPin(/^vcc$/i);
         const gndPin = findPin(/^gnd$|^neg$|^-$|vss/i);
         const inPin = findPin(/^in$/i);
@@ -17,10 +19,8 @@ export const simulation: PartSimulationModel = {
         if (vccPin && gndPin && inPin) {
             const vccIdx = vccPin.id;
             const gIdx = gndPin.id;
-            const inIdx = inPin.id;
             const vSup = voltage(vccIdx) - voltage(gIdx);
-            const vIn = voltage(inIdx) - voltage(gIdx);
-            if (vSup >= 3.8 && vIn >= 2.0) {
+            if (moduleRelayTarget(board,voltage)) {
                 energized = true;
                 // SRD-05VDC coil ~70 Ohms (~71 mA at 5V)
                 resistor(vccIdx, gIdx, 70);
@@ -30,6 +30,9 @@ export const simulation: PartSimulationModel = {
                 resistor(vccIdx, gIdx, 2500);
             }
         }
+        modelState.coilCurrentMa = vccPin && gndPin ? Math.max(0, voltage(vccPin.id)-voltage(gndPin.id)) / (energized ? 70 : 2500) * 1000 : 0;
+        if (vccPin && gndPin && voltage(vccPin.id)-voltage(gndPin.id) < 3.8) modelState.coilCurrentMa = 0;
+        energized = moduleRelayEnergized(board,input,voltage);
         modelState.energized = energized;
         if (comPin && noPin && ncPin) {
             const comIdx = comPin.id;
@@ -52,7 +55,7 @@ export const simulation: PartSimulationModel = {
             boardId: board.id,
             status: energized ? "active" : "idle",
             active: energized,
-            currentMa: energized ? 71.4 : 2,
+            currentMa: Number(modelState.coilCurrentMa) || 0,
             detail: energized ? "COIL ON · NO" : "IDLE · NC",
         };
         return result;

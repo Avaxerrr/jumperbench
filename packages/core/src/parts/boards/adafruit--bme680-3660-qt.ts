@@ -31,6 +31,7 @@ export const board: BoardDatabaseEntry = {
   "chipSource": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme680-ds001.pdf",
   "conditions": "AP2112K-3.3 exactboardpath. BME680DS001rev1.9 chipTable1:sleep0.15/1µA,humiditymeasurement340/450µA,pressuremeasurement714/849µA atstatedtemperatureconditions. Selectedsinglephase scenarios; gasheater disabled andno combined gascycle asserted.",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCK','SDI']}],
   "chipMinVoltageV": 1.71,
   "modes": [
     {
@@ -143,7 +144,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "STEMMA QT PCB · stock address jumper open · 3.3V profile",
     "mcu": "BME680 STEMMA QT peripheral sensor; no programmable controller",
-    "logicVoltage": "Selected 3.3V wiring baseline; no dynamic voltage configuration",
+    "logicVoltage": "Host SCK/SDI HIGH follows wired VIN; SDO remains in the 3.3V sensor domain",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Sensor configuration only; not user MCU memory",
     "usb": "I2C 0x77 or SPI using shared terminals; no USB",

@@ -37,6 +37,7 @@ export function PowerAnalysisDialog({ context, onClose }: { context: Context; on
   const [comparisonError, setComparisonError] = useState("");
   const [voltagePct, setVoltagePct] = useState(5), [currentPct, setCurrentPct] = useState(5), [powerPct, setPowerPct] = useState(5);
   const [voltageAbsV, setVoltageAbsV] = useState(.01), [currentAbsMa, setCurrentAbsMa] = useState(.1), [powerAbsMw, setPowerAbsMw] = useState(1);
+  const [advancedText, setAdvancedText] = useState("");
   const [allSamples, setAllSamples] = useState(false);
   const controller = useRef<AbortController | null>(null), fileInput = useRef<HTMLInputElement | null>(null), nextEventId = useRef(1);
   const alive = useRef(true);
@@ -56,13 +57,15 @@ export function PowerAnalysisDialog({ context, onClose }: { context: Context; on
   const eventData = events.map(event => ({ timeSeconds: event.timeSeconds, ...(event.kind === "mode" ? { selectedModes: { [event.target]: event.value } }
     : event.kind === "switch" ? { switchClosed: { [event.target]: event.value === "on" } }
       : event.kind === "gpio" ? { gpioDrive: { [event.target]: event.value } } : { powered: event.value === "on" }) }));
-  const options = PowerTimelineOptionsSchema.safeParse({ durationSeconds: duration, stepSeconds: step, events: eventData });
-  const optionsError = options.success ? events.some(event => event.kind !== "power" && (!event.target || !event.value)) ? "Choose a target and value for each event." : ""
-    : options.error.issues.slice(0, 3).map(issue => issue.message).join("; ");
+  let advancedEvents: unknown[] = [], advancedError = "";
+  try { if (advancedText.trim()) { const parsed: unknown = JSON.parse(advancedText); if (!Array.isArray(parsed)) throw new Error("Advanced events must be a JSON array."); advancedEvents = parsed; } } catch (failure) { advancedError = failure instanceof Error ? failure.message : "Invalid advanced events JSON."; }
+  const options = PowerTimelineOptionsSchema.safeParse({ durationSeconds: duration, stepSeconds: step, events: [...eventData, ...advancedEvents] });
+  const optionsError = advancedError || (options.success ? events.some(event => event.kind !== "power" && (!event.target || !event.value)) ? "Choose a target and value for each event." : ""
+    : options.error.issues.slice(0, 3).map(issue => issue.message).join("; "));
   const tolerances = { voltagePct, currentPct, powerPct, voltageAbsV, currentAbsMa, powerAbsMw };
   const toleranceCheck = PowerMeasurementTolerancesSchema.safeParse(tolerances);
   const toleranceError = toleranceCheck.success ? "" : toleranceCheck.error.issues.slice(0, 3).map(issue => issue.message).join("; ");
-  useLayoutEffect(() => { setTimeline(null); setError(""); }, [duration, step, powered, JSON.stringify(events)]);
+  useLayoutEffect(() => { setTimeline(null); setError(""); }, [duration, step, powered, JSON.stringify(events), advancedText]);
   useLayoutEffect(() => { setComparison(null); setComparisonError(""); }, [powered, voltagePct, currentPct, powerPct, voltageAbsV, currentAbsMa, powerAbsMw]);
   const updateEvent = (id: number, patch: Partial<EventDraft>) => setEvents(current => current.map(event => event.id === id ? { ...event, ...patch } : event));
   const run = async () => {
@@ -91,14 +94,14 @@ export function PowerAnalysisDialog({ context, onClose }: { context: Context; on
   };
   const exportSession = () => downloadJson("jumperbench-power-validation.json", { version: 1, kind: "jumperbench-power-validation", generatedAt: new Date().toISOString(), appVersion: APP_VERSION, appBuild: UI_BUILD,
     circuit: context.circuit, simulationInput: input, timelineOptions: options.success ? options.data : null, timeline, measurements, tolerances, comparison,
-    scope: "Quasi-static DC scenarios and recorded-measurement comparison. No firmware execution, switching-waveform simulation or automatic hardware certification." });
+    scope: "Quasi-static DC scenarios and recorded-measurement comparison. Executable behavior programs only; no compiled firmware emulation, switching-waveform simulation or automatic hardware certification." });
   const samples = timeline?.samples ?? [], shownSamples = allSamples || samples.length <= 20 ? samples : [...samples.slice(0, 10), ...samples.slice(-10)];
   const maxPower = Math.max(1, ...samples.map(sample => Number.isFinite(sample.inputPowerMw) ? sample.inputPowerMw : 0));
   const plot = samples.filter(sample => Number.isFinite(sample.inputPowerMw)).map(sample => `${40 + sample.timeSeconds / Math.max(duration, .001) * 520},${170 - sample.inputPowerMw / maxPower * 145}`).join(" ");
   return <div class="jb-popover-backdrop" onClick={event => { if (event.currentTarget === event.target) onClose(); }}><div ref={dialog} class="jb-modal jb-modal-lg jb-power-analysis" role="dialog" aria-modal="true" aria-label="Power scenarios and validation" tabIndex={-1}>
     <div class="jb-modal-header"><div><strong>Power scenarios &amp; validation</strong><p class="jb-field-hint">A frozen copy of {context.circuit.title}. Working circuit controls stay unchanged.</p></div><button type="button" class="jb-btn jb-btn-ghost jb-btn-icon-sm" aria-label="Close" onClick={onClose}><IconX size={15} /></button></div>
     <div class="jb-modal-body jb-power-analysis-body">
-      <p class="jb-field-hint">Runs successive DC operating points with configured startup, battery and first-order thermal models. Ripple values are analytical estimates. Firmware, switching waveforms and uncharacterized hardware behavior are outside this calculation.</p>
+      <p class="jb-field-hint">Runs successive DC operating points with configured startup, battery and first-order thermal models. Ripple values are analytical estimates. Saved behavior programs run against these operating points. Compiled firmware binaries, switching waveforms and uncharacterized hardware behavior are outside this calculation.</p>
       <fieldset class="jb-power-analysis-scenario" disabled={busy}>
       <label class="jb-power-profile-check"><input type="checkbox" checked={powered} onChange={event => setPowered(event.currentTarget.checked)} />Scenario starts with power ON</label>
       <div class="jb-power-profile-grid">{numberInput("Scenario duration (s)", duration, setDuration, .000001)}{numberInput("Sample interval (s)", step, setStep, .000001)}</div>
@@ -113,6 +116,7 @@ export function PowerAnalysisDialog({ context, onClose }: { context: Context; on
         </div><button type="button" class="jb-btn jb-btn-sm" onClick={() => setEvents(current => current.filter(item => item.id !== event.id))}>Remove event {index + 1}</button></fieldset>)}
         <button type="button" class="jb-btn jb-btn-sm" disabled={busy || events.length >= 100} onClick={() => { const target = modeBoards[0]?.id ?? ""; setEvents(current => [...current, { id: nextEventId.current++, timeSeconds: Math.min(5, duration), kind: "mode", target, value: modeOptions(target)[0]?.id ?? "" }]); }}>Add scenario event</button>
       </div></details>
+      <details class="jb-power-profile-evidence"><summary>Device and power commands</summary><div class="jb-power-profile-content"><p class="jb-field-hint">Schedule runtimeCommands or componentProps as an array of events with timeSeconds. Charger, protection and negotiation commands apply once at the event time. Saved behavior programs also run automatically.</p><textarea class="jb-input jb-power-model-json" aria-label="Advanced scenario events (JSON)" rows={6} value={advancedText} spellcheck={false} placeholder='[{"timeSeconds":1,"runtimeCommands":{"charger1":{"charger":{"enabled":false}}}}]' onInput={event => setAdvancedText(event.currentTarget.value)} /></div></details>
       </fieldset>
       {optionsError && <p class="jb-power-profile-error" role="alert">{optionsError}</p>}
       <div class="jb-power-profile-actions"><button type="button" class="jb-btn jb-btn-primary jb-btn-sm" disabled={busy || Boolean(optionsError)} onClick={() => void run()}>Run scenario</button>{busy && <><button type="button" class="jb-btn jb-btn-sm" onClick={() => controller.current?.abort()}>Cancel scenario</button><span role="status">Computed {progress} operating points. Cancellation takes effect after the current point.</span></>}</div>
@@ -121,6 +125,7 @@ export function PowerAnalysisDialog({ context, onClose }: { context: Context; on
         <svg class="jb-power-analysis-plot" viewBox="0 0 600 210" role="img" aria-label="Gross primary source input power over scenario time"><title>Primary source input power (W) over time (s)</title><path d="M40 20V170H560" fill="none" stroke="currentColor" opacity=".4" /><polyline points={plot} fill="none" stroke="var(--jb-accent)" stroke-width="2" /><text x="40" y="195">0 s</text><text x="510" y="195">{duration} s</text><text x="45" y="15">{formatPowerWatts(maxPower)} max</text></svg>
         {timeline.issues.length > 0 && <details class="jb-power-profile-evidence"><summary>{timeline.issues.length} scenario checks</summary><ul class="jb-power-analysis-issues">{timeline.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}
         <div class="jb-power-analysis-table"><table><thead><tr><th>Time (s)</th><th>Input (W)</th><th>Battery SOC</th><th>Temperature (°C)</th><th>Model status</th></tr></thead><tbody>{shownSamples.map(sample => <tr key={sample.timeSeconds}><td>{sample.timeSeconds}</td><td>{(sample.inputPowerMw / 1000).toPrecision(4)}</td><td>{Object.entries(sample.batterySoc).map(([id, soc]) => `${id}: ${(soc * 100).toFixed(2)}%`).join(" · ") || "—"}</td><td>{Object.entries(sample.temperaturesC).map(([id, temperature]) => `${id}: ${temperature.toFixed(2)}`).join(" · ") || "—"}</td><td title={sample.issues.join("; ")}>{sample.valid ? "Supported" : "Review"}</td></tr>)}</tbody></table></div>
+        {samples.some(sample => sample.runtimeStates || sample.programStates || sample.signalDomains) && <details class="jb-power-profile-evidence"><summary>Device and program states</summary><pre class="jb-power-model-json">{JSON.stringify(shownSamples.map(sample => ({ timeSeconds: sample.timeSeconds, runtimeStates: sample.runtimeStates, programStates: sample.programStates, signalDomains: sample.signalDomains })), null, 2)}</pre></details>}
         {samples.length > 20 && <button type="button" class="jb-btn jb-btn-sm" aria-expanded={allSamples} onClick={() => setAllSamples(current => !current)}>{allSamples ? "Show fewer samples" : `Show all ${samples.length} samples`}</button>}
       </section>}
       <details class="jb-power-profile-evidence"><summary>Compare recorded measurements</summary><div class="jb-power-profile-content"><p class="jb-field-hint">Import source-terminal readings with sourcePinRef, voltageV, currentMa, basis, conditions and equipment. Only records explicitly marked measured represent bench data. Comparison is against the selected initial operating point.</p>

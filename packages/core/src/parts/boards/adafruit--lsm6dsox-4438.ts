@@ -37,6 +37,7 @@ export const board: BoardDatabaseEntry = {
   "chipSource": "https://www.st.com/resource/en/datasheet/lsm6dsox.pdf",
   "conditions": "ExactAP2112K-3.3 boardpath feeds both chiprails. STLSM6DSOX datasheet high-performancecombo0.55mA typical. Indicative constantcurrent scenario; peak andexactboardoverhead uncharacterized. No auxiliarysensor excitation orFIFO/registerexecution.",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCL','SDA']}],
   "chipMinVoltageV": 1.71,
   "modes": [
     {
@@ -200,7 +201,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "LSM6DSOX PCB · stock address 0x6A · 3.3V profile",
     "mcu": "LSM6DSOX STEMMA QT peripheral; no user-programmable MCU",
-    "logicVoltage": "Selected3.3V logic profile; inspect direct and shifted terminals",
+    "logicVoltage": "Main SCL/SDA HIGH follows wired VIN; direct outputs/auxiliary terminals retain 3.3V limits",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Peripheral configuration only; no user MCU memory",
     "usb": "I2C 0x6A /SPI sharedterminals; no USB",
@@ -210,7 +211,7 @@ export const board: BoardDatabaseEntry = {
       "The attached power profile adds a documented regulator path and selected chip-current contribution; full assembly/bus demand remains incomplete. It does not synthesize sensor data or execute register commands.",
       "Exact LSM6DSOX product 4438, distinct from LSM6DSOW Rev B, which leaves two auxiliary positions unconnected. The selected LSM6DSOX PCB connects all five JP2 pads.",
       "Bottom JP1 is 1-9 left-to-right. Rotated top JP2 is 5-1 left-to-right: SCX, SDX, auxiliary CS, auxiliary DO, GND. Header placement follows the vendor PCB coordinates.",
-      "VIN supports 3–5V. Host-side SCL/SDA pull-ups follow VIN; main SCL/SDA/CS inputs are shifted. Static signal-pin limits retain a conservative 3.3V host baseline and do not follow VIN dynamically: at 5V VIN, use a compatible host or external level translation. Main SDO, interrupts and auxiliary terminals connect directly to the 3.3V sensor domain.",
+      "VIN supports 3–5V. Host-side SCL/SDA pull-ups follow VIN; main SCL/SDA/CS inputs are shifted. The declared main clock/data signal domain resolves wired VIN and checks connected host voltage limits: at 5V VIN, use a compatible host or external level translation. Main SDO, interrupts and auxiliary terminals retain their separate 3.3V sensor-domain limits.",
       "Accelerometer plus gyroscope, without a magnetometer. Auxiliary/OIS modes, machine-learning core, fusion and readings need host software. The passive model joins only duplicate grounds.",
       "Generic schematic artwork with fixed connector identities. No firmware execution, physical hardware adapter or fabricated sensor reading is included."
     ],

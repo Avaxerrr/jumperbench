@@ -7,6 +7,7 @@ import { getPowerProfileLoads, getPowerProfileConverters, getPowerProfileConvert
 import { batteryOpenCircuitVoltage, converterEfficiencyAtCurrent, converterInputCurrentMa } from "./powerPhysics.js";
 import { getPartBonds, getPartDefinition, getPartPowerSources, getPartSimulation, hasPartControl, isPartController, isPartGpioPin } from "./parts/registry.js";
 import { getControllerRailConnections, getPartCableReturn, getPartPowerConnections, getPartPowerLoads, partHasUsbPower, resolvePartPowerSource } from "./parts/power.js";
+import {resolveManagedDiagram,managedSource} from './powerRuntime.js';
 
 export type PowerDataBasis = "documented" | "measured" | "configured" | "estimate";
 export interface AvailablePowerSource {
@@ -18,7 +19,7 @@ export interface AvailablePowerSource {
   pinRef: string;
   returnRef: string;
   voltageV: number;
-  kind: "source" | "converter" | "logic-output" | "legacy-rail";
+  kind: "source" | "converter" | "charger" | "logic-output" | "dependent-output" | "legacy-rail";
   primary: boolean;
   limitMa?: number;
   basis: PowerDataBasis;
@@ -82,7 +83,9 @@ export function conflictingProfilePowerInputs(diagram:NormalizedDiagram,board:No
   return active.length>1?active.flat():[];
 }
 /** Conductive paths only. Consuming load ports and converter input/output are not bonds. */
-export function buildPowerAvailability(diagram: NormalizedDiagram, input: SimulationInputState) {
+export function buildPowerAvailability(diagram: NormalizedDiagram, input: SimulationInputState,
+  voltage?: (pinRef:string)=>number|null, terminalConnected?: (board:NormalizedBoard,pinId:string,options?:{direct?:boolean})=>boolean) {
+  diagram=resolveManagedDiagram(diagram,input);
   const adjacency = new Map<string, Edge[]>();
   const connect = (a: string, b: string, wireId?: string, approximate = false) => {
     adjacency.set(a, [...(adjacency.get(a) ?? []), { ref: b, wireId, approximate }]);
@@ -119,6 +122,8 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
       continue;
     }
     if (profile?.kind === "converter" || profile?.kind === "system") {
+      if(profile.kind==='system'&&profile.charger)addSource(board,profile.charger.batteryPinId,profile.charger.returnPinId,profile.charger.model.regulationVoltageV,'charger',false,profile.charger.model.fastChargeMa,profile.evidence?.basis??'configured','charger-output');
+      const managed=managedSource(board,input);if(managed?.enabled&&managed.voltageV>0)addSource(board,managed.pinId,managed.returnPinId,managed.voltageV,'source',true,managed.maxCurrentMa,'configured','managed-source');
       if(profile.kind==="system"&&profile.usbSource&&usesProfileUsbSource(diagram,board,input)){
         const usb=profile.usbSource;addSource(board,usb.pinId,usb.returnPinId,usb.voltageV,"source",true,usb.maxCurrentMa,"configured","profile-usb");
       }
@@ -131,7 +136,7 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
       continue;
     }
     if (profile) continue;
-    const declared = getPartPowerSources(board);
+    const declared = getPartPowerSources(board,input,{terminalConnected:(id,options)=>terminalConnected?.(board,id,options)??diagram.wires.some(w=>w.fromRef===`${board.id}.${id}`||w.toRef===`${board.id}.${id}`)});
     if (getPartDefinition(board)?.power?.sources) {
       for (const source of declared) {
         if (source.enabled === false) continue;
@@ -180,6 +185,16 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
       }
     }
   }
+  const controlledRequirements=new Map<string,{positive:string;negative:string}>();
+  if(voltage)for(const board of diagram.boards){
+    const outputs=getPartDefinition(board)?.power?.dependentSources?.(board,input,id=>voltage(`${board.id}.${id}`),{terminalConnected:(id,options)=>terminalConnected?.(board,id,options)??diagram.wires.some(w=>w.fromRef===`${board.id}.${id}`||w.toRef===`${board.id}.${id}`)})??[];
+    for(const [index,output]of outputs.entries()){
+      if(![output.pinId,output.returnPinId,output.supplyPinId,output.supplyReturnPinId].every(id=>board.pins.some(pin=>pin.id===id&&!pin.unused))||output.pinId===output.returnPinId||output.supplyPinId===output.supplyReturnPinId||!Number.isFinite(output.voltageV)||output.voltageV<=0||output.maxCurrentMa!==undefined&&(!Number.isFinite(output.maxCurrentMa)||output.maxCurrentMa<0))throw new Error(`Invalid controlled output boundary on ${board.id}.`);
+      const railId=`controlled:${output.pinId}:${output.returnPinId}:${index}`;
+      addSource(board,output.pinId,output.returnPinId,output.voltageV,'dependent-output',false,output.maxCurrentMa,'configured',railId);
+      controlledRequirements.set(`${board.id}:${railId}`,{positive:`${board.id}.${output.supplyPinId}`,negative:`${board.id}.${output.supplyReturnPinId}`});
+    }
+  }
   const sourceForPort = (boardId: string, pinId: string) => candidates.find(source => source.boardId === boardId && source.pinId === pinId);
   for (const wire of diagram.wires) {
     const a = diagram.pinMap.get(wire.fromRef)!, b = diagram.pinMap.get(wire.toRef)!;
@@ -201,6 +216,10 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
     const pairs = profile ? [...getPartBonds(board),...(profile.kind==="system"?profile.connections.map(c=>[c.fromPinId,c.toPinId]as const):[])] : getPartPowerConnections(board, input);
     const approximate = !profile && getPartDefinition(board)?.category === "passive" && !getPartDefinition(board)?.controls?.switch;
     for (const [a, b] of pairs) connect(`${board.id}.${a}`, `${board.id}.${b}`, undefined, approximate);
+    if(voltage)for(const [a,b]of getPartDefinition(board)?.power?.liveConnections?.(board,input,id=>voltage(`${board.id}.${id}`),{terminalConnected:(id,options)=>terminalConnected?.(board,id,options)??diagram.wires.some(w=>w.fromRef===`${board.id}.${id}`||w.toRef===`${board.id}.${id}`)})??[]){
+      if(a===b||![a,b].every(id=>board.pins.some(pin=>pin.id===id&&!pin.unused)))throw new Error(`Invalid live conduction path on ${board.id}.`);
+      connect(`${board.id}.${a}`,`${board.id}.${b}`);
+    }
     // Nominal availability follows the forward direction only. Actual diode drop
     // and selector thresholds are solved by the live model; planning is provisional.
     if(profile?.kind==="system")for(const path of profile.inputPaths??[]){
@@ -252,9 +271,12 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
     return walk(source.pinRef, blockedPositive).refs.has(pinRef) && walk(source.returnRef, blockedReturn).refs.has(returnRef);
   });
   function canEnable(source: AvailablePowerSource): boolean {
+    const requirement=controlledRequirements.get(source.id);
+    if(requirement)return matches(requirement.positive,requirement.negative,new Set([source.id])).length>0;
     const board = diagram.boardMap.get(source.boardId)!;
     const profile = resolvePowerProfile(board);
     const stage=getPowerProfileConverter(board,source.id.slice(board.id.length+1));
+    if(source.kind==='charger'&&profile?.kind==='system'&&profile.charger){const p=profile.charger;return matches(`${board.id}.${p.inputPinId}`,`${board.id}.${p.returnPinId}`,new Set([source.id])).some(s=>s.voltageV>=p.model.inputStartV&&s.voltageV<=p.model.maxInputV);}
     if (source.kind === "converter" && stage) {
       const inputSource = matches(`${board.id}.${stage.input.pinId}`, `${board.id}.${stage.input.returnPinId}`, new Set([source.id]))[0];
       return Boolean(inputSource && inputSource.voltageV >= stage.input.minVoltageV && inputSource.voltageV <= stage.input.maxVoltageV &&
@@ -342,6 +364,7 @@ export interface PowerAccountingReport {
 
 /** Nominal rating-based scenarios. Distinct from the live nodal operating point. */
 export function computePowerAccounting(diagram: NormalizedDiagram, input: SimulationInputState): PowerAccountingReport {
+  diagram=resolveManagedDiagram(diagram,input);
   const available = buildPowerAvailability(diagram, input);
   const sources: PowerSourceAccount[] = available.sources.map(source => ({ ...source,
     typicalMa: 0, peakMa: 0, typicalMw: 0, peakMw: 0, complete: source.kind !== "legacy-rail", loadIds: [],
@@ -387,6 +410,11 @@ export function computePowerAccounting(diagram: NormalizedDiagram, input: Simula
   };
   for (const board of diagram.boards) {
     const profile = resolvePowerProfile(board), def = getPartDefinition(board), db = getBoardDatabaseEntry(board.template);
+    if(profile?.kind==='system'&&(profile.charger||profile.protection)){
+      unknown(board,'Stateful charging/protection current requires the live operating point and timed scenario; zero nominal demand is not inferred.');
+      issue(board.id,'dynamic-power-model','Use live source currents and a timed scenario for charging/protection behavior.');
+    }
+    if(def?.power?.dependentSources||def?.power?.liveConnections){unknown(board,'Controlled output loading requires the live operating point; a zero nominal output demand is not inferred.');issue(board.id,'dynamic-power-model','Use live source watts or a timed scenario for controlled output loading.');}
     const conflicts=conflictingProfilePowerInputs(diagram,board,input,available.sources);
     if(conflicts.length){unknown(board,`Mutually exclusive supply inputs are simultaneously connected: ${conflicts.join(', ')}.`);issue(board.id,'exclusive-power-inputs','This assembly requires a single selected supply method. Multiple external feeds are outside its modeled conditions.');}
     if (profile?.kind === "converter") continue;

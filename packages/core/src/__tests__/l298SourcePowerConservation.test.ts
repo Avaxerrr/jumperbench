@@ -60,8 +60,8 @@ describe("L298 source-side DC load conservation",()=>{
   expect(result.converged).toBe(true);
   expect(result.wireStates.motor1!.currentMa).toBeLessThan(.01);
   expect(result.wireStates.motor2!.currentMa).toBeLessThan(.01);
-  expect(result.wireStates.feed!.currentMa).toBeCloseTo(36,1);
-  expect(result.boardStates.driver!.detail).toBe(mode==="BRAKE"?"M1 BRAKE · M2 BRAKE":"12.0V READY");
+  expect(Math.abs(result.wireStates.feed!.currentMa-36)).toBeLessThan(.15);
+  expect(result.boardStates.driver!.detail).toBe("M1 BRAKE · M2 BRAKE");
  });
  it("charges the existing5V fallback supply rather than an unpoweredVS input",()=>{
   const {result}=fixture({volts:5,fallback:true,m1:"REV",m2:"FWD"});

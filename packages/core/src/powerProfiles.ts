@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { NormalizedBoard, NormalizedPin } from "./schema.js";
 import { BatteryModelSchema, ConverterCharacteristicsSchema, StartupLoadSchema } from "./powerPhysics.js";
+import {ChargerProfileSchema,BatteryProtectionProfileSchema} from './chargerModels.js';
+import {PowerManagementSchema,powerManagementPinReferences,powerManagementControlledIds} from './powerManagement.js';
+
+import {SignalDomainSchema} from "./signalDomains.js";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const rating = z.number().finite().nonnegative().max(1e12);
@@ -112,7 +116,13 @@ export const PowerInputPathSchema = z.object({
   resistanceOhms: z.number().finite().min(.001).max(1e6),
   enableBelow: z.object({pinId,returnPinId:pinId,voltageV:voltage}).strict().optional(),
 }).strict();
+const SystemPowerProfileModeSchema=PowerProfileModeSchema.safeExtend({loads:z.array(PowerLoadProfileSchema).max(64)});
 const SystemPowerProfileSchema = z.object({ ...common, kind: z.literal("system"), ...modeFields,
+  modes:z.array(SystemPowerProfileModeSchema).min(1).max(32),
+  charger:ChargerProfileSchema.optional(),
+  protection:BatteryProtectionProfileSchema.optional(),
+  management:PowerManagementSchema.optional(),
+  signalDomains:z.array(SignalDomainSchema).max(32).optional(),
   converters: z.array(PowerConverterStageSchema).max(16).default([]),
   connections: z.array(z.object({fromPinId: pinId, toPinId: pinId, resistanceOhms: z.number().finite().min(1e-4).max(1e6).default(.1)}).strict()).max(128).default([]),
   inputPaths: z.array(PowerInputPathSchema).max(32).optional(),
@@ -122,6 +132,8 @@ const SystemPowerProfileSchema = z.object({ ...common, kind: z.literal("system")
     outputResistanceOhms: z.number().finite().min(.001).max(1e6).default(25) }).strict().optional(),
 }).strict().superRefine((profile, ctx) => {
   validateModes(profile, ctx);
+  const domainPins=new Set<string>();
+  profile.signalDomains?.forEach((domain,i)=>domain.pinIds.forEach((id,j)=>{if(domainPins.has(id))ctx.addIssue({code:"custom",path:["signalDomains",i,"pinIds",j],message:"A signal contact can belong to only one domain."});domainPins.add(id);}));
   const ids=new Set<string>(), outputs=new Set<string>();
   profile.converters.forEach((stage,i)=>{if(ids.has(stage.id))ctx.addIssue({code:"custom",path:["converters",i,"id"],message:"Converter stage IDs must be unique."});
     if(outputs.has(stage.output.pinId))ctx.addIssue({code:"custom",path:["converters",i,"output","pinId"],message:"Converter outputs must use distinct terminals."}); ids.add(stage.id);outputs.add(stage.output.pinId);});
@@ -136,6 +148,8 @@ const SystemPowerProfileSchema = z.object({ ...common, kind: z.literal("system")
   });
   if(profile.usbSource?.pinId===profile.usbSource?.returnPinId&&profile.usbSource)ctx.addIssue({code:"custom",path:["usbSource"],message:"USB source requires distinct contacts."});
   const inputs=new Set<string>();profile.exclusiveInputs?.forEach((group,i)=>group.forEach((id,j)=>{if(inputs.has(id))ctx.addIssue({code:'custom',path:['exclusiveInputs',i,j],message:'Exclusive input contacts must appear once.'});inputs.add(id);}));
+  if(!profile.charger&&!profile.protection&&!profile.management&&profile.modes.some(mode=>!mode.loads.length))ctx.addIssue({code:'custom',path:['modes'],message:'Empty own-load modes require a charger, protection or managed power model.'});
+  if(profile.management){const controlled=powerManagementControlledIds(profile.management);for(const id of controlled.converterIds)if(!profile.converters.some(stage=>stage.id===id))ctx.addIssue({code:'custom',path:['management'],message:`Unknown managed converter ${id}.`});for(const id of controlled.inputPathIds)if(!profile.inputPaths?.some(path=>path.id===id))ctx.addIssue({code:'custom',path:['management'],message:`Unknown managed input path ${id}.`});}
 });
 const BatteryPowerProfileSchema = z.object({...common,kind:z.literal("battery"),positivePinId:pinId,negativePinId:pinId,model:BatteryModelSchema}).strict().superRefine((profile,ctx)=>{
   if(profile.positivePinId===profile.negativePinId)ctx.addIssue({code:"custom",path:["negativePinId"],message:"Battery supply and return must be different terminals."});
@@ -185,6 +199,10 @@ export function validatePowerProfileForPins(
     check(value.output.pinId, "Converter output"); check(value.output.returnPinId, "Converter output return");
   }
   if(value.kind === "system") {
+    for(const domain of value.signalDomains??[])for(const id of [domain.supplyPinId,domain.returnPinId,...domain.pinIds])check(id,"Signal domain");
+    if(value.management)for(const id of powerManagementPinReferences(value.management))check(id,'Power management');
+    if(value.charger){for(const id of [value.charger.inputPinId,value.charger.returnPinId,value.charger.batteryPinId,value.charger.stat1PinId,value.charger.stat2PinId].filter((id):id is string=>!!id))check(id,'Charger');}
+    if(value.protection){for(const id of [value.protection.batteryPinId,value.protection.returnPinId,value.protection.sensePinId,value.protection.chargeGatePinId,value.protection.dischargeGatePinId])check(id,'Protection controller');}
     for(const stage of value.converters) {check(stage.input.pinId,`Converter ${stage.id} input`);check(stage.input.returnPinId,`Converter ${stage.id} input return`);check(stage.output.pinId,`Converter ${stage.id} output`);check(stage.output.returnPinId,`Converter ${stage.id} output return`);}
     for(const connection of value.connections){check(connection.fromPinId,"Internal connection");check(connection.toPinId,"Internal connection");}
     for(const path of value.inputPaths??[]){check(path.fromPinId,`Input path ${path.id}`);check(path.toPinId,`Input path ${path.id}`);if(path.enableBelow){check(path.enableBelow.pinId,`Input path ${path.id} sense`);check(path.enableBelow.returnPinId,`Input path ${path.id} sense return`);}}

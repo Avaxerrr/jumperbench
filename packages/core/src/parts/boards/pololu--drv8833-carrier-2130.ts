@@ -1,4 +1,4 @@
-import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
+import {installMotorBridge} from "./motorBridgeModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -18,65 +18,12 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.pololu.com/product/2130",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
-    powerProfile: peripheralCurrentProfile({
-  "label": "DRV8833 carrier · quiescent contribution and protected input path",
-  "source": "https://www.ti.com/lit/ds/symlink/drv8833.pdf",
-  "conditions": "TI SLVSAR1E at VM5V/25°C with both inputs low: operating1.7mA typical/3mA max, sleep1.6µA/2.5µA. The carrier VIN-to-VMM reverse-protection path is approximated as a one-way0.05Ω connection; this resistance is configured, not a measured MOSFET value. Motor/PWM/chopper demand remains unknown. Direct VMM feeding bypasses the protection; no current capacity or hardware protection trip is asserted.",
-  "port": {
-    "id": "supply",
-    "pinId": "VMM",
-    "returnPinId": "GND",
-    "nominalVoltageV": 5,
-    "minVoltageV": 2.7,
-    "maxVoltageV": 10.8
-  },
-  "modes": [
-    {
-      "id": "inputs-low-quiescent",
-      "label": "Inputs LOW · driver quiescent",
-      "typicalMa": 1.7,
-      "peakMa": 3
-    },
-    {
-      "id": "sleep-quiescent",
-      "label": "Sleep · driver quiescent",
-      "typicalMa": 0.0016,
-      "peakMa": 0.0025
-    }
-  ],
-  "auxiliary": [
-    {
-      "id": "motor-and-assembly",
-      "pinId": "VMM",
-      "returnPinId": "GND",
-      "nominalVoltageV": 5,
-      "minVoltageV": 2.7,
-      "maxVoltageV": 10.8,
-      "reason": "External motor current, PWM switching loss and exact carrier protection/pullup leakage are not characterized. Mode selection does not execute the H bridge or sleep pin."
-    }
-  ],
-  "connections": [
-    [
-      "GND",
-      "GND_R"
-    ]
-  ],
-  "inputPaths": [
-    {
-      "id": "vin-reverse-protection",
-      "fromPinId": "VIN",
-      "toPinId": "VMM",
-      "forwardVoltageV": 0,
-      "resistanceOhms": 0.05
-    }
-  ]
-}),
         visual: "module-overview",
 
         // Appearance: https://www.pololu.com/product/2130 (selected product photograph; coarse PCB hue only).
         color: "#15803D",
         name: "DRV8833 Dual Motor Driver Carrier (#2130)",
-        subtitle: "Dual H-bridge · 2.7–10.8V · Reference only",
+        subtitle: "Dual H-bridge · 2.7–10.8V · Configured DC model",
         kind: "module",
         voltage: "2.7V-10.8V",
         pins: {
@@ -111,7 +58,7 @@ export const board: BoardDatabaseEntry = {
         logicVoltage: "3.3V and 5V control inputs; no separate logic supply. FLT is open-drain, not a driven HIGH output",
         inputVoltage: "VIN 2.7–10.8V; VMM is the protected motor rail; common ground",
         memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        usb: "No USB; configured two-channel bridge model",
         gpioMaxCurrent: "Manufacturer carrier tests: about 1.2A/channel continuously, 2A brief peaks; assess motor stall current and cooling",
         strappingPins: [],
         notes: [
@@ -119,7 +66,7 @@ export const board: BoardDatabaseEntry = {
             "Stock AISEN/BISEN ground links disable current chopping. Current limiting requires cutting the documented links and adding correctly sized sense resistors; it is not enabled automatically on this carrier.",
             "Inputs default LOW; SLP is pulled HIGH by the carrier. FLT needs a pull-up and goes LOW for overcurrent, overtemperature or undervoltage.",
             "VMM is after reverse-polarity protection and can supply other circuitry, but there is no regulated logic output. Do not confuse this carrier with DRV8835 or a clone with a different pinout.",
-            "Reference only: pinout and wiring metadata. Motor currents, input/output transfer, PWM, chopping, thermal protection, timing and mechanical motion are not simulated; a powered-state indicator is not proof that this circuit works.",
+            "Configured loaded bridge model: physical IN/SLP controls determine two-channel DC conduction, coast/brake and wake delay. Optional averaged duty is an explicit filtered equivalent. Fault injection is a software stimulus; exact switching, thermal/protection and motor mechanical behavior require matching data.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [
@@ -142,3 +89,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+installMotorBridge(board,"drv8833");

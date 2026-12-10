@@ -4,6 +4,8 @@ import { simulateDiagram, type SimulationInputState, type SimulationResult } fro
 import { advanceBatterySoc, thermalTemperatureC, type ThermalModel } from "./powerPhysics.js";
 import { getUnmodeledPoweredLoads } from "./powerCoverage.js";
 import { hasPartControl, isPartGpioPin } from "./parts/registry.js";
+import {advanceCircuitRuntime,initialCircuitRuntime,nextCircuitRuntimeBoundary,mergeRuntimeCommands,validateCircuitRuntimeCommands} from './runtimeModels.js';
+import {initialBehaviorState,executeBehaviorProgram,type BehaviorProgramState} from './behaviorPrograms.js';
 
 const finite = z.number().finite();
 const seconds = finite.nonnegative().max(31 * 86400);
@@ -13,13 +15,16 @@ export const PowerTimelineOptionsSchema = z.object({
     selectedModes: z.record(z.string(), z.string().min(1)).optional(),
     switchClosed: z.record(z.string(), z.boolean()).optional(),
     gpioDrive: z.record(z.string(), z.enum(["high", "low"])).optional(), powered: z.boolean().optional(),
+    runtimeCommands:z.record(z.string(),z.unknown()).optional(),
+    potPosition:z.record(z.string(),z.number().finite().min(0).max(1)).optional(),
+    componentProps:z.record(z.string(),z.record(z.string(),z.union([z.number().finite(),z.string(),z.boolean()]))).optional(),
   }).strict()).max(256).default([]),
 }).strict().superRefine((options, ctx) => {
   if (options.durationSeconds / options.stepSeconds > 1999) ctx.addIssue({ code: "custom", message: "Timeline is limited to 2000 samples; increase the time step." });
   options.events.forEach((event, index) => { if (event.timeSeconds > options.durationSeconds) ctx.addIssue({ code: "custom", path: ["events", index], message: "Event must fall within the timeline." }); });
 });
 export type PowerTimelineOptions = z.input<typeof PowerTimelineOptionsSchema>;
-export interface PowerTimelineSample { timeSeconds: number; inputPowerMw: number; batterySoc: Record<string, number>; temperaturesC: Record<string, number>; valid: boolean; issues: string[] }
+export interface PowerTimelineSample { timeSeconds: number; inputPowerMw: number; batterySoc: Record<string, number>; temperaturesC: Record<string, number>; runtimeStates?:Record<string,unknown>;programStates?:Record<string,BehaviorProgramState>;signalDomains?:SimulationResult["signalDomains"];valid: boolean; issues: string[] }
 export interface PowerTimelineResult { samples: PowerTimelineSample[]; energyWh: number; complete: boolean; issues: string[] }
 
 /** Event-driven sequence of DC operating points with coulomb counting and one-RC
@@ -34,6 +39,9 @@ function* powerTimelineSteps(spec: WiringSpecInput, initialInput: SimulationInpu
     if (!profile || (profile.kind !== "load" && profile.kind !== "system") || !profile.modes.some(m => m.id === mode)) throw new Error(`Unknown operating mode ${id}.${mode}.`);
   }
   for (const event of events) {
+    for(const id of Object.keys(event.potPosition??{})){const board=original.boardMap.get(id);if(!board||!hasPartControl(board,"potentiometer"))throw new Error(`Unknown potentiometer control ${id}.`);}
+    for(const id of Object.keys(event.componentProps??{}))if(!original.boardMap.has(id))throw new Error(`Unknown component property target ${id}.`);
+    validateCircuitRuntimeCommands(original,event.runtimeCommands);
     for (const id of Object.keys(event.switchClosed ?? {})) {
       const board = original.boardMap.get(id); if (!board || !hasPartControl(board, "switch")) throw new Error(`Unknown switch control ${id}.`);
     }
@@ -56,7 +64,8 @@ function* powerTimelineSteps(spec: WiringSpecInput, initialInput: SimulationInpu
   }
   const ordered = [...times].sort((a, b) => a - b);
   if (ordered.length > 2000) throw new Error("Timeline including event/startup boundaries exceeds 2000 samples.");
-  let input = structuredClone(initialInput);
+  let input = {...structuredClone(initialInput),runtimeStates:initialCircuitRuntime(original,initialInput)};
+  const programStates:Record<string,BehaviorProgramState>=Object.fromEntries(original.boards.filter(b=>b.behaviorProgram).map(b=>[b.id,initialBehaviorState(b.behaviorProgram!)]));
   const batterySoc: Record<string, number> = { ...initialInput.batterySoc };
   const temperaturesC: Record<string, number> = { ...initialInput.temperaturesC };
   const thermalModels = new Map<string, { boardId: string; stageId?: string; model: ThermalModel }>();
@@ -69,12 +78,16 @@ function* powerTimelineSteps(spec: WiringSpecInput, initialInput: SimulationInpu
   for (const [key, entry] of thermalModels) if (entry.model.heatCapacityJPerC !== undefined) temperaturesC[key] ??= entry.model.ambientC;
   const issues = new Set<string>(), samples: PowerTimelineSample[] = [];
   let previous: SimulationResult | undefined, previousTime = 0, eventIndex = 0, powerOnTime = 0, energyWh = 0;
+  let previousDiagram=original,previousInput:SimulationInputState=input;
   for (let timeIndex = 0; timeIndex < ordered.length; timeIndex++) {
     let time = ordered[timeIndex]!;
     // Stop at a configured discharge boundary instead of consuming a whole coarse
     // interval after the pack would already have disconnected.
     if (previous) {
       let untilCutoff = time - previousTime;
+      const runtimeBoundary=nextCircuitRuntimeBoundary(previousDiagram,previousInput,previous,previousTime);
+      if(runtimeBoundary!==undefined)untilCutoff=Math.min(untilCutoff,runtimeBoundary);
+      for(const state of Object.values(programStates))if(!state.halted&&state.powered&&state.wakeAtSeconds>previousTime+1e-12)untilCutoff=Math.min(untilCutoff,state.wakeAtSeconds-previousTime);
       for (const board of original.boards) if (board.powerProfile?.kind === "battery") {
         const model = board.powerProfile.model;
         const current = previous.sourcePower?.filter(source => source.boardId === board.id).reduce((sum, source) => sum + source.currentMa, 0) ?? 0;
@@ -83,13 +96,14 @@ function* powerTimelineSteps(spec: WiringSpecInput, initialInput: SimulationInpu
           if (seconds > 1e-8) untilCutoff = Math.min(untilCutoff, seconds);
         }
       }
-      if (untilCutoff < time - previousTime - 1e-8) {
+      if (untilCutoff < time - previousTime - 1e-12) {
         if (ordered.length >= 2000) throw new Error("Adaptive battery cutoff exceeds the 2000-sample limit.");
         time = previousTime + untilCutoff; ordered.splice(timeIndex, 0, time);
       }
     }
     const dt = time - previousTime;
     if (previous && dt > 0) {
+      input.runtimeStates=advanceCircuitRuntime(previousDiagram,previousInput,previous,dt,time);
       energyWh += Math.max(0, previous.totalInputPowerMw ?? 0) / 1000 * dt / 3600;
       for (const board of original.boards) if (board.powerProfile?.kind === "battery") {
         const current = previous.sourcePower?.filter(source => source.boardId === board.id).reduce((sum, source) => sum + source.currentMa, 0) ?? 0;
@@ -104,23 +118,46 @@ function* powerTimelineSteps(spec: WiringSpecInput, initialInput: SimulationInpu
     }
     while (events[eventIndex]?.timeSeconds === time) {
       const event = events[eventIndex++]!;
+      if(event.runtimeCommands)input.runtimeCommands=mergeRuntimeCommands(input.runtimeCommands,event.runtimeCommands);
+      if(event.componentProps)working={...working,boards:working.boards.map(board=>event.componentProps?.[board.id]?{...board,props:{...board.props,...event.componentProps[board.id]}}:board)};
       if (event.powered !== undefined) { if (event.powered && !input.powered) powerOnTime = time; input.powered = event.powered; }
+      input.potPosition={...input.potPosition,...event.potPosition};
       input.switchClosed = { ...input.switchClosed, ...event.switchClosed }; input.gpioDrive = { ...input.gpioDrive, ...event.gpioDrive };
       if (event.selectedModes) working = { ...working, boards: working.boards.map(board => {
         const mode = event.selectedModes?.[board.id], p = board.powerProfile;
         return mode && p && (p.kind === "load" || p.kind === "system") ? { ...board, powerProfile: { ...p, selectedMode: mode } } : board;
       }) };
     }
-    const diagram = normalizeWiringSpec(working);
+    let diagram = normalizeWiringSpec(working);
     const elapsedMs = startupBoundaries.get(time)?.find(boundary=>boundary.powerOn===powerOnTime)?.elapsedMs ?? (time - powerOnTime) * 1000;
-    const pointInput = { ...input, timeMs: elapsedMs, batterySoc: { ...batterySoc }, temperaturesC: { ...temperaturesC } };
-    const point = simulateDiagram(diagram, pointInput);
+    const pointInput:SimulationInputState = { ...input, timeMs: elapsedMs, simulationTimeSeconds:time,batterySoc: { ...batterySoc }, temperaturesC: { ...temperaturesC } };
+    let point = simulateDiagram(diagram, pointInput);
+    // Observe each solved/event operating point at zero elapsed time. Timers do
+    // not advance here, but attach, power-good and edge-triggered state can settle.
+    for(let settle=0;settle<64;settle++){
+      const nextStates=advanceCircuitRuntime(diagram,pointInput,point,0,time),changed=JSON.stringify(nextStates)!==JSON.stringify(pointInput.runtimeStates??{});
+      pointInput.runtimeCommands={};let behaviorChanged=false;
+      for(const board of diagram.boards){if(!board.behaviorProgram)continue;
+        const run=executeBehaviorProgram(diagram,board,pointInput,point,time,programStates[board.id]);programStates[board.id]=run.state;
+        for(const ref of run.actions.clearGpio)if(ref in pointInput.gpioDrive){delete pointInput.gpioDrive[ref];behaviorChanged=true;}
+        for(const[ref,value]of Object.entries(run.actions.gpioDrive))if(pointInput.gpioDrive[ref]!==value){pointInput.gpioDrive[ref]=value;behaviorChanged=true;}
+        if(run.actions.selectedMode){const mode=run.actions.selectedMode;working={...working,boards:working.boards.map(b=>{const p=b.powerProfile;if(b.id!==board.id||!p||!('selectedMode'in p)||p.selectedMode===mode)return b;behaviorChanged=true;return{...b,powerProfile:{...p,selectedMode:mode}};})};}
+        for(const[id,props]of Object.entries(run.actions.componentProps))working={...working,boards:working.boards.map(b=>{if(b.id!==id||Object.entries(props).every(([key,value])=>b.props?.[key]===value))return b;behaviorChanged=true;return{...b,props:{...b.props,...props}};})};
+        validateCircuitRuntimeCommands(diagram,run.actions.runtimeCommands);
+        if(Object.keys(run.actions.runtimeCommands).length){pointInput.runtimeCommands=mergeRuntimeCommands(pointInput.runtimeCommands,run.actions.runtimeCommands);behaviorChanged=true;}
+      }
+      if(!changed&&!behaviorChanged)break;
+      if(settle===63)throw new Error('Device state did not settle at the event boundary.');
+      pointInput.runtimeStates=nextStates;if(behaviorChanged)diagram=normalizeWiringSpec(working);point=simulateDiagram(diagram,pointInput);
+    }
+    input.runtimeStates=pointInput.runtimeStates??{};input.runtimeCommands={};input.gpioDrive={...pointInput.gpioDrive};
     const coverageIssues = getUnmodeledPoweredLoads(diagram, pointInput).map(item=>item.reason);
-    const pointIssues = [...point.alerts.map(alert => alert.message), ...coverageIssues];
+    const programIssues=Object.entries(programStates).flatMap(([id,state])=>state.error?[`${id}: ${state.error}`]:[]);
+    const pointIssues = [...point.alerts.map(alert => alert.message), ...coverageIssues,...programIssues];
     for (const issue of pointIssues) issues.add(issue);
-    const valid = !coverageIssues.length && point.converged !== false && point.powerValidity?.valid !== false && point.profileValidity?.valid !== false && !point.shortCircuit;
-    samples.push({ timeSeconds: time, inputPowerMw: point.totalInputPowerMw ?? 0, batterySoc: { ...batterySoc }, temperaturesC: { ...temperaturesC }, valid, issues: pointIssues });
-    previous = point; previousTime = time;
+    const valid = !programIssues.length&&!coverageIssues.length && point.converged !== false && point.powerValidity?.valid !== false && point.profileValidity?.valid !== false && !point.shortCircuit;
+    samples.push({...(point.signalDomains?{signalDomains:structuredClone(point.signalDomains)}:{}), timeSeconds: time, inputPowerMw: point.totalInputPowerMw ?? 0, batterySoc: { ...batterySoc }, temperaturesC: { ...temperaturesC },...(Object.keys(pointInput.runtimeStates??{}).length?{runtimeStates:structuredClone(pointInput.runtimeStates)}:{}),...(Object.keys(programStates).length?{programStates:structuredClone(programStates)}:{}),valid, issues: pointIssues });
+    previous = point; previousTime = time;previousDiagram=diagram;previousInput=pointInput;
     yield samples.at(-1)!;
   }
   return { samples, energyWh, complete: samples.every(sample => sample.valid) && !issues.size, issues: [...issues] };

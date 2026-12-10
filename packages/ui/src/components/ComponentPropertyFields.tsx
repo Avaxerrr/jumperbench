@@ -23,7 +23,7 @@ export function ComponentPropertyFields({ properties, values, onChange }: Props)
         </div>}
         {property.type === "number" ? <ThemedNumberInput value={String(value)}
           min={property.min ?? 0} max={property.max ?? 10_000_000} step={property.step ?? 1}
-          unit={property.unit} ariaLabel={label} onChange={raw => {
+          unit={property.unit ?? ""} ariaLabel={label} onChange={raw => {
             if (!raw.trim()) return;
             const number = Number(raw);
             if (Number.isFinite(number)) onChange(property.key, number);

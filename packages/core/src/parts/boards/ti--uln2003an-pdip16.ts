@@ -1,12 +1,14 @@
+import {uln2003LiveConnections} from "./deviceLiveConnections.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import {uln2003Model} from './deviceSoftwareModels.js';
+import {installDeviceSoftwareModel,numeric} from './installDeviceSoftwareModel.js';
 
 /**
  * ULN2003AN (PDIP-16); exact pinout / package reference.
  * https://www.ti.com/lit/ds/symlink/uln2003a.pdf
  */
 export const board: BoardDatabaseEntry = {
-  powerSupport: {"scope": "reference", "detail": "No independent supply pair. Device conduction, transfer, temperature, switching or surge behavior needs an exact component model; pinout alone is not a verified power calculation.", "sources": ["https://www.ti.com/lit/ds/symlink/uln2003a.pdf"]},
     id: "ti/uln2003an-pdip16",
     silkscreenModel: "ULN2003A",
     manufacturer: "Texas Instruments",
@@ -19,7 +21,7 @@ export const board: BoardDatabaseEntry = {
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "ULN2003AN (PDIP-16)",
-        subtitle: "Seven Darlington low-side sinks · Reference only",
+        subtitle: "Seven Darlington low-side sinks · Configured DC model",
         kind: "module",
         voltage: "3.3V-5V",
         pins: {
@@ -54,7 +56,7 @@ export const board: BoardDatabaseEntry = {
         logicVoltage: "2.7k input resistors; TTL/5V CMOS and suitable 3.3V drive subject to load-current conditions",
         inputVoltage: "No VCC pin; E is ground, COM is the clamp-diode return to the load supply",
         memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        usb: "No USB; configured two-channel bridge model",
         gpioMaxCurrent: "500mA is the single-channel collector rating; total dissipation and duty cycle restrict simultaneous channels",
         strappingPins: [],
         notes: [
@@ -62,7 +64,7 @@ export const board: BoardDatabaseEntry = {
             "This is the bare TI ULN2003AN IC, not a five-wire 28BYJ-48 driver board. Coil connector order, LEDs and supply headers of those modules are not implied.",
             "Outputs sink current; they do not source the positive motor supply. COM connects the internal clamp diodes to the inductive-load positive supply. It is not ground or an ordinary VCC pin.",
             "Check saturation loss, duty cycle and package thermal limits; seven channels cannot each be assumed to sustain 500mA simultaneously.",
-            "Reference only: pinout and wiring metadata. Motor currents, input/output transfer, PWM, chopping, thermal protection, timing and mechanical motion are not simulated; a powered-state indicator is not proof that this circuit works.",
+            "Configured DC model: independent input-loaded Darlington sinks and output-to-COM clamp diodes use editable transfer parameters. External loads determine current; motor motion, switching loss and thermal/protection ratings require an appropriate characterized model.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [
@@ -85,3 +87,7 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+installDeviceSoftwareModel(board,uln2003Model,"Seven current-limited Darlington sinks,2.7k input paths and independent output-to-COM clamp diodes.",[
+ numeric('inputResistanceOhms','Input resistance',2700,.001,1e9,'Ω'),numeric('inputOffsetV','Darlington input offset',1.3,0,30,'V'),numeric('configuredGain','Configured collector/input gain',1000,.001,1e6),numeric('collectorOffsetV','Collector saturation offset',.8,0,50,'V'),numeric('collectorResistanceOhms','Collector dynamic resistance',1,.001,1e6,'Ω'),numeric('clampOffsetV','Clamp diode offset',1,0,50,'V'),numeric('clampResistanceOhms','Clamp dynamic resistance',2,.001,1e6,'Ω')]);
+
+board.definition!.power={...board.definition!.power,liveConnections:uln2003LiveConnections};

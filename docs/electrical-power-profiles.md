@@ -7,8 +7,9 @@ current that the hardware consumes.
 
 These models support **DC calculations, planning and configured timed scenarios**.
 Optional models provide startup envelopes, battery SOC, first-order thermal response
-and analytical continuous-conduction buck ripple estimates. They do not execute
-firmware, emulate a CPU/radio, reproduce sensor packets, solve switching waveforms
+and analytical continuous-conduction buck ripple estimates. Optional [behavior
+programs](behavior-programs.md) execute GPIO logic and mode/device commands in timed
+scenarios. These models do not emulate compiled CPU/radio firmware, reproduce sensor packets, solve switching waveforms
 or establish uncharacterized hardware limits. See the
 [scenario and measurement workflow](power-scenarios-and-validation.md).
 Hardware accuracy depends on the profile data and its stated operating conditions.

@@ -23,11 +23,11 @@ describe("remaining construction and source references",()=>{
     expect(JSON.stringify(sim.boardStates.m??{})).not.toMatch(/rpm|torque|steps|spin/i);
     expect(d.boards[1]!.pins).toHaveLength(5);
   });
-  it.each(["vishay/bzx55c5v1-tap-do35","vishay/smbj5v0a-e3-52-smb"])("%s never fabricates a clamp from its catalog rating",template=>{
+  it.each(["vishay/bzx55c5v1-tap-do35","vishay/smbj5v0a-e3-52-smb"])("%s clamps only through its explicit current-limited avalanche equations",template=>{
     const d=normalizeWiringSpec({title:"Reference clamp only",boards:[{id:"s",kind:"battery",voltage:"12V"},{id:"r",kind:"resistor",value:"1kΩ"},{id:"p",template}],
       wires:[{from:"s.POS",to:"r.A"},{from:"r.B",to:"p.K"},{from:"p.A",to:"s.NEG"}]});
     const sim=simulateDiagram(d,DEFAULT_SIMULATION_INPUT);
-    expect(getPartCapabilities(d.boards[2]!).simulation).toBe("unsupported");
-    expect(sim.pinVoltages["p.K"]).toBeGreaterThan(11.5);expect(sim.totalCurrentMa).toBeLessThan(.1);
+    expect(getPartCapabilities(d.boards[2]!).simulation).toBe("model");
+    expect(sim.pinVoltages["p.K"]).toBeGreaterThan(template.includes("bzx")?4.9:7);expect(sim.pinVoltages["p.K"]).toBeLessThan(template.includes("bzx")?5.4:7.2);expect(sim.totalCurrentMa).toBeGreaterThan(4);expect(sim.converged).toBe(true);
   });
 });

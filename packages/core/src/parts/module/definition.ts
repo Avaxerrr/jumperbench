@@ -1,10 +1,11 @@
 import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
+import {managedModuleTemplates} from './managementTemplates.js';
 export const definition: ComponentDefinition = {
     icon: PART_ICONS.module,
     kind: "module", label: "Generic Module", category: "module",
     frameless: false,
-    templates: [{
+    templates: [...managedModuleTemplates,{
         templateId: "converter-buck-configured", category: "power", label: "Buck / step-down converter (configured)",
         searchTerms: ["stepdown", "step down", "dc-dc", "dcdc", "switching converter"],
         shortDesc: "Editable DC scenario · 12V to5V · configured loss/current assumptions",

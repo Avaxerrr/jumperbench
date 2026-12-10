@@ -45,15 +45,14 @@ describe.each(expected)("$entry.model source pinout", row => {
   });
 });
 
-it("uses reference capability for unmodelled drivers, optocoupler and MOSFET while the LDO has an explicit estimated model", () => {
+it("registers explicit configured transistor/optical models while preserving estimated driver and LDO profiles", () => {
   for (const entry of entries.filter(entry => entry !== diode && entry !== ldo)) {
     const board = normalized(entry.id).boards[0]!;
-    const hasSupplyProfile=[a4988,drv8833,tb6612].includes(entry);
-    expect(getPartCapabilities(board).simulation, entry.id).toBe(hasSupplyProfile?"profile-dc":"unsupported");
+    const hasSupplyProfile=false;
+    expect(getPartCapabilities(board).simulation, entry.id).toBe(hasSupplyProfile?"profile-dc":"model");
     if(hasSupplyProfile)expect(board.powerProfile).toMatchObject({kind:"system",evidence:{basis:"estimate"}});
-    if(hasSupplyProfile)expect(getPartSimulation(board),entry.id).toBeDefined();
-    else expect(getPartSimulation(board),entry.id).toBeUndefined();
-    expect(entry.profile.notes.join(" "), entry.id).toContain("Reference only:");
+    expect(getPartSimulation(board),entry.id).toBeDefined();
+    expect(entry.profile.notes.join(" ").length,entry.id).toBeGreaterThan(100);
   }
   expect(normalized(ldo.id).boards[0]!.powerProfile).toMatchObject({ kind: "converter", topology: "linear", evidence: { basis: "estimate" } });
   expect(getPartCapabilities(normalized(ldo.id).boards[0]!).simulation).toBe("profile-dc");

@@ -26,7 +26,7 @@ describe.each(tables)("$entry.model manufacturer interface", row => {
   expect(reopened.boards[0]!.pins).toEqual(board.pins);
   expect(new Set(board.pins.map(p => p.id)).size).toBe(board.pins.length);
  });
- it("does not turn a protocol chip or translator into a firmware-capable MCU or active model", () => {
+ it("keeps the configured cable DC model separate from firmware-capable MCU and hardware capabilities", () => {
   const board = normalized(row.entry.id).boards[0]!;
   expect(isPartController(board)).toBe(false);
   expect(row.entry.firmware).toBeUndefined();
@@ -34,11 +34,10 @@ describe.each(tables)("$entry.model manufacturer interface", row => {
   expect(row.entry.electrical?.typicalMa).toBeUndefined();
   expect(row.entry.electrical?.peakMa).toBeUndefined();
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
-  expect(getPartCapabilities(board).simulation).toBe(row.entry===uart?"unsupported":"profile-dc");
+  expect(getPartCapabilities(board).simulation).toBe(row.entry===uart?"model":"profile-dc");
   if(row.entry!==uart)expect(board.powerProfile).toMatchObject({kind:row.entry===bss?"system":"load"});
-  if(row.entry===uart)expect(getPartSimulation(board)).toBeUndefined();
-  else expect(getPartSimulation(board)).toBeDefined();
-  expect(row.entry.profile.notes.join(" ")).toContain("Reference only");
+  expect(getPartSimulation(board)).toBeDefined();
+  expect(row.entry.profile.notes.join(" ")).toContain(row.entry===uart?"Software model:":"Reference only");
  });
 });
 

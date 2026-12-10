@@ -1,13 +1,17 @@
+import {createSignalDomainContext,findSignalDomainIssues} from "./parts/signalDomainChecks.js";
+import {resolveSignalDomains,type SignalDomainState} from "./signalDomains.js";
 import { buildContinuityGraph } from "./parts/connectivity.js";
 import { findPartPowerCable, getControllerRailConnections, getPartCableReturn, partHasUsbPower, resolvePartPowerSource } from "./parts/power.js";
 import { getPartBonds, getPartDefinition, getPartSimulation, hasPartControl, isPartController, isPartGpioPin } from "./parts/registry.js";
-import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
+import { getPsuChannel, getPsuOutputVoltage, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { buildPowerAvailability, usesProfileUsbSource, conflictingProfilePowerInputs } from "./powerAccounting.js";
 import { getPowerProfileConverters } from "./powerProfiles.js";
 import { wireResistanceOhms } from "./powerPhysics.js";
 import { getUnmodeledPoweredLoads } from "./powerCoverage.js";
+import {initialCircuitRuntime,externallyConnectedTerminal} from './runtimeModels.js';
+import {resolveManagedDiagram} from './powerRuntime.js';
 import type {
   NormalizedBoard,
   NormalizedDiagram,
@@ -34,6 +38,10 @@ export interface SimulationInputState {
   timeMs?: number;
   batterySoc?: Record<string, number>;
   temperaturesC?: Record<string, number>;
+  /** Serializable per-device state advanced once per scenario interval. */
+  runtimeStates?: Record<string, unknown>;
+  runtimeCommands?: Record<string, unknown>;
+  simulationTimeSeconds?: number;
 }
 
 export const DEFAULT_SIMULATION_INPUT: SimulationInputState = {
@@ -95,12 +103,14 @@ export interface SimulationAlert {
   boardId?: string;
   message: string;
   /** Stable diagnostic category for profile applicability; separate from hardware measurement. */
-  code?: "profile-range" | "profile-overload" | "profile-backfeed" | "profile-nonconvergent" | "profile-unknown" | "profile-thermal" | "power-legacy-boundary" | "power-legacy-estimate";
+  code?: "profile-signal-domain" | "profile-range" | "profile-overload" | "profile-backfeed" | "profile-nonconvergent" | "profile-unknown" | "profile-thermal" | "power-legacy-boundary" | "power-legacy-estimate";
 }
 
 export interface PsuChannelState { voltageV: number; currentMa: number; enabled: boolean; currentLimited: boolean; }
 
 export interface SimulationResult {
+  signalDomains?:Record<string,SignalDomainState[]>;
+  runtimeStates?: Record<string, unknown>;
   psuChannels?: Record<string, PsuChannelState>;
   powered: boolean;
   pinVoltages: Record<string, number | null>;
@@ -302,6 +312,7 @@ function solveLinearSystem(A: Float64Array, b: Float64Array, n: number): Float64
 }
 
 interface FloatingSourceBranch {
+  currentA?:number;
   shortCircuitMa?: number;
   posIdx: number;
   negIdx: number;
@@ -321,6 +332,8 @@ export function simulateDiagram(
   diagram: NormalizedDiagram,
   input: SimulationInputState = DEFAULT_SIMULATION_INPUT,
 ): SimulationResult {
+  input={...input,runtimeStates:initialCircuitRuntime(diagram,input)};
+  diagram=resolveManagedDiagram(diagram,input);
   if(input.timeMs!==undefined&&(!Number.isFinite(input.timeMs)||input.timeMs<0))throw new Error("Power scenario time must be finite and nonnegative.");
   if(Object.values(input.batterySoc??{}).some(soc=>!Number.isFinite(soc)||soc<0||soc>1))throw new Error("Battery SOC must be between 0 and 1.");
   if(Object.values(input.temperaturesC??{}).some(temperature=>!Number.isFinite(temperature)||temperature< -273.15))throw new Error("Power scenario temperature must be finite and above absolute zero.");
@@ -576,7 +589,7 @@ export function simulateDiagram(
     const negIdx = nodeIndexByRef.get(returnRef)!;
 
     if (board.kind === "psu") {
-      const outV = readNumericProp(board, "outputVoltageV", board.voltage?.min ?? 5);
+      const outV = getPsuOutputVoltage(board);
       for (const pin of board.pins) {
         if (pin.ref === returnRef || pin.role === "gnd") continue;
         if (
@@ -589,7 +602,7 @@ export function simulateDiagram(
         ) {
           const channel = getPsuChannel(board, pin.id);
           if (channel && !channel.enabled) continue;
-          const pinV = channel?.voltageV ?? pin.voltage?.min ?? (pin.role === "power_3v3" ? 3.3 : outV);
+          const pinV = getPsuOutputVoltage(board,pin);
           const posIdx = nodeIndexByRef.get(pin.ref)!;
           primarySources.push({
             posIdx,
@@ -638,7 +651,7 @@ export function simulateDiagram(
 
   // Iterative piecewise-linear floating-source DC solver
   const V = new Float64Array(N);
-  const MAX_ITERS = 24;
+  const MAX_ITERS = 64;
   const G = new Float64Array(N * N);
   const I = new Float64Array(N);
 
@@ -686,7 +699,9 @@ export function simulateDiagram(
   const modelState = (id: string) => { const state = modelStates.get(id) ?? {}; modelStates.set(id, state); return state; };
   const mcuUsbSources: FloatingSourceBranch[] = [];
   const modelSources: FloatingSourceBranch[] = [];
-  const supplyAvailability = diagram.boards.some(board => board.powerProfile) ? buildPowerAvailability(diagram, input) : null;
+  // Custom component models also use the public closed-supply capability.
+  let supplyAvailability = buildPowerAvailability(diagram, input);
+  const hasLivePowerPaths=diagram.boards.some(board=>{const power=getPartDefinition(board)?.power;return power?.dependentSources||power?.liveConnections;});
   const profileUsbSources=new Map(diagram.boards.map(board=>[board.id,usesProfileUsbSource(diagram,board,input)]));
   const profileInputConflicts=new Map(diagram.boards.map(board=>[board.id,conflictingProfilePowerInputs(diagram,board,input,supplyAvailability?.sources)]));
   // Keep each regulated output/return pair on the solved Thevenin constraint.
@@ -697,10 +712,13 @@ export function simulateDiagram(
     regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${stage.output.pinId}`)!);
     regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${stage.output.returnPinId}`)!);
   }
+  for(const board of diagram.boards)if(board.powerProfile?.kind==='system'&&board.powerProfile.charger){regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${board.powerProfile.charger.batteryPinId}`)!);regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${board.powerProfile.charger.returnPinId}`)!);}
+  for(const board of diagram.boards)if(board.powerProfile?.kind==='system'&&board.powerProfile.protection){const p=board.powerProfile.protection;for(const id of[p.chargeGatePinId,p.dischargeGatePinId,p.returnPinId])regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${id}`)!);}
   let lastDelta = 0;
 
   for (let iter = 0; iter < MAX_ITERS; iter++) {
     const isFinalPass = iter === MAX_ITERS - 1;
+    if(hasLivePowerPaths)supplyAvailability=buildPowerAvailability(diagram,input,ref=>{const index=nodeIndexByRef.get(ref);return index===undefined?null:V[index]!;},(board,id,options)=>externallyConnectedTerminal(diagram,input,board,id,options));
     G.fill(0);
     I.fill(0);
     if (isFinalPass) {
@@ -776,6 +794,7 @@ export function simulateDiagram(
           return found;
         };
         model.stamp({ board, input, state: modelState(board.id), iteration: iter,
+          runtimeState:input.runtimeStates?.[board.id],terminalConnected:(id,options)=>externallyConnectedTerminal(diagram,input,board,id,options),
           implicitUsbSource: profileUsbSources.get(board.id),
           voltage: id => V[index(id)]!,
           findPin: (pattern, fallback) => findPinByPattern(board, pattern, fallback),
@@ -797,10 +816,19 @@ export function simulateDiagram(
               throw new Error(`Invalid voltage source in ${board.kind}`);
             }
             const posIdx = index(a), negIdx = index(b);
-            stampFloatingSource(posIdx, negIdx, volts, ohms);
+            let limitedCurrent:number|undefined;
+            if(config.currentLimitMa!==undefined){
+              if(!Number.isFinite(config.currentLimitMa)||config.currentLimitMa<=0)throw new Error('Source current limit must be finite and positive.');
+              const key=`limited-source:${a}:${b}`,prior=modelState(board.id)[key]===true;
+              const terminal=V[posIdx]!-V[negIdx]!,demand=(volts-terminal)/ohms,limit=config.currentLimitMa/1000;
+              const limited=iter>0&&(prior?terminal<volts-1e-7:demand>limit+1e-7);
+              modelState(board.id)[key]=limited;
+              if(limited){limitedCurrent=limit;I[posIdx]=I[posIdx]!+limit;I[negIdx]=I[negIdx]!-limit;}
+              else stampFloatingSource(posIdx, negIdx, volts, ohms);
+            }else stampFloatingSource(posIdx, negIdx, volts, ohms);
             if (isFinalPass && driving) {
               addAdj(posIdx, negIdx); activeSourceNodes.add(posIdx); activeSourceNodes.add(negIdx);
-              if (config.primary !== false) modelSources.push({ posIdx, negIdx, voltageV: volts, resistanceOhms: ohms,
+              if (config.primary !== false) modelSources.push({ posIdx, negIdx, voltageV: volts, resistanceOhms: ohms,...(limitedCurrent===undefined?{}:{currentA:limitedCurrent}),
                 boardId: board.id, isPrimarySource: true, shortCircuitMa: config.shortCircuitMa });
             }
           },
@@ -905,7 +933,7 @@ export function simulateDiagram(
       V[i] = blended;
     }
 
-    if (maxDelta < 1e-4 && iter >= 4 && iter < MAX_ITERS - 1) {
+    if (maxDelta < 1e-6 && iter >= 4 && iter < MAX_ITERS - 1) {
       iter = MAX_ITERS - 2;
     }
     lastDelta = maxDelta;
@@ -1004,7 +1032,7 @@ export function simulateDiagram(
   for (const s of allPrimary) {
     if (s.voltageV === 0) continue;
     const vTerm = V[s.posIdx]! - V[s.negIdx]!;
-    const iAmps = (s.voltageV - vTerm) / s.resistanceOhms;
+    const iAmps = s.currentA??(s.voltageV - vTerm) / s.resistanceOhms;
     const iMa = s.voltageV * iAmps > 0 ? Math.abs(iAmps) * 1000 : 0;
     const powerMw = vTerm * iAmps * 1000;
     totalInputPowerMw += Math.max(0, powerMw);
@@ -1092,6 +1120,7 @@ export function simulateDiagram(
     const readout = model?.readout;
     if (readout) {
       boardStates[board.id] = readout({ board, input, alerts, state: modelState(board.id),
+        runtimeState:input.runtimeStates?.[board.id],terminalConnected:(id,options)=>externallyConnectedTerminal(diagram,input,board,id,options),
         voltage: id => {
           const index = nodeIndexByRef.get(board.id + "." + id);
           return board.powerProfile ? index !== undefined && drivenNodes.has(index) ? V[index]! : null : pinVoltages[board.id + "." + id] ?? null;
@@ -1165,11 +1194,32 @@ export function simulateDiagram(
     }
   }
 
-  const converged = Number.isFinite(lastDelta) && lastDelta < 1e-3 && V.every(Number.isFinite);
-  if (!converged && diagram.boards.some(board => board.powerProfile && board.powerProfile.kind !== "reference")) {
+  const domainContext=createSignalDomainContext(diagram,input,undefined,hasLivePowerPaths?ref=>pinVoltages[ref]??null:undefined,(board,id,options)=>externallyConnectedTerminal(diagram,input,board,id,options));
+  // Legacy controller readouts historically reported the nominal generated rail.
+  // Check the actual externally supplied header as well: a nominal label cannot
+  // hide an overvoltage delivered at that contact.
+  for(const board of diagram.boards){if(board.powerProfile||!isPartController(board))continue;
+    const inputIds=getPartDefinition(board)?.power?.inputPins??board.pins.filter(pin=>['power_3v3','power_5v','power_vin','power_vcc'].includes(pin.role)).map(pin=>pin.id);
+    for(const id of inputIds){const pin=board.pins.find(pin=>pin.id===id),ret=getPartCableReturn(board,id),range=pin?.voltage??board.voltage;
+      if(!pin||!ret||!range||!domainContext.availability.hasClosedSupplyPath(pin.ref,ret.ref))continue;
+      const voltageV=(pinVoltages[pin.ref]??0)-(pinVoltages[ret.ref]??0);
+      if(voltageV<=range.max+Math.max(1,Math.abs(voltageV))*1e-7)continue;
+      alerts.push({severity:'error',code:'profile-range',boardId:board.id,message:`${board.name} ${pin.label} receives ${voltageV.toFixed(3)}V, above its declared ${range.max}V maximum.`});
+      boardStates[board.id]={...boardStates[board.id]!,active:false,status:'overvoltage',voltageV,detail:`OVERVOLTAGE · ${voltageV.toFixed(2)}V at ${pin.label}`};
+    }
+  }
+
+  const signalDomains:Record<string,SignalDomainState[]>={};
+  for(const board of diagram.boards){const domains=domainContext.byBoard.get(board.id);if(!domains)continue;
+    const solved=resolveSignalDomains(board,id=>pinVoltages[`${board.id}.${id}`]??null);
+    signalDomains[board.id]=domains.map((domain,i)=>domain.status==='known'?{...solved[i]!,sourceRefs:domain.sourceRefs}:domain);
+  }
+  for(const issue of findSignalDomainIssues(diagram,input,undefined,domainContext))alerts.push({severity:issue.kind==='unknown'?'warning':'error',code:'profile-signal-domain',message:issue.message,boardId:issue.boardIds[0]});
+  const converged = Number.isFinite(lastDelta) && lastDelta < 1e-5 && V.every(Number.isFinite);
+  if (!converged) {
     alerts.push({ severity: "error", code: "profile-nonconvergent", message: "The DC profile solver did not converge to a stable operating point. Displayed numerical results are provisional; check source impedance, voltage validity and constant-power demand." });
   }
-  for(const unknown of getUnmodeledPoweredLoads(diagram,input))if(!alerts.some(alert=>alert.code==="profile-unknown"&&alert.boardId===unknown.boardId))alerts.push({severity:"warning",code:"profile-unknown",boardId:unknown.boardId,message:unknown.reason});
+  for(const unknown of getUnmodeledPoweredLoads(diagram,input,supplyAvailability))if(!alerts.some(alert=>alert.code==="profile-unknown"&&alert.boardId===unknown.boardId))alerts.push({severity:"warning",code:"profile-unknown",boardId:unknown.boardId,message:unknown.reason});
   return {
     powered: true,
     pinVoltages,
@@ -1178,10 +1228,10 @@ export function simulateDiagram(
     boardStates,
     psuChannels,
     totalCurrentMa: Number(totalCurrentMa.toFixed(1)),
-    totalInputPowerMw, sourcePower, converged,
+    totalInputPowerMw, sourcePower, converged,runtimeStates:input.runtimeStates,...(Object.keys(signalDomains).length?{signalDomains}:{}),
     profileValidity: { valid: !alerts.some(alert => alert.code?.startsWith("profile-")), issues: alerts.filter(alert => alert.code?.startsWith("profile-")) },
-    powerValidity: { valid: !alerts.some(alert => alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")), estimated:powerNotes.length>0,
-      issues: [...alerts.filter(alert => alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")),...powerNotes] },
+    powerValidity: { valid: !alerts.some(alert => alert.severity === "error" || alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")), estimated:powerNotes.length>0,
+      issues: [...alerts.filter(alert => alert.severity === "error" || alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")),...powerNotes] },
     shortCircuit,
     alerts,
   };

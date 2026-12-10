@@ -1,4 +1,4 @@
-import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
+import {installMotorBridge} from "./motorBridgeModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -17,71 +17,12 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://learn.adafruit.com/adafruit-tb6612-h-bridge-dc-stepper-motor-driver-breakout/pinouts",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
-    powerProfile: peripheralCurrentProfile({
-  "label": "TB6612 carrier · logic baseline and unknown motor demand",
-  "source": "https://cdn-shop.adafruit.com/datasheets/TB6612FNG_datasheet_en_20121101.pdf",
-  "conditions": "Toshiba2012-11-01 table at VCC3V/VM5V/STBYhigh gives logic1.1mA typical/1.8mA max. Constant-current use at selected3.3V is an indicative approximation. VM demand and actual switching remain unknown. All board grounds and VM terminal aliases are declared copper; logic inputs do not execute the bridge.",
-  "port": {
-    "id": "supply",
-    "pinId": "VCC",
-    "returnPinId": "GND",
-    "nominalVoltageV": 3.3,
-    "minVoltageV": 2.7,
-    "maxVoltageV": 3.6
-  },
-  "modes": [
-    {
-      "id": "logic-active-indicative",
-      "label": "Enabled logic · indicative baseline",
-      "typicalMa": 1.1,
-      "peakMa": 1.8
-    }
-  ],
-  "auxiliary": [
-    {
-      "id": "motor-and-bridge",
-      "pinId": "VM",
-      "returnPinId": "GND",
-      "nominalVoltageV": 5,
-      "minVoltageV": 4.5,
-      "maxVoltageV": 13.5,
-      "reason": "Motor energy, bridge quiescent draw, PWM loss and coast/brake operation require actual operating-state and motor parameters."
-    },
-    {
-      "id": "assembly-overhead",
-      "pinId": "VCC",
-      "returnPinId": "GND",
-      "nominalVoltageV": 3.3,
-      "minVoltageV": 2.7,
-      "maxVoltageV": 3.6,
-      "reason": "Carrier pull-up/logic loading and assembly tolerances are not independently characterized."
-    }
-  ],
-  "connections": [
-    [
-      "VM",
-      "VM_TERM"
-    ],
-    [
-      "GND",
-      "GND_R4"
-    ],
-    [
-      "GND",
-      "GND_R3"
-    ],
-    [
-      "GND",
-      "GND_TERM"
-    ]
-  ]
-}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/2448 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#1565A8",
         name: "TB6612 Motor Driver Breakout (#2448)",
-        subtitle: "Dual H-bridge · Separate VCC / VM · Reference only",
+        subtitle: "Dual H-bridge · Separate VCC / VM · Configured DC model",
         kind: "module",
         voltage: "2.7V-5.5V",
         pins: {
@@ -120,7 +61,7 @@ export const board: BoardDatabaseEntry = {
         logicVoltage: "VCC 2.7–5.5V; all control inputs follow VCC, so use a logic-compatible VCC",
         inputVoltage: "VM 4.5–13.5V per Adafruit carrier guide; VCC is separate; all ground pads common",
         memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        usb: "No USB; configured two-channel bridge model",
         gpioMaxCurrent: "1.2A/channel application rating; 3A is a brief peak, not continuous; verify motor stall current",
         strappingPins: [],
         notes: [
@@ -128,7 +69,7 @@ export const board: BoardDatabaseEntry = {
             "VM on JP1 and VM_TERM on J1 are the same pre-protection motor input. Reverse-polarity FET protection is on the motor supply, not a reason to interchange VCC and VM.",
             "STBY is pulled HIGH through 10k on this Adafruit board; that differs from assuming the bare-chip standby default. Set PWMA/PWMB HIGH when PWM control is not used.",
             "A1/A2 and B1/B2 are bridge outputs, not fixed positive/negative rails. This exact breakout differs from Pololu TB6612 carriers and generic clone modules.",
-            "Reference only: pinout and wiring metadata. Motor currents, input/output transfer, PWM, chopping, thermal protection, timing and mechanical motion are not simulated; a powered-state indicator is not proof that this circuit works.",
+            "Configured loaded bridge model: physical IN/PWM/STBY controls determine two-channel DC conduction and coast/brake. VCC and VM remain independent. Optional averaged duty is a filtered equivalent; fault injection is explicit. Exact switching, thermal/protection and motor mechanical behavior require matching data.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [
@@ -153,3 +94,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+installMotorBridge(board,"tb6612");

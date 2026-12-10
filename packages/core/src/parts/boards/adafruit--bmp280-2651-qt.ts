@@ -31,6 +31,7 @@ export const board: BoardDatabaseEntry = {
   "chipSource": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
   "conditions": "AP2112K-3.3 exactboardpath. BMP280DS001rev1.26Table12 chip1Hz forcedmodeaverages:ULP2.74/4.16µA,standard7.02/10.50µA,ultrahigh24.8/36.85µA. These are averagedscenario/maximumaverages,not conversionpulsepeaks. Regulators/bus/LED are separate.",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCK','SDI']}],
   "chipMinVoltageV": 1.71,
   "modes": [
     {
@@ -143,7 +144,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "STEMMA QT PCB · stock address jumper open · 3.3V profile",
     "mcu": "BMP280 STEMMA QT peripheral sensor; no programmable controller",
-    "logicVoltage": "Selected 3.3V wiring baseline; no dynamic voltage configuration",
+    "logicVoltage": "Host SCK/SDI HIGH follows wired VIN; SDO remains in the 3.3V sensor domain",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Sensor configuration only; not user MCU memory",
     "usb": "I2C 0x77 or SPI using shared terminals; no USB",

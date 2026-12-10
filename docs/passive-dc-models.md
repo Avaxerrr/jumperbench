@@ -31,10 +31,8 @@ restrictions. They do not acquire controller GPIO, a USB source or fabricated
 sensor output. Resistance/current examples should be set to measured conditions
 before using the result as a hardware prediction.
 
-ULN2003A,4N35,IRLZ44N and the Zener/TVS references need different transfer or
-breakdown behavior; the resistor or forward-diode model is not a substitute. A
-bare relay needs floating-coil and contact behavior, and a USB–TTL cable needs an
-explicit host/input path. They are not automatically turned into another part
-family to improve a coverage count. Functional relay/driver/PIR simulations also
-need their own behavioral power integration rather than an aggregate override
-that would discard switching or signal behavior.
+The additional [device software models](device-software-models.md) implement
+ULN2003A transfer/clamps, 4N35 optical transfer, IRLZ44N channel/body-diode behavior,
+Zener/TVS avalanche, floating relay coils and contacts, USB–TTL host boundaries,
+PIR timing and supplied motor-driver output paths. Their configured parameters
+are exposed separately from manufacturer ratings and hardware measurements.

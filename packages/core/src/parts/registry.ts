@@ -1,6 +1,7 @@
+import type {SimulationInputState} from "../simulate.js";
 import { matchPinProfile } from "../database/pinProfiles.js";
 import type { BoardKind, BoardSpec, NormalizedBoard } from "../schema.js";
-import type { ComponentDefinition, ComponentTemplate } from "./types.js";
+import type { ComponentDefinition, ComponentTemplate,PartPowerRail } from "./types.js";
 import { BUILTIN_PARTS } from "./builtins.js";
 import { listBoardDatabaseEntries, getBoardDatabaseEntry } from "../boardDatabase.js";
 import { getPowerProfileSimulation } from "../powerProfileSimulation.js";
@@ -86,12 +87,30 @@ export function getPartDefinition(board: Pick<NormalizedBoard, "kind" | "templat
     const system=profile.kind === "system"?profile:undefined;
     const usb=Boolean(system&&definition?.power?.usb!==false&&(board as NormalizedBoard).pins?.some(pin=>pin.role==="usb_power"));
     const connections=()=>system?.connections.map(c=>[c.fromPinId,c.toPinId]as const)??[];
+    const sources=():PartPowerRail[]=>{
+      if(profile.kind==='battery')return[{pinId:profile.positivePinId,voltageV:batteryOpenCircuitVoltage(profile.model,profile.model.initialSoc),maxCurrentMa:profile.model.maxDischargeMa,railId:'battery'}];
+      const result:PartPowerRail[]=stages.map(stage=>({pinId:stage.output.pinId,voltageV:stage.output.voltageV,maxCurrentMa:stage.output.maxCurrentMa,enabled:stage.enabled,railId:stage.id,label:stage.id}));
+      if(system?.charger)result.push({pinId:system.charger.batteryPinId,voltageV:system.charger.model.regulationVoltageV,maxCurrentMa:system.charger.model.fastChargeMa,enabled:true,railId:'charger-output',label:'Charger output'});
+      const management=system?.management;
+      if(management&&management.kind!=='sequencer'){
+        const pd=management.kind==='usb-pd';
+        const voltageRanges=pd?[
+          {min:5,max:5}, // The pre-contract/default USB boundary is always5V.
+          ...management.offers.flatMap(offer=>{
+            const limit=Math.min(management.cableMaxVoltageV,management.allowEpr&&management.eprCable?50:20);
+            if(offer.type==='fixed')return offer.voltageV<=limit?[{min:offer.voltageV,max:offer.voltageV}]:[];
+            const max=Math.min(offer.maxVoltageV,limit);return offer.minVoltageV<=max?[{min:offer.minVoltageV,max}]:[];
+          }),
+        ].filter((range,index,all)=>all.findIndex(other=>other.min===range.min&&other.max===range.max)===index).sort((a,b)=>a.min-b.min||a.max-b.max):undefined;
+        result.push({pinId:management.pinId,voltageV:pd?5:management.voltageV,...(voltageRanges?{voltageRanges,voltageRange:{min:Math.min(...voltageRanges.map(range=>range.min)),max:Math.max(...voltageRanges.map(range=>range.max))}}:{}),maxCurrentMa:pd?management.defaultCurrentMa:management.maxCurrentMa,enabled:true,railId:'managed-source',label:pd?'Configured PD boundary':'Configured PoE boundary'});
+      }
+      return result;
+    };
     return { ...(definition ?? { kind: board.kind, label: board.kind }), sharedSimulation: false,
         controls: {...Object.fromEntries(Object.entries(definition?.controls??{}).filter(([,value])=>value===false)),...(system?.logic&&definition?.controls?.gpio!==false?{gpio:true}:{}),...(usb&&definition?.controls?.usbPower!==false?{usbPower:true}:{})}, power: {
-        usb, inputPins: [...new Set([...stages.map(stage=>stage.input.pinId),...loads.map(load=>load.pinId),...(system?.inputPaths??[]).map(path=>path.fromPinId),...(system?.usbSource?[system.usbSource.pinId]:[])])], connections, shortConnections:connections,
-        sources: profile.kind === "battery" ? ()=>[{pinId:profile.positivePinId,voltageV:batteryOpenCircuitVoltage(profile.model,profile.model.initialSoc),maxCurrentMa:profile.model.maxDischargeMa,railId:"battery"}]:()=>stages.map(stage=>({pinId:stage.output.pinId,voltageV:stage.output.voltageV,
-            maxCurrentMa:stage.output.maxCurrentMa,enabled:stage.enabled,railId:stage.id,label:stage.id})),
-        returnPin: (_board,id)=>profile.kind==="battery"?profile.negativePinId:stages.find(stage=>stage.output.pinId===id)?.output.returnPinId??stages.find(stage=>stage.input.pinId===id)?.input.returnPinId??loads.find(load=>load.pinId===id)?.returnPinId??system?.usbSource?.returnPinId??system?.logic?.returnPinId??null,
+        dependentSources:undefined, liveConnections:undefined, usb, inputPins: [...new Set([...stages.map(stage=>stage.input.pinId),...loads.map(load=>load.pinId),...(system?.inputPaths??[]).map(path=>path.fromPinId),...(system?.usbSource?[system.usbSource.pinId]:[]),...(system?.charger?[system.charger.inputPinId]:[]),...(system?.protection?[system.protection.batteryPinId]:[])])], connections, shortConnections:connections,
+        sources,
+        returnPin: (_board,id)=>profile.kind==="battery"?profile.negativePinId:stages.find(stage=>stage.output.pinId===id)?.output.returnPinId??stages.find(stage=>stage.input.pinId===id)?.input.returnPinId??loads.find(load=>load.pinId===id)?.returnPinId??system?.charger?.returnPinId??system?.protection?.returnPinId??(system?.management&&system.management.kind!=='sequencer'?system.management.returnPinId:undefined)??system?.usbSource?.returnPinId??system?.logic?.returnPinId??null,
     } };
 }
 export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "template">) {
@@ -111,8 +130,8 @@ export function getPartSimulation(board: Pick<NormalizedBoard, "kind" | "templat
     return getPowerProfileSimulation(board as NormalizedBoard) ?? getBoardDatabaseEntry(board.template)?.simulation ?? getPartDefinition(board)?.simulation;
 }
 
-export function getPartPowerSources(board: NormalizedBoard) {
-    return getPartDefinition(board)?.power?.sources?.(board) ?? [];
+export function getPartPowerSources(board: NormalizedBoard,input?:SimulationInputState,context?:{terminalConnected:(pinId:string,options?:{direct?:boolean})=>boolean}) {
+    return getPartDefinition(board)?.power?.sources?.(board,input,context) ?? [];
 }
 export function getPartBonds(board: NormalizedBoard) {
     return getPartDefinition(board)?.bonds?.(board) ?? [];

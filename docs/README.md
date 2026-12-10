@@ -13,6 +13,12 @@ records maintained in this repository.
 | [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |
 | [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
 | [Electrical power profiles](electrical-power-profiles.md) | Custom/stock supply-load profiles, DC model assumptions, converter accounting, provenance and validation limits. |
+| [Executable behavior programs](behavior-programs.md) | Timed GPIO, reads, control flow, operating modes and typed device commands. |
+| [Charging and protection](charging-and-protection-models.md) | MCP73833 CC/CV, battery SOC and delayed protection with external switching devices. |
+| [Power management](power-management-models.md) | Configured USB-PD/PoE boundaries, source selection and ordered rails. |
+| [PCA9685 outputs](pca9685-model.md) | Bare-chip/carrier output modes, OE, timed PWM and mean-voltage limits. |
+| [A4988 stepper driver](a4988-stepper-model.md) | Translator, microstep current limits, timed wake/steps and power accounting. |
+| [Device software models](device-software-models.md) | Semiconductor transfer/breakdown, coils, relay contacts, PIR timing and host fixtures. |
 | [Power scenarios and validation](power-scenarios-and-validation.md) | Combined board models, wire resistance, battery/thermal scenarios, analytical ripple and recorded-measurement comparison. |
 | [Catalog power coverage](catalog-power-coverage.md) | Every catalog entry's electrical support, configured scenarios, manufacturer references and remaining unknowns. |
 | [Espressif carrier power models](espressif-board-power.md) | Exact USB/header routing, regulator topology, supply restrictions and assembly measurements still needed. |

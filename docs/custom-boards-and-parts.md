@@ -548,6 +548,43 @@ Library and JSON import/export, and can be cleared to restore Automatic. This is
 presentation metadata: choosing a supply icon does not turn a module into a power
 source or alter its pins, electrical properties or simulation.
 
+## Stateful electrical models
+
+A component's own registered `simulation.runtime` may provide `initialState`,
+`advance` and `nextEventSeconds`. State is bounded finite JSON stored under
+`SimulationInputState.runtimeStates[boardId]`. `advance` receives the previous
+solved electrical point, elapsed seconds and absolute scenario time. Solver
+iterations only read state; they must never advance timers, count edges or replay
+commands. Zero-time settling can observe a changed input without consuming time.
+`nextEventSeconds` returns a positive relative interval to a state boundary.
+
+Provide `validateCommands` when exposing runtime commands. Components without this
+interface reject commands; autonomous models can still respond to their wired
+inputs and declared properties. Device command arrays retain order at the same
+instant. The supplied GPIO, converters and controls must consume power from their
+actual input terminals, with dependent output sources marked `primary:false`.
+
+For controlled outputs, `power.dependentSources` declares live output/return
+boundaries and their actual upstream supply/return; these never become primary
+sources. `power.liveConnections` declares enabled sink/contact conduction for the
+live supply graph. Both receive solved voltages and explicit terminal connectivity.
+Neither should be placed in permanent copper `connections` or static short paths.
+Power-profile overrides suppress the default functional capabilities. Nominal
+planning marks state-dependent output demand incomplete; live source watts and
+timed scenarios calculate the connected operating point.
+
+Custom board system profiles can declare `charger`, `protection`, `management`
+and `signalDomains` through the same strict schema used by stock models. A signal
+domain is `{supplyPinId,returnPinId,pinIds:[...]}`: its host HIGH voltage follows
+the supplied rail. Unknown or conflicting supplies never become a known zero.
+See [power management](power-management-models.md), [charging](charging-and-protection-models.md)
+and [behavior programs](behavior-programs.md) for examples.
+
+Existing explicit power profiles remain overrides when a catalog's default model
+changes. To use a new stock functional model, select **Electrical power profile →
+Profile behavior → Use component default**, then **Apply power profile**. The app
+preserves saved manual profiles instead of silently replacing them.
+
 ## See Also
 
 - [Wiring Spec & MCP Reference](./spec-reference.md)

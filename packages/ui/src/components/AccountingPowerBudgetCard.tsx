@@ -16,10 +16,10 @@ export function createPowerAnalysisReport(accounting: Accounting, simulation: Si
     accounting, profiles, circuit: context?.circuit, simulationInput: context?.input,
     operatingPoint: simulation ? { powered: simulation.powered, converged: simulation.converged, profileValidity: simulation.profileValidity, powerValidity: simulation.powerValidity,
       shortCircuit: simulation.shortCircuit, totalInputPowerMw: simulation.totalInputPowerMw, sourcePower: simulation.sourcePower,
-      pinVoltages: simulation.pinVoltages, wireStates: simulation.wireStates, boardStates: simulation.boardStates, psuChannels: simulation.psuChannels, alerts: simulation.alerts } : null,
+      runtimeStates:simulation.runtimeStates, signalDomains:simulation.signalDomains, pinVoltages: simulation.pinVoltages, wireStates: simulation.wireStates, boardStates: simulation.boardStates, psuChannels: simulation.psuChannels, alerts: simulation.alerts } : null,
     assumptions: ["Planning uses declared operating modes and nominal source voltages.", "Unknown data is excluded and remains incomplete.",
       "Primary source input power is counted once; converter outputs are already represented upstream.",
-      "Efficiency excludes any separately configured quiescent-current term.", "Firmware, switching transients and thermal behavior are not executed."] };
+      "Efficiency excludes any separately configured quiescent-current term.", "This static point does not run saved behavior programs; use a timed scenario for execution. Switching transients are not solved."] };
 }
 
 /** Source-port accounting preserves watts across voltage domains and counts primary inputs once. */
@@ -37,7 +37,8 @@ export function AccountingPowerBudgetCard({ accounting, simulation, simPowered, 
   };
   const primary = accounting.sources.filter(source => source.primary);
   const chips = allSources ? primary : primary.slice(0, 2);
-  const overloaded = accounting.sources.filter(source => source.limitMa !== undefined && source.peakMa > source.limitMa);
+  const liveSourceFor=(source:Accounting["sources"][number])=>simPowered&&source.primary?simulation?.sourcePower?.find(item=>item.boardId===source.boardId&&item.pinRef===`${source.boardId}.${source.pinId}`):undefined;
+  const overloaded = accounting.sources.filter(source => source.limitMa !== undefined && (source.peakMa > source.limitMa || (liveSourceFor(source)?.currentMa??0)>source.limitMa));
   const remaining = accounting.sources.filter(source => !overloaded.includes(source));
   const rails = allRails ? [...overloaded, ...remaining] : [...overloaded, ...remaining.slice(0, Math.max(0, 3 - overloaded.length))];
   const hiddenRails = accounting.sources.length - rails.length;
@@ -95,24 +96,27 @@ export function AccountingPowerBudgetCard({ accounting, simulation, simPowered, 
     </details>}
 
     {rails.length > 0 && <div class="jb-power-rails">{rails.map(source => {
-      const over = source.limitMa !== undefined && source.peakMa > source.limitMa;
-      const danger = source.limitMa !== undefined && source.typicalMa > source.limitMa && source.basis !== "estimate";
+      const liveSource=liveSourceFor(source);
+      const over = overloaded.includes(source);
+      const danger = source.limitMa !== undefined && (source.typicalMa > source.limitMa || (liveSource?.currentMa??0)>source.limitMa) && source.basis !== "estimate";
       const color = danger ? "var(--jb-danger-text)" : over ? "var(--jb-warn-text)" : "var(--jb-text-subtle)";
       const fullName = `${source.boardName} · ${source.pinId}`;
       const loads = source.loadIds.map(id => loadById.get(id)).filter(load => load !== undefined);
       const role = source.primary ? "Primary input" : source.kind === "converter" ? "Converter output" : "Legacy rail";
-      const usage = formatPowerRange(source.typicalMw, source.peakMw);
+      const usage = liveSource ? `${formatPowerWatts(liveSource.powerMw)} DC` : `${formatPowerRange(source.typicalMw, source.peakMw)} plan`;
+      const barCurrent=liveSource?.currentMa??source.peakMa;
       return <details key={source.id} class="jb-power-details jb-power-rail">
         <summary aria-label={`${fullName}: ${usage}${!source.complete ? ", incomplete" : ""}${over ? source.basis === "estimate" ? ", above estimate" : ", above limit" : ""}`}>
           <span class="jb-power-rail-heading"><span class="jb-power-rail-name" title={fullName}>{fullName}</span>
             {over ? <span class="jb-power-flag" style={{ color }}>{source.basis === "estimate" ? "Above estimate" : danger ? "Over limit" : "Peak over limit"}</span> : !source.complete ? <span class="jb-power-flag">Incomplete</span> : <span class="jb-power-flag">{source.primary ? "Input" : "Output"}</span>}
           </span>
-          <span class="jb-power-rail-reading"><span class="jb-power-bar" aria-hidden="true"><span style={{ background: color, width: `${source.limitMa === undefined ? 0 : Math.min(100, source.peakMa / Math.max(source.limitMa, .000001) * 100)}%` }} /></span>
+          <span class="jb-power-rail-reading"><span class="jb-power-bar" aria-hidden="true"><span style={{ background: color, width: `${source.limitMa === undefined ? 0 : Math.max(0, Math.min(100, barCurrent / Math.max(source.limitMa, .000001) * 100))}%` }} /></span>
             <span class="jb-power-usage" style={{ color }}>{usage}</span></span>
         </summary>
         <div class="jb-power-detail-body">
           <button type="button" class="jb-power-load" onClick={() => onFocusBoard?.(source.boardId)}><span>{fullName}</span></button>
-          <p class="jb-insp-muted-note">{role}: {source.voltageV} V relative to {source.returnPinId}. {displayRating(source.typicalMa)}–{displayRating(source.peakMa)} mA typical–peak.
+          {liveSource && <p class="jb-insp-muted-note">DC operating point: {liveSource.voltageV.toFixed(3)} V · {liveSource.currentMa.toFixed(3)} mA. {outsideModel||notConverged ? "Provisional result; review model diagnostics." : "Software model, not a physical measurement."}</p>}
+          <p class="jb-insp-muted-note">{role} plan: {source.voltageV} V relative to {source.returnPinId}. {displayRating(source.typicalMa)}–{displayRating(source.peakMa)} mA typical–peak.
             {source.limitMa === undefined ? " Current limit unspecified." : ` Limit: ${source.limitMa} mA (${source.basis}).`}{!source.complete ? " Known loads only; this rail is incomplete." : ""}</p>
           {source.evidence && <p class="jb-insp-muted-note">{source.evidence.basis} data{source.evidence.source ? ` · ${source.evidence.source}` : ""}{source.evidence.conditions ? ` · ${source.evidence.conditions}` : ""}</p>}
           <div class="jb-power-scroll jb-power-loads">{loads.map(load => <div class="jb-power-data-item" key={load.id}>

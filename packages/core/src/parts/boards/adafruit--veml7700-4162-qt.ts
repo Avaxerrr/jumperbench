@@ -29,6 +29,7 @@ export const board: BoardDatabaseEntry = {
   "chipSource": "https://www.vishay.com/docs/84286/veml7700.pdf",
   "conditions": "Exactschematic AP2112K-3.3 feedsVEML7700. Vishay84286Rev1.8 at3.3V25°C:45µA standard100ms,8µA PSM00/600ms,2µA PSM11/4100ms,shutdown0.5µA. Typical-only scenarios; equalpeak is not measured/guaranteedpeak.",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCL','SDA']}],
   "chipMinVoltageV": 2.5,
   "modes": [
     {
@@ -119,7 +120,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "Standard flat STEMMA QT PCB · 3.3V profile",
     "mcu": "VEML7700 STEMMA QT peripheral sensor; no programmable controller",
-    "logicVoltage": "Selected 3.3V wiring baseline; no dynamic voltage configuration",
+    "logicVoltage": "SCL/SDA HIGH follows the actual wired VIN supply",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Sensor configuration only; not user MCU memory",
     "usb": "I2C 0x10; no USB",

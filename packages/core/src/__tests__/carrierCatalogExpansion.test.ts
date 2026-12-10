@@ -24,7 +24,7 @@ describe.each(tables)("$entry.model physical connector reference", row => {
   const reopened = normalizeWiringSpec(JSON.parse(JSON.stringify({ title: "Reopened", boards: [{ id: "part", ...boardToLibrarySpec(board) }] })));
   expect(reopened.boards[0]!.pins).toEqual(board.pins);
  });
- it("does not imply active carrier or hardware execution", () => {
+ it("retains non-controller identity without physical hardware execution", () => {
   const board = normalized(row.entry.id).boards[0]!;
   expect(isPartController(board)).toBe(false);
   expect(row.entry.firmware).toBeUndefined();
@@ -32,8 +32,9 @@ describe.each(tables)("$entry.model physical connector reference", row => {
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
   expect(row.entry.electrical?.typicalMa).toBeUndefined();
   expect(row.entry.electrical?.peakMa).toBeUndefined();
-  expect(getPartCapabilities(board).simulation).toBe("profile-dc");
-  if(row.entry!==buck)expect(board.powerProfile).toMatchObject({kind:"system",evidence:{basis:row.entry===pwm?"estimate":"documented"}});
+  expect(getPartCapabilities(board).simulation).toBe(row.entry===pwm?"model":"profile-dc");
+  if(row.entry===pwm){expect(board.powerProfile).toBeUndefined();expect(row.entry.simulation?.runtime).toBeDefined();expect(row.entry.profile.notes.join(' ')).toMatch(/configured|Configured/);}
+  else if(row.entry!==buck)expect(board.powerProfile).toMatchObject({kind:"system",evidence:{basis:"documented"}});
   if (row.entry === buck) expect(board.powerProfile).toMatchObject({ kind: "converter", evidence: { basis: "estimate" } });
   expect(row.entry.profile.pins.every(p => p.gpioOutput === false)).toBe(true);
  });

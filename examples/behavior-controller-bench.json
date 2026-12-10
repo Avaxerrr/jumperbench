@@ -1,0 +1,224 @@
+{
+  "id": "behavior-controller-bench",
+  "title": "ADC threshold controller and power states",
+  "description": "Configured software bench: ADC divider controls a loaded output and operating mode. No compiled firmware or hardware calibration is implied.",
+  "boards": [
+    {
+      "id": "supply",
+      "kind": "psu",
+      "name": "Configured 3.3V bench supply",
+      "voltage": "3.3V",
+      "props": {
+        "outputVoltageV": 3.3,
+        "maxCurrentA": 1,
+        "internalResistanceOhms": 0.01
+      }
+    },
+    {
+      "id": "control",
+      "kind": "mcu",
+      "name": "Configured control model",
+      "voltage": "3.3V",
+      "pins": {
+        "left": [
+          {
+            "id": "VCC",
+            "role": "power_vcc",
+            "voltage": "3.3V"
+          },
+          {
+            "id": "GND",
+            "role": "gnd"
+          },
+          {
+            "id": "ADC",
+            "role": "analog",
+            "voltage": "3.3V"
+          }
+        ],
+        "right": [
+          {
+            "id": "OUT",
+            "role": "gpio",
+            "voltage": "3.3V"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "system",
+        "evidence": {
+          "basis": "configured",
+          "source": "Analytical software fixture; not measured hardware"
+        },
+        "selectedMode": "idle",
+        "modes": [
+          {
+            "id": "idle",
+            "loads": [
+              {
+                "id": "own",
+                "pinId": "VCC",
+                "returnPinId": "GND",
+                "nominalVoltageV": 3.3,
+                "minVoltageV": 3,
+                "maxVoltageV": 3.6,
+                "model": {
+                  "type": "constant-current",
+                  "typicalMa": 1,
+                  "peakMa": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "run",
+            "loads": [
+              {
+                "id": "own",
+                "pinId": "VCC",
+                "returnPinId": "GND",
+                "nominalVoltageV": 3.3,
+                "minVoltageV": 3,
+                "maxVoltageV": 3.6,
+                "model": {
+                  "type": "constant-current",
+                  "typicalMa": 10,
+                  "peakMa": 10
+                }
+              }
+            ]
+          }
+        ],
+        "logic": {
+          "supplyPinId": "VCC",
+          "returnPinId": "GND",
+          "minVoltageV": 3,
+          "maxVoltageV": 3.6,
+          "outputResistanceOhms": 25
+        }
+      },
+      "behaviorProgram": {
+        "version": 1,
+        "label": "Sample ADC and decide",
+        "instructions": [
+          {
+            "op": "read",
+            "pinId": "ADC",
+            "returnPinId": "GND",
+            "mode": "voltage",
+            "register": "level"
+          },
+          {
+            "op": "branch",
+            "register": "level",
+            "operator": "ge",
+            "value": 1.65,
+            "target": 6
+          },
+          {
+            "op": "write",
+            "pinId": "OUT",
+            "value": "low"
+          },
+          {
+            "op": "mode",
+            "modeId": "idle"
+          },
+          {
+            "op": "wait",
+            "seconds": 0.05
+          },
+          {
+            "op": "jump",
+            "target": 0
+          },
+          {
+            "op": "write",
+            "pinId": "OUT",
+            "value": "high"
+          },
+          {
+            "op": "mode",
+            "modeId": "run"
+          },
+          {
+            "op": "wait",
+            "seconds": 0.05
+          },
+          {
+            "op": "jump",
+            "target": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "threshold",
+      "kind": "potentiometer",
+      "name": "ADC stimulus knob",
+      "props": {
+        "resistanceOhms": 10000
+      }
+    },
+    {
+      "id": "load",
+      "kind": "resistor",
+      "name": "Output test load",
+      "props": {
+        "resistanceOhms": 330
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "supply.V5",
+      "to": "control.VCC",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "supply.GND",
+      "to": "control.GND",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "control.VCC",
+      "to": "threshold.VCC",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "control.GND",
+      "to": "threshold.GND",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "threshold.OUT",
+      "to": "control.ADC",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "control.OUT",
+      "to": "load.A",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "load.B",
+      "to": "control.GND",
+      "electrical": {
+        "resistanceOhms": 0.01
+      }
+    }
+  ]
+}

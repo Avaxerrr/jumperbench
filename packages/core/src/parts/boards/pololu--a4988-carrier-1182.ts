@@ -1,4 +1,5 @@
-import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
+import {a4988Model,a4988DependentSources} from "./a4988Model.js";
+import {installDeviceSoftwareModel,numeric} from "./installDeviceSoftwareModel.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -18,62 +19,12 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.pololu.com/product/1182",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
-    powerProfile: peripheralCurrentProfile({
-  "label": "A4988 carrier · logic contribution and unknown motor supply",
-  "source": "https://www.allegromicro.com/~/Media/Files/Datasheets/A4988-Datasheet.ashx",
-  "conditions": "A4988 electrical table at25°C/VBB35V: logic maximum8mA below50kHz PWM,5mA with outputs off,10µA sleep. These are conservative logic draw ceilings, not typical board currents. VREF trim and motor chopper/coil current remain unknown on VMOT. Both carrier grounds share copper; mode selection does not drive STEP or SLEEP.",
-  "port": {
-    "id": "supply",
-    "pinId": "VDD",
-    "returnPinId": "GND",
-    "nominalVoltageV": 3.3,
-    "minVoltageV": 3,
-    "maxVoltageV": 5.5
-  },
-  "modes": [
-    {
-      "id": "clocked-logic-upper-bound",
-      "label": "Logic below50kHz · 8mA ceiling",
-      "typicalMa": 8,
-      "peakMa": 8
-    },
-    {
-      "id": "outputs-off-logic-upper-bound",
-      "label": "Outputs off · 5mA logic ceiling",
-      "typicalMa": 5,
-      "peakMa": 5
-    },
-    {
-      "id": "sleep-logic-upper-bound",
-      "label": "Sleep · 10µA logic ceiling",
-      "typicalMa": 0.01,
-      "peakMa": 0.01
-    }
-  ],
-  "auxiliary": [
-    {
-      "id": "motor-and-bridge",
-      "pinId": "VMOT",
-      "returnPinId": "GND_M",
-      "nominalVoltageV": 12,
-      "minVoltageV": 8,
-      "maxVoltageV": 35,
-      "reason": "VMOT includes driver quiescent demand and external coil energy under the configured current-limit, decay and step sequence. No motor-power value or automatic chopper state is invented."
-    }
-  ],
-  "connections": [
-    [
-      "GND",
-      "GND_M"
-    ]
-  ]
-}),
         visual: "module-overview",
 
         // Appearance: https://www.pololu.com/product/1182 (selected product photograph; coarse PCB hue only).
         color: "#15803D",
         name: "A4988 Stepper Motor Driver Carrier (#1182)",
-        subtitle: "STEP / DIR · 8–35V motor · Reference only",
+        subtitle: "STEP / DIR · 8–35V · configured winding drive",
         kind: "module",
         voltage: "3V-5.5V",
         pins: {
@@ -107,8 +58,8 @@ export const board: BoardDatabaseEntry = {
         mcu: "A4988 Stepper Motor Driver Carrier (#1182)",
         logicVoltage: "Logic supply 3–5.5V; HIGH threshold follows VDD (minimum 0.7×VDD), not unconditional 3.3V compatibility at 5V VDD",
         inputVoltage: "VMOT 8–35V; VDD 3–5.5V; grounds common",
-        memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        memory: "No programmable memory; runtime translator position and control state",
+        usb: "No USB; wired STEP/DIR/control interface",
         gpioMaxCurrent: "About 1A/phase without extra cooling; 2A IC rating requires adequate cooling and is not a guaranteed continuous carrier rating",
         strappingPins: [],
         notes: [
@@ -116,7 +67,7 @@ export const board: BoardDatabaseEntry = {
             "This exact Pololu green carrier is not a generic clone or the black edition. Since 2017 Pololu fits 0.068-ohm sense resistors; older units used 0.050 ohms. Verify the actual resistors before using Imax = Vref / (8×Rsense).",
             "Set coil current to the motor rating before operation. Supply current is not coil current; full-step coil current is approximately 70% of the configured current limit. Microstep operation requires current limiting to engage.",
             "Fit at least 47uF bulk capacitance close to VMOT/GND to reduce destructive LC spikes; onboard ceramic capacitors alone are insufficient with long power leads. Never connect or disconnect motor coils while powered.",
-            "Reference only: pinout and wiring metadata. Motor currents, input/output transfer, PWM, chopping, thermal protection, timing and mechanical motion are not simulated; a powered-state indicator is not proof that this circuit works.",
+            "Configured software model executes STEP/DIR translation, microstep current targets, reset/sleep timing, voltage compliance and averaged winding transfer with real VMOT power accounting. Explicit junction temperature exercises shutdown/recovery. Chopping waveforms, motor inductance/back-EMF, rotor motion and actual assembly thermal/protection performance remain outside the DC prediction and need matching physical parameters/characterization.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [
@@ -139,3 +90,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+installDeviceSoftwareModel(board,a4988Model,'STEP/DIR translator with full through1/16microsteps, reset/sleep/wake and enabled current-limited averaged winding drives. VMOT supplies delivered coil power and configured bridge/conversion loss; no hidden motor energy is created.',[
+ {key:'currentData',label:'Carrier current/trim data',type:'select',defaultValue:'unknown',options:[{value:'unknown',label:'Uncharacterized carrier scenario'},{value:'configured',label:'Use configured trim, currents and losses'}]},
+ numeric('vrefFraction','VREF/VDD trim fraction',.272/3.3,0,1),numeric('senseResistanceOhms','Per-phase sense resistance',.068,.001,1,'Ω'),numeric('bridgePathResistanceOhms','Two-FET winding path resistance',.64,.002,1e6,'Ω'),numeric('conversionEfficiency','Configured averaged conversion efficiency',.9,.001,1),
+ numeric('activeLogicMa','Active logic own current',8,0,1000,'mA'),numeric('disabledLogicMa','Outputs-off logic own current',5,0,1000,'mA'),numeric('sleepLogicMa','Configured sleep logic current',.01,0,1000,'mA'),numeric('activeMotorMa','Active VMOT own current',4,0,1000,'mA'),numeric('disabledMotorMa','Outputs-off VMOT own current',2,0,1000,'mA'),numeric('sleepMotorMa','Configured sleep VMOT current',.01,0,1000,'mA'),
+ numeric('junctionTemperatureC','Configured junction temperature',25,-100,1000,'°C'),
+]);
+board.powerSupport={scope:'partial-dc',sources:[board.datasheetUrl!,'https://www.pololu.com/file/0J450/A4988.pdf'],detail:'Functional STEP/DIR and microstep translator, current limit and averaged winding drive are implemented. Stock VREF potentiometer position, carrier currents, motor parameters and losses are uncharacterized until explicitly configured. Switching ripple, inductance/back-EMF and mechanical/thermal behavior need matched physical parameters and measurements.'};
+board.definition!.power={...board.definition!.power,inputPins:['VDD','VMOT'],returnPin:(_board,id)=>id==='VMOT'?'GND_M':'GND',connections:()=>[['GND','GND_M']],dependentSources:a4988DependentSources,characterized:b=>b.props?.currentData==='configured'};
+board.profile.notes.push('The software model follows the Allegro Table2 DAC sequence and actual wired STEP edges. It models a fixed-position averaged winding operating point, not rotor motion or chopping waveforms. RST/STEP/DIR and EN need explicit unambiguous levels. MS pins retain documented pull-downs; SLP has the carrier pull-up. VREF/VDD is an editable trim fraction; no extra VREF header is invented. Timing violations invalidate the modeled sequence until reset.');

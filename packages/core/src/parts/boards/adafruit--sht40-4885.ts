@@ -29,6 +29,7 @@ export const board: BoardDatabaseEntry = {
   "chipSource": "https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf",
   "conditions": "Exactschematic AP2112K-3.3 feedsSHT40 and3VO. SHT4xV7.3 chipcurrent320µA typical/500µA max while measuring,80nA typical/1µA max idle. Heateroff; no assemblycurrent claimed.",
   "outputPinId": "3VO",
+  signalDomains:[{supplyPinId:'VIN',returnPinId:'GND',pinIds:['SCL','SDA']}],
   "chipMinVoltageV": 1.08,
   "modes": [
     {
@@ -107,7 +108,7 @@ export const board: BoardDatabaseEntry = {
     "manufacturer": "Adafruit",
     "revision": "SHT40 STEMMA QT · stock PCB · 3.3V profile",
     "mcu": "SHT40 STEMMA QT peripheral sensor; no programmable controller",
-    "logicVoltage": "Selected 3.3V wiring baseline; no dynamic voltage configuration",
+    "logicVoltage": "SCL/SDA HIGH follows the actual wired VIN supply",
     "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Sensor configuration only; not user MCU memory",
     "usb": "I2C 0x44; no USB",

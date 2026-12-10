@@ -59,6 +59,12 @@ Workbench and Build controls.
 }
 ```
 
+### Executable behavior programs
+
+Boards may carry an optional version-1 `behaviorProgram`, preserved in circuit JSON
+and My Library. It runs in timed power scenarios. See [instructions, limits and
+examples](behavior-programs.md). MCP edits accept `behaviorProgram:null` to remove it.
+
 ### Electrical power profiles
 
 Boards may include an optional `powerProfile` object using the strict version-1

@@ -23,7 +23,7 @@ describe("documented PIR carrier and5V28BYJ motor assemblies",()=>{
  it("does not fabricate a PIR motion event when supply is wired and GPIO state is forced",()=>{
   const d=normalizeWiringSpec({title:"PIR reference only",boards:[{id:"p",template:pir.id},{id:"b",kind:"battery",voltage:"5V",props:{nominalVoltageV:5}}],wires:[{from:"b.POS",to:"p.VCC"},{from:"b.NEG",to:"p.GND"}]});
   const sim=simulateDiagram(d,{...DEFAULT_SIMULATION_INPUT,gpioDrive:{"p.OUT":"high"}});
-  expect(sim.boardStates.p?.active).toBe(false);expect(sim.boardStates.p?.detail).toMatch(/reference.*unmodeled/);expect(Math.abs(sim.pinVoltages["p.OUT"]??0)).toBeLessThan(.01);
+  expect(sim.boardStates.p?.active).toBe(true);expect(sim.boardStates.p?.detail).toContain("LOW");expect(sim.alerts.some(a=>a.code==="profile-unknown"&&a.boardId==="p")).toBe(true);expect(Math.abs(sim.pinVoltages["p.OUT"]??0)).toBeLessThan(.01);
  });
  it("names all five motor color leads without inventing connector pin numbers",()=>{
   const b=one(motor.id).boards[0]!;

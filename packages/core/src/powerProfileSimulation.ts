@@ -4,6 +4,7 @@ import { isPartGpioPin } from "./parts/registry.js";
 import type { PartReadoutContext, PartSimulationContext, PartSimulationModel } from "./parts/types.js";
 import type { NormalizedBoard } from "./schema.js";
 import type { SimulatedBoardState } from "./simulate.js";
+import {initialPowerRuntime,advancePowerRuntime,nextPowerRuntimeBoundary,powerRuntimeConnections,stampPowerRuntime,readPowerRuntime,validatePowerRuntimeCommands} from './powerRuntime.js';
 
 /** Current at a specified port voltage; unknown data has no numeric prediction. */
 export function profileLoadCurrentA(load: PowerLoadProfile, volts: number, peak = false, timeMs?: number): number {
@@ -16,7 +17,7 @@ export function profileLoadCurrentA(load: PowerLoadProfile, volts: number, peak 
 
 /** Profiles own their internal circuit; system profiles compose own load, rails and GPIO. */
 export function getPowerProfileSimulation(board: Pick<NormalizedBoard, "powerProfile">): PartSimulationModel | undefined {
-  const profile=resolvePowerProfile(board); return !profile ? undefined : profile.kind === "reference" ? referenceModel : profile.kind === "battery" ? batteryModel : composedModel;
+  const profile=resolvePowerProfile(board); return !profile ? undefined : profile.kind === "reference" ? referenceModel : profile.kind === "battery" ? batteryModel : profile.kind==='system'&&(profile.charger||profile.protection||profile.management)?runtimeComposedModel:composedModel;
 }
 const referenceModel: PartSimulationModel = {connections:()=>[],continuity:()=>[],stamp(){},readout:({board})=>({boardId:board.id,status:"idle",active:false,detail:"POWER UNKNOWN"})};
 const isLogicPin=(board: NormalizedBoard,pin:NormalizedBoard["pins"][number])=>isPartGpioPin(board,pin);
@@ -77,11 +78,12 @@ const composedModel:PartSimulationModel={
       if(profile.usbSource)pairs.push([profile.usbSource.pinId,profile.usbSource.returnPinId]);
       if(profile.logic)for(const pin of board.pins)if(isLogicPin(board,pin)&&input.gpioDrive[pin.ref])pairs.push([pin.id,profile.logic.returnPinId],[profile.logic.supplyPinId,profile.logic.returnPinId]);
     }
-    return pairs;
+    return [...pairs,...powerRuntimeConnections(board)];
   },
   continuity:board=>{const p=resolvePowerProfile(board);return p?.kind==="system"?p.connections.map(c=>[c.fromPinId,c.toPinId]as const):[];},
   stamp(ctx){
     const p=resolvePowerProfile(ctx.board);
+    stampPowerRuntime(ctx);
     if(p?.kind==="system")for(const c of p.connections)ctx.resistor(c.fromPinId,c.toPinId,c.resistanceOhms);
     if(p?.kind==="system"){
       if(p.usbSource&&ctx.implicitUsbSource){const usb=p.usbSource;ctx.source(usb.pinId,usb.returnPinId,usb.voltageV,usb.resistanceOhms,{shortCircuitMa:usb.maxCurrentMa});}
@@ -135,13 +137,15 @@ const composedModel:PartSimulationModel={
     const mode=p?.kind==="load"||p?.kind==="system"?p.modes.find(mode=>mode.id===p.selectedMode):undefined;
     const single=converted[0];
     const detail=backfed?"BACKFEED UNSUPPORTED":invalid?"OUTSIDE MODEL RANGE":p?.kind==="converter"?!p.enabled?"DISABLED":active?`${single!.vout.toFixed(2)}V · ${over?"OVER RATING":"CONVERTER"}`:"UNPOWERED":active?`${mode?.label??mode?.id??"System"}${unknown?" · OWN DRAW UNKNOWN":p?.kind==="system"?" · POWERED":` · ${(ownPowerMw/1000).toFixed(3)}W`}`:"UNPOWERED";
+    const runtimeReadout=readPowerRuntime(ctx);
     return {boardId:board.id,status:backfed?"reversed":over?"overcurrent":invalid?"overvoltage":active?"powered":"idle",active:active&&!backfed,
       voltageV:p?.kind==="converter"?single?.vout:firstVoltage,...(p?.kind==="converter"?{currentMa:single?.inputMa,powerMw:single?single.vin*single.inputMa:0}:p?.kind==="load"?{...(loads.length===1&&!unknown?{currentMa}:{}),...(!unknown?{powerMw:ownPowerMw}:{})}:{}),
       ...(converted.length?{powerLossMw:converted.reduce((sum,c)=>sum+c.lossMw,0),powerStages:Object.fromEntries(converted.map((c,i)=>[stages[i]!.id,{inputMa:c.inputMa,outputMa:Number(state[`converter:${stages[i]!.id}:outputMa`])||0,inputVoltageV:c.vin,outputVoltageV:c.vout,powerLossMw:c.lossMw,temperatureC:c.temperatureC,rippleMv:c.rippleMv}]))}:{}),
       ...(converted.some(c=>c.temperatureC!==undefined)?{temperatureC:Math.max(...converted.map(c=>c.temperatureC??-Infinity))}:{}),
-      ...(converted.some(c=>c.rippleMv!==undefined)?{rippleMv:Math.max(...converted.map(c=>c.rippleMv??0))}:{}),detail};
+      ...(converted.some(c=>c.rippleMv!==undefined)?{rippleMv:Math.max(...converted.map(c=>c.rippleMv??0))}:{}),detail,...runtimeReadout};
   },
 };
+const runtimeComposedModel:PartSimulationModel={...composedModel,runtime:{initialState:initialPowerRuntime,advance:advancePowerRuntime,nextEventSeconds:nextPowerRuntimeBoundary,validateCommands:validatePowerRuntimeCommands}};
 const batteryModel:PartSimulationModel={
   connections:board=>{const p=resolvePowerProfile(board);return p?.kind==="battery"?[[p.positivePinId,p.negativePinId]]:[];},continuity:()=>[],
   stamp(ctx){const p=resolvePowerProfile(ctx.board);if(p?.kind!=="battery")return;const soc=ctx.input.batterySoc?.[ctx.board.id]??p.model.initialSoc;

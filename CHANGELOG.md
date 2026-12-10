@@ -8,6 +8,14 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Stateful CC/CV charging and external-FET protection, configured USB-PD/PoE
+  sources, source handover and ordered power rails with timed diagnostics.
+- Executable behavior programs for supplied GPIO, reads, control flow, operating
+  modes and typed device commands; saved programs and runtime state appear in
+  scenario reports. These programs do not emulate compiled firmware binaries.
+- Supply-following signal domains and net-level voltage checks; remaining
+  semiconductor, relay and motion-device DC transfer/timing models.
+
 - Expanded exact-assembly power profiles across MCU carriers, Linux-board headers,
   sensors, interfaces and drivers, with sourced operating scenarios and explicit
   unknown assembly/auxiliary loads. Board inventories distinguish software model
@@ -22,7 +30,7 @@ batch; it does not mean packages or a Git tag have been published.
   efficiency curves, first-order thermal scenarios and analytical CCM buck ripple.
 - Cancellable scenario analysis, source-energy plots and recorded-measurement
   comparison with reproducible reports and explicit synthetic/measurement evidence.
-- Catalog power-support labels, filters and a generated 187-entry coverage inventory,
+- Catalog power-support labels, filters and a generated 190-entry coverage inventory,
   including configured buck/boost/SOC starters and source-linked converter profiles.
 - Shared electrical power profiles for stock instances, custom boards and My
   Library: explicit supply/return contacts, operating modes, current/resistance/
@@ -30,7 +38,7 @@ batch; it does not mean packages or a Git tag have been published.
   and exportable power-analysis report support inspection and reproduction.
 - Source-linked MCU/SBC header profiles, u-blox GNSS parts and common sensor,
   display, storage, bus, radio, driver and power assemblies. The prepared catalog
-  now has 187 selectable entries across 33 families, with per-part support limits.
+  now has 190 selectable entries across 33 families, with per-part support limits.
 - Exact TDK InvenSense ICM-42688-P LGA-14 wiring reference, with independent
   supplies, reserved-pad requirements, shared bus functions and a 3.3V I/O profile.
 - Static contact/input, RGB LED, bridge/load-cell and winding models; 400/830-point

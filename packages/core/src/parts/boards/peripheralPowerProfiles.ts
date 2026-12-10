@@ -1,4 +1,5 @@
 import type { PowerProfileInput } from "../../powerProfiles.js";
+import type {SignalDomain} from '../../signalDomains.js';
 
 export interface PeripheralPowerPort {
   id: string; pinId: string; returnPinId: string;
@@ -59,6 +60,7 @@ export function ap2112Peripheral(config: {
   chipMinVoltageV: number; chipMaxVoltageV?: number; modes: readonly PeripheralCurrentMode[];
   connections?: readonly (readonly [string,string])[];
   chipOnInput?: boolean;
+  signalDomains?:readonly SignalDomain[];
 }): PowerProfileInput {
   const input=config.inputPinId??"VIN",ret=config.returnPinId??"GND";
   return {version:1,kind:"system",label:config.label,selectedMode:config.modes[0]!.id,
@@ -76,5 +78,6 @@ export function ap2112Peripheral(config: {
       evidence:{basis:"estimate",source:"https://www.diodes.com/datasheet/download/AP2112.pdf",
         conditions:"DS39724 AP2112-3.3:55µA typical quiescent at4.3V/no load,250mV typical dropout at600mA. Fixed values here are an editable approximation; no safe board output limit is inferred from the regulator headline rating."}}],
     connections:(config.connections??[]).map(([fromPinId,toPinId])=>({fromPinId,toPinId,resistanceOhms:.01})),
+    ...(config.signalDomains?{signalDomains:config.signalDomains.map(domain=>({...domain,pinIds:[...domain.pinIds]}))}:{}),
   };
 }

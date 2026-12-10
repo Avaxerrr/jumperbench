@@ -4,7 +4,7 @@ import type { SimulationInputState } from "../simulate.js";
 import type { PartPowerRail } from "./types.js";
 import { getPartBonds, getPartDefinition, getPartPowerSources, getPartSimulation, isPartController } from "./registry.js";
 import { resolveComponentProps } from "./properties.js";
-import { getPsuChannel } from "../powerSupply.js";
+import { getPsuChannel,getPsuOutputVoltage } from "../powerSupply.js";
 
 /** Resolve the exact output, including disabled declarations. Metadata replaces legacy source inference. */
 export function resolvePartPowerSource(board: NormalizedBoard, pinId: string): PartPowerRail | null {
@@ -20,7 +20,7 @@ export function resolvePartPowerSource(board: NormalizedBoard, pinId: string): P
   if (board.kind === "psu") {
     const channel = getPsuChannel(board, pinId);
     if (channel) return { pinId, voltageV: channel.voltageV, maxCurrentMa: channel.maxCurrentA * 1000, enabled: channel.enabled, railId: channel.id, label: channel.label };
-    return { pinId, voltageV: Number(props.outputVoltageV) || pin.voltage?.min || board.voltage?.min || 5,
+    return { pinId, voltageV: getPsuOutputVoltage(board,pin),
       maxCurrentMa: Number(props.maxCurrentA) * 1000 || 2000, railId: "output" };
   }
   if (board.kind === "battery") return { pinId, voltageV: Number(props.nominalVoltageV) || board.voltage?.min || 9, maxCurrentMa: 500, railId: "output" };

@@ -4,6 +4,8 @@ import { inferSemanticPresetId } from "./presets.js";
 import { getAllComponentTemplates, getPartDefinition, getPartPowerSources, getPartSimulation, isPartController } from "./parts/registry.js";
 import { PowerProfileSchema, validatePowerProfileForPins, type PowerProfile } from "./powerProfiles.js";
 import { WireElectricalSchema, type WireElectrical } from "./powerPhysics.js";
+import {BehaviorProgramSchema,type BehaviorProgram} from './behaviorProgramSchema.js';
+import {validateBehaviorProgram} from './behaviorPrograms.js';
 import { getDefaultPinsForKind } from "./components.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
@@ -142,6 +144,7 @@ export const BoardSpecSchema = z.object({
   props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Declarative electrical model. null explicitly suppresses an inherited stock profile. */
   powerProfile: PowerProfileSchema.nullable().optional(),
+  behaviorProgram:BehaviorProgramSchema.optional(),
   /** Marks polarized 2-pin parts (electrolytic capacitor, diode, LED) */
   polarized: z.boolean().optional(),
   /** Optional accent color preset or hex */
@@ -252,6 +255,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
     value: board.value,
     props: board.props && Object.keys(board.props).length > 0 ? { ...board.props } : undefined,
     powerProfile: board.powerProfile === undefined ? undefined : structuredClone(board.powerProfile),
+    behaviorProgram:board.behaviorProgram===undefined?undefined:structuredClone(board.behaviorProgram),
     polarized: board.polarized || undefined,
     color: board.color,
     pins: {
@@ -300,6 +304,7 @@ export interface NormalizedBoard {
   value?: string;
   props?: Record<string, string | number | boolean>;
   powerProfile?: PowerProfile | null;
+  behaviorProgram?:BehaviorProgram;
   polarized: boolean;
   color?: string;
   position: BoardPositionHint;
@@ -459,6 +464,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       ...Object.fromEntries(Object.entries(inputBoard).filter(([, value]) => value !== undefined)),
       props: defaults?.props || inputBoard.props ? { ...defaults?.props, ...inputBoard.props } : undefined,
       powerProfile: effectiveProfile == null ? effectiveProfile : PowerProfileSchema.parse(effectiveProfile),
+      behaviorProgram:(inputBoard.behaviorProgram??defaults?.behaviorProgram)===undefined?undefined:BehaviorProgramSchema.parse(inputBoard.behaviorProgram??defaults?.behaviorProgram),
       position: inputBoard.position === "auto" ? defaults?.position ?? "auto" : inputBoard.position,
     };
     if (boardMap.has(rawBoard.id)) {
@@ -576,6 +582,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       value: rawBoard.value,
       props: rawBoard.props ? { ...rawBoard.props } : undefined,
       powerProfile: rawBoard.powerProfile,
+      behaviorProgram:rawBoard.behaviorProgram===undefined?undefined:BehaviorProgramSchema.parse(rawBoard.behaviorProgram),
       polarized: Boolean(
         rawBoard.polarized ??
           (resolvedKind === "led" || resolvedKind === "diode"),
@@ -592,6 +599,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       if (inherited !== undefined) normalizedBoard.powerProfile = inherited === null ? null : PowerProfileSchema.parse(inherited);
     }
     const profileErrors = validatePowerProfileForPins(normalizedBoard.powerProfile, boardPins);
+    profileErrors.push(...validateBehaviorProgram(normalizedBoard));
     if (profileErrors.length) throw new Error(`Invalid power profile on ${normalizedBoard.id}: ${profileErrors.join(" ")}`);
 
     if (!normalizedBoard.powerProfile && (normalizedBoard.kind === "psu" || normalizedBoard.kind === "battery") &&
@@ -608,7 +616,8 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       const pin = boardPins.find(pin => pin.id === source.pinId);
       if (!pin) throw new Error(`Power source on ${normalizedBoard.kind} references missing terminal ${source.pinId}`);
       if (!Number.isFinite(source.voltageV)) throw new Error(`Invalid power source voltage on ${normalizedBoard.kind}`);
-      pin.voltage = { min: source.voltageV, max: source.voltageV, raw: `${source.voltageV}V` };
+      const range=source.voltageRange??{min:source.voltageV,max:source.voltageV};
+      pin.voltage = { ...range, raw: range.min===range.max?`${source.voltageV}V`:`${range.min}V–${range.max}V` };
     }
 
     boards.push(normalizedBoard);
