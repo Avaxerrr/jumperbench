@@ -4,6 +4,12 @@ The [JumperBench playground](https://avaxerrr.github.io/jumperbench/) opens a gr
 
 The five named circuit sections show power distribution, a shared I2C bus, analog/digital inputs, ventilation and alarm outputs. The servo signal uses a transistor level shifter; it inverts the signal, so physical firmware must generate inverted servo PWM. The project guide explains the connections and things to try with the existing DC tools, multimeter, net tracing and guided Build mode.
 
+The numbers labeled **In this greenhouse circuit** describe the original example:
+22 parts, 46 wire connections and five sections. The separate **Full stock catalog**
+count comes from the component registry and updates when stock components are
+added. Open **Add Part** to browse that catalog. Editing the circuit does not
+change the website's original-example counts.
+
 The website follows the workbench's light/dark mode and color palette. Website and app headers and both browser favicons use the same canonical `assets/logo.svg`; the single-file builds embed it without external image requests.
 
 Edits stay in the visitor's browser when storage is available. **Open fresh copy** opens an untouched example in a new tab without clearing existing work. **Download circuit** exports the original example; the workbench's File menu exports the visitor's edited circuit.

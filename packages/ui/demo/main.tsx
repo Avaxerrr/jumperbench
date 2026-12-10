@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useRef } from "preact/hooks";
+import { getAllComponentTemplates } from "@jumperbench/core";
 import { App } from "../src/App.js";
 import { loadPersistedWorkspace } from "../src/state/benchTabs.js";
 import { APP_VERSION, UI_BUILD } from "../src/version.js";
@@ -13,6 +14,7 @@ import "./style.css";
 
 declare const __DEMO_COMMIT__: string;
 const REPOSITORY = "https://github.com/Avaxerrr/jumperbench";
+const catalogPartCount = getAllComponentTemplates().length;
 const copy = new URL(window.location.href).searchParams.get("copy");
 const project = { ...GREENHOUSE_SPEC,
   ...(copy && /^[a-z0-9-]{1,64}$/i.test(copy) ? { id: `${GREENHOUSE_SPEC.id}-${copy}` } : {}) };
@@ -56,7 +58,11 @@ function Demo() {
         <h1 id="demo-title">Greenhouse control station</h1>
         <p>A complete climate controller, ready to explore. Inspect the wiring, test the electrical behavior, and make it your own.</p>
       </div>
-      <dl class="demo-stats" aria-label="Project size"><div><dt>Stock parts</dt><dd>{GREENHOUSE_SPEC.boards.length}</dd></div><div><dt>Connections</dt><dd>{GREENHOUSE_SPEC.wires?.length}</dd></div><div><dt>Circuit sections</dt><dd>{GREENHOUSE_SPEC.canvasGroups?.length}</dd></div></dl>
+      <div class="demo-project-summary">
+        <p class="demo-stats-label">In this greenhouse circuit</p>
+        <dl class="demo-stats" aria-label="Greenhouse example circuit counts"><div><dt>Parts in circuit</dt><dd>{GREENHOUSE_SPEC.boards.length}</dd></div><div><dt>Wire connections</dt><dd>{GREENHOUSE_SPEC.wires?.length}</dd></div><div><dt>Circuit sections</dt><dd>{GREENHOUSE_SPEC.canvasGroups?.length}</dd></div></dl>
+        <p class="demo-catalog-note">Full stock catalog: <strong>{catalogPartCount} parts &amp; boards</strong>. Browse in <strong>Add Part</strong>.</p>
+      </div>
     </section>
     <div class="demo-hints" aria-label="Things to try"><span class="demo-hints-label">Try it out</span><span><b>1</b> Turn Power ON</span><span><b>2</b> Light the ready LED with D26</span><span><b>3</b> Measure the threshold knob</span><span><b>4</b> Follow the Build guide</span></div>
     <main class="demo-workbench" aria-label="Interactive greenhouse workbench"><App initialSidebarOpen={!window.matchMedia("(max-width: 760px)").matches} /></main>
