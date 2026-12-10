@@ -21,6 +21,10 @@ with explicitly configured LED voltage and MOSFET resistance/threshold. Residual
 assembly consumption remains unknown until `assemblyOverheadMa` is entered;
 an explicit zero means the user has chosen a zero residual assumption. External
 servos remain separate circuit loads.
+The Q1 path can supply explicit load profiles from VIN to V+. Once its configured
+source/gate condition turns the channel on, it can also backfeed VIN from V+;
+reverse-polarity protection does not imply an ideal reverse-current blocker.
+Negative VIN and insufficient gate drive do not advertise a fictitious supply.
 
 ## Configure the channels
 

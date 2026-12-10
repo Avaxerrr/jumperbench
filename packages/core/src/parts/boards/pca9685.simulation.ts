@@ -144,9 +144,18 @@ export function installPca9685Simulation(board:BoardDatabaseEntry,options:Option
  board.definition={...previous,power:{...previous?.power,inputPins:[options.supply],characterized:part=>!options.carrier||typeof part.props?.assemblyOverheadMa==='number'&&Number.isFinite(part.props.assemblyOverheadMa)&&part.props.assemblyOverheadMa>=0,connections:()=>options.bonds??[],shortConnections:()=>options.bonds??[],returnPin:()=>options.ground},guide:{kind:'module',title:board.model,designator:'U',category:'active',summary:detail,howItWorks:'Configure channel duty, phase and shared frequency. Timed scenarios insert PWM edges and solve each DC level, charging output loads to VCC. Mean mode approximates voltages; its reported product of means is not PWM/RMS power.',pinGuide:[],tips:['OE must be LOW to enable outputs. BareOE requires wiring; carrier10k pulldown is modeled.','Use timed mode for pulse energy; runs remain bounded to2000 operating points.','Current ratings are diagnostics, not an invented per-pin current clamp. Characterize the configured resistance and actual assembly.'],properties}};
  board.definition.power!.dependentSources=(part,input,voltage,context)=>{
   const c=configuration(part),vcc=(voltage(options.supply)??0)-(voltage(options.ground)??0);
-  if(!input.powered||vcc<2.3||vcc>5.5||!options.carrier&&!context.terminalConnected(options.oe)||c.driver!=='totem-pole')return [];
+  if(!input.powered)return [];
+  const servo=[];
+  if(options.carrier){
+   const reference=voltage(options.ground)??0,post=(voltage('VPLUS_JP3')??reference)-reference,vin=(voltage('VIN_SERVO')??reference)-reference,threshold=number(part,'servoGateThresholdV',1,.1,5);
+   if(post>0&&(post>threshold||vin-post>.7))servo.push({pinId:'VPLUS_JP3',returnPinId:options.ground,supplyPinId:'VIN_SERVO',supplyReturnPinId:options.ground,voltageV:post});
+   // Q1 protects against negative input polarity; once its source/gate turns it
+   // on, its channel conducts both ways. It is not an ideal reverse-current OR.
+   if(vin>0&&post>threshold)servo.push({pinId:'VIN_SERVO',returnPinId:options.ground,supplyPinId:'VPLUS_JP3',supplyReturnPinId:options.ground,voltageV:vin});
+  }
+  if(vcc<2.3||vcc>5.5||!options.carrier&&!context.terminalConnected(options.oe)||c.driver!=='totem-pole')return servo;
   const ctx={board:part,input,runtimeState:input.runtimeStates?.[part.id],voltage:(id:string)=>voltage(id)??NaN,terminalConnected:context.terminalConnected};
-  return c.channels.flatMap((_,i)=>{const level=outputLevel(ctx,c,options,i);return level!==null&&level>0?[{pinId:options.outputPrefix+i,returnPinId:options.ground,supplyPinId:options.supply,supplyReturnPinId:options.ground,voltageV:level*vcc,maxCurrentMa:10}]:[];});
+  return [...servo,...c.channels.flatMap((_,i)=>{const level=outputLevel(ctx,c,options,i);return level!==null&&level>0?[{pinId:options.outputPrefix+i,returnPinId:options.ground,supplyPinId:options.supply,supplyReturnPinId:options.ground,voltageV:level*vcc,maxCurrentMa:10}]:[];})];
  };
  board.spec.subtitle='Configured PWM · mean / timed DC model';
  board.profile.notes=[detail,...board.profile.notes.filter(note=>!/^Reference only:|^Wiring reference only:|^No I2C register, PWM generation/i.test(note)).map(note=>note.replace('No simulated Q1 transfer is provided.','The configured Q1 DC transfer uses declared gate threshold and path resistance; characterize the selected assembly.'))];

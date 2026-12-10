@@ -42,6 +42,15 @@ describe('PCA9685 connected output model',()=>{
   const spec=fixture(carrier);spec.boards!.push({id:'servo',kind:'psu',props:{outputVoltageV:6,internalResistanceOhms:.01}},{id:'servo_load',kind:'resistor',props:{resistanceOhms:100}});spec.wires!.push({from:'servo.V5',to:'p.VIN_SERVO'},{from:'servo.GND',to:'p.GND_TERM'},{id:'servo_current',from:'p.VPLUS15',to:'servo_load.A'},{from:'servo_load.B',to:'p.GND15'});
   const s=run(spec);expect(s.converged).toBe(true);expect(s.pinVoltages['p.VPLUS15']).toBeGreaterThan(5.9);expect(s.pinVoltages['p.VCC_JP3']).toBeLessThan(5.01);expect(s.sourcePower).toHaveLength(2);expect(s.wireStates.servo_current!.currentMa).toBeGreaterThan(59);
  });
+ it.each(['forward','backfeed','negative','below-gate'] as const)('carries servo profileloads onlythrough the actualQ1 conduction direction (%s)',direction=>{
+  const reverse=direction==='negative',backfeed=direction==='backfeed'||direction==='below-gate',volts=direction==='below-gate'?.5:6;
+  const spec:WiringSpecInput={title:'PCAcarrierQ1 profileload',boards:[{id:'s',kind:'psu',props:{outputVoltageV:volts,internalResistanceOhms:.01}},{id:'p',template:carrier,props:{assemblyOverheadMa:0}},{id:'load',kind:'module',pins:{left:[{id:'VIN',role:'power_vcc'},{id:'GND',role:'gnd'}]},powerProfile:{version:1,kind:'load',selectedMode:'on',modes:[{id:'on',loads:[{id:'load',pinId:'VIN',returnPinId:'GND',nominalVoltageV:6,minVoltageV:1,maxVoltageV:12,model:{type:'constant-current',typicalMa:1,peakMa:1}}]}]}}],wires:[
+   {from:reverse?'s.GND':'s.V5',to:backfeed?'p.VPLUS0':'p.VIN_SERVO'},
+   {from:reverse?'s.V5':'s.GND',to:'p.GND_TERM'},
+   {id:'servo_load',from:backfeed?'p.VIN_SERVO':'p.VPLUS15',to:'load.VIN'},{from:'load.GND',to:'p.GND15'},
+  ]};
+  const s=run(spec),conducting=direction==='forward'||direction==='backfeed';expect(s.converged).toBe(true);expect(s.sourcePower).toHaveLength(1);expect(s.sourcePower![0]!.currentMa).toBeCloseTo(conducting?1:0,3);expect(s.wireStates.servo_load!.currentMa).toBeCloseTo(conducting?1:0,2);expect(s.boardStates.p!.active).toBe(false);
+ });
  it.each<Record<string,number|string|boolean>>([{channel0Duty:1.1},{pwmFrequencyHz:1527},{outputResistanceOhms:0},{channel0Duty:'0.5'},{channel0State:'invalid'}])('strictly rejects invaliddevice settings',props=>{
   expect(()=>run(fixture(bare,props))).toThrow(/PCA9685/);
  });
