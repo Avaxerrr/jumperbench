@@ -131,6 +131,12 @@ revision, build identifier and test limitations so that coverage is distinguisha
 Viewer fingerprints can differ with source-byte changes such as checkout line
 endings; compare source revisions and modifications alongside build IDs.
 
+The [software-model completion report](docs/benchmarks/software-models-completion.json)
+records the validated implementation revision and local content fingerprint:
+2,438 tests, 1,744 component stress simulations, 40 complex circuits, production
+MCP/reference checks and 14 native browser flows. It also identifies the physical
+measurements still needed; modeled coverage does not establish hardware accuracy.
+
 Keep full logs and machine paths in ignored `.local-artifacts/`. Private working
 instructions, planning, status and audit notes belong in local `agents_docs/`;
 its local `README.md` indexes those notes and references the public guides.

@@ -1,0 +1,168 @@
+{
+  "recordedOn": "2026-12-10",
+  "implementationCommit": "cceb7311c13c640dee97664c58ae26c3720f2c7b",
+  "implementationWorktreeCleanAtValidation": true,
+  "appVersion": "0.2.0 unreleased batch",
+  "localBuild": "9e95e82e0c51",
+  "scope": "Configured connected DC and timed behavior models; synthetic numerical/browser verification, not physical measurements or compiled-firmware emulation.",
+  "verification": {
+    "productionBuild": true,
+    "coordinatedVersions": true,
+    "typecheck": true,
+    "unitAndIntegration": {
+      "files": 146,
+      "passed": 2438,
+      "failed": 0,
+      "skipped": 0
+    },
+    "productionMcp": [
+      "stdio",
+      "Streamable HTTP"
+    ],
+    "componentStress": {
+      "catalogCases": 200,
+      "graphCases": 72,
+      "renders": 544,
+      "simulationRuns": 1744,
+      "resets": 200,
+      "roundTrips": 272
+    },
+    "complexCircuits": {
+      "cases": 40,
+      "stockCases": 23,
+      "customCases": 17,
+      "renders": 80,
+      "simulationRuns": 268,
+      "roundTrips": 40,
+      "traceChecks": 66,
+      "maxBoards": 145,
+      "maxWires": 290
+    },
+    "productionReferenceCircuits": {
+      "referenceQueries": 26,
+      "complexCircuits": 6,
+      "boards": 217,
+      "wires": 504,
+      "exportedHtml": 6,
+      "exportedSvg": 6,
+      "edits": 6,
+      "historyOperations": 12,
+      "atomicRejections": 6,
+      "targetedReads": 6,
+      "restoredCircuits": 6,
+      "savedLibraryParts": 64,
+      "retainedSafetyErrors": 1,
+      "retainedSafetyDiagnostics": 3
+    },
+    "referenceParity": {
+      "stockCatalogEntries": 190,
+      "extensionCatalogEntries": 10,
+      "savedCustomParts": 120,
+      "queries": 210,
+      "pairedResponses": 1050,
+      "effectivePinChecks": 636,
+      "readableNonPinContentMatches": 1050,
+      "requestedMetadataMatches": 1050,
+      "fullUnfilteredExactMatches": 6
+    },
+    "catalog": {
+      "entries": 190,
+      "explicitProfiles": 114,
+      "counts": {
+        "modeled": 68,
+        "estimated": 99,
+        "reference": 0,
+        "unknown": 23
+      }
+    },
+    "demoBuildAndPackageIsolation": true,
+    "publishedPackageChanged": false
+  },
+  "nativeBrowser": {
+    "passed": 14,
+    "exceptions": 0,
+    "build": "9e95e82e0c51",
+    "checks": [
+      "Strict model JSON and canonical-pin validation",
+      "Power model editing, modes and MCP persistence",
+      "Typed management commands, timed state transitions and exported reports",
+      "Invalid edits clear stale scenario results",
+      "Saved behavior programs execute timed commands",
+      "Dimensionless PWM controls and persisted duty settings",
+      "Timed PWM duty changes integrated source energy",
+      "Native source voltage edits update live current, watts and source rows"
+    ],
+    "sourceVoltageEdit": {
+      "before": {
+        "boardId": "adapter",
+        "pinRef": "adapter.V5",
+        "returnRef": "adapter.GND",
+        "voltageV": 4.999838243092215,
+        "currentMa": 16.175690778474916,
+        "powerMw": 80.87583736265297
+      },
+      "after": {
+        "boardId": "adapter",
+        "pinRef": "adapter.V5",
+        "returnRef": "adapter.GND",
+        "voltageV": 4.499852887810339,
+        "currentMa": 14.711218966123596,
+        "powerMw": 66.19832114792149
+      },
+      "sourceRowBefore": "0.0809 W DC",
+      "sourceRowAfter": "0.0662 W DC"
+    }
+  },
+  "coldProductionInstall": {
+    "passed": true,
+    "tools": 15,
+    "catalogEntries": 190,
+    "build": "9e95e82e0c51",
+    "cases": [
+      "production-only startup",
+      "actual stdio MCP discovery",
+      "matching packaged viewer",
+      "strict device/program schema discovery",
+      "saved program persistence",
+      "installed core executes ADC/controller scenario",
+      "190-entry installed catalog"
+    ],
+    "stderrEmpty": true,
+    "productionDependencyAuditVulnerabilities": 0
+  },
+  "tokens": {
+    "referenceEncoding": "o200k_base",
+    "previousDiscovery": 5343,
+    "discovery": 5489,
+    "budgetsPassed": true,
+    "workflowResponse": 305,
+    "smallReadResponse": 179,
+    "smallEditResponse": 96,
+    "interpretation": "Reference token counts, not billed usage. Simulation, knob changes and program execution do not invoke a model API; optional program/circuit data adds tokens when explicitly sent."
+  },
+  "implemented": [
+    "Semiconductor transfer, avalanche, isolated optocoupling, relay/PIR timing and explicit USB host paths",
+    "Loaded motor bridges, A4988 stepping/current limits and PCA9685 DC/timed PWM",
+    "Profile loads through controlled outputs, switched returns and protected pass-through paths",
+    "CC/CV charging, signed battery SOC and timed external-FET protection",
+    "Configured USB-PD/PoE contracts, inrush/MPS/faults and source/rail sequencing",
+    "Bounded behavior programs with GPIO, reads, arithmetic/branches, modes and typed commands",
+    "Actual VIN-following signal domains and exact selectable source voltage unions",
+    "Live source rows, serialization, validation and export"
+  ],
+  "hardwareStillRequired": [
+    "Matched whole-assembly/workload consumption and rail-capacity measurements where records retain unknown data",
+    "Device transfer/CTR/avalanche, coil/contact, motor winding/current-limit and converter-loss characterization",
+    "Startup, thermal, battery chemistry and fault/protection validation over operating conditions",
+    "Physical USB-PD/PoE electrical/compliance testing and actual sensor calibration"
+  ],
+  "activation": {
+    "installedRuntimeColdTested": true,
+    "existingDesktopConnectionRestart": "Deferred by user; existing connections were not forcibly restarted"
+  },
+  "boundaries": [
+    "Behavior programs execute in timed scenarios; compiled CPU/OS binaries and sensor/protocol packet emulation are outside this selected approach.",
+    "DC and explicit pulse/averaged models do not claim switching-waveform, mechanical-motion or hardware-certification accuracy.",
+    "Saved manual power-profile overrides are preserved; choosing component default restores new functional catalog models."
+  ]
+}

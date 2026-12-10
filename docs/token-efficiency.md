@@ -149,3 +149,18 @@ Recheck the benchmarks after changing MCP schemas, reference output, response
 formatting or serialized circuit metadata. UI styling alone is not evidence of
 a token regression. Assess richer responses together with task completion and
 usability instead of treating the smallest possible response as the goal.
+
+
+## Stateful models and behavior programs
+
+The [software-model validation](benchmarks/software-models-completion.json) measured
+5,485 model-tool-definition tokens (`o200k_base`), compared with 5,343 for the prior
+board-model batch: an increase of 142 reference tokens. The strict full power and
+behavior schemas are returned on demand by `topic:power`; ordinary discovery uses
+compact validated wrappers. Workflow, small read and small edit responses remained
+305, 179 and 96 tokens respectively. All benchmark budgets passed.
+
+Simulation, knob changes, timed scenarios and saved program execution happen in
+local software and do not call a model API. Sending program JSON to an assistant
+adds the tokens in that request or explicit circuit read. These measurements do
+not predict host billing, cache behavior or hidden serialization overhead.
