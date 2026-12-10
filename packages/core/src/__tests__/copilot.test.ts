@@ -14,7 +14,15 @@ import {
   runSafetyChecks,
   simulateDiagram,
   updateBoardInSpec,
+  type PowerProfileInput,
 } from "../index.js";
+
+const configuredLoad = (volts: number, typicalMa: number, peakMa: number): PowerProfileInput => ({
+  version: 1, kind: "load", selectedMode: "test",
+  evidence: { basis: "configured", conditions: "Synthetic overload fixture, not a manufacturer rating" },
+  modes: [{ id: "test", loads: [{ id: "supply", pinId: "VCC", returnPinId: "GND", nominalVoltageV: volts,
+    minVoltageV: volts * 0.9, maxVoltageV: volts * 1.1, model: { type: "constant-current", typicalMa, peakMa } }] }],
+});
 
 describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map", () => {
   it("flags Arduino Uno 3.3V regulator overload (50 mA limit vs 65 mA ST7789 TFT)", () => {
@@ -41,12 +49,12 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(issues.some((i) => i.ruleId === "power-budget-limit")).toBe(true);
   });
 
-  it("flags SG90 servo + relay exceeding ESP32-S3 5V USB rail (500 mA limit)", () => {
+  it("flags an explicitly configured servo + relay exceeding ESP32-S3 5V USB rail (500 mA limit)", () => {
     const diagram = normalizeWiringSpec({
       title: "Servo + Relay on USB",
       boards: [
         { id: "mcu", template: "espressif/esp32-s3-devkitc-1-n16r8" },
-        { id: "servo1", name: "SG90 Servo", kind: "servo" },
+        { id: "servo1", name: "Configured servo fixture", kind: "servo", powerProfile: configuredLoad(5, 200, 600) },
         { id: "relay1", template: "songle/relay-1ch-5v" },
       ],
       wires: [
@@ -210,12 +218,12 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(usbOff.rails.some((r) => r.sourceBoardId === "esp" && r.railLabel === "5V (USB)")).toBe(false);
   });
 
-  it("tracks batteries dynamically as active power sources with realistic current limits", () => {
+  it("checks a battery rating against an explicitly configured load", () => {
     const diagram = normalizeWiringSpec({
       title: "9V Battery Power Budget",
       boards: [
-        { id: "bat", name: "9V Alkaline Battery", kind: "battery", props: { nominalVoltageV: 9 } },
-        { id: "servo1", name: "SG90 Servo", kind: "servo" },
+        { id: "bat", name: "9V Battery Fixture", kind: "battery", props: { nominalVoltageV: 9, maxCurrentMa: 200 } },
+        { id: "servo1", name: "Configured 9V load", kind: "module", pins: { left: ["VCC", "GND"] }, powerProfile: configuredLoad(9, 100, 300) },
       ],
       wires: [
         { from: "bat.POS", to: "servo1.VCC" },

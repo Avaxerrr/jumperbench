@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { useDialogKeyboard } from "./useDialogKeyboard.js";
-import type { NormalizedWire, ThemeMode } from "@jumperbench/core";
+import type { NormalizedWire, ThemeMode, WireElectricalInput } from "@jumperbench/core";
+import { WireElectricalEditor } from "./WireElectricalEditor.js";
 import {
   DUPONT_PRESETS,
   SEMANTIC_PRESETS,
@@ -18,6 +19,7 @@ interface ColorPopoverProps {
   onToggleWired: () => void;
   onSelectColor: (colorKey: string | null) => void;
   onUpdateNote: (note: string) => void;
+  onUpdateElectrical?: (electrical: WireElectricalInput | null) => void;
   onBreakWire: () => void;
   onClose: () => void;
   allowDisconnect?: boolean;
@@ -33,6 +35,7 @@ export function ColorPopover({
   onToggleWired,
   onSelectColor,
   onUpdateNote,
+  onUpdateElectrical,
   onBreakWire,
   onClose,
   allowDisconnect = true,
@@ -61,7 +64,7 @@ export function ColorPopover({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={dialog} class="jb-popover" role="dialog" tabIndex={-1} aria-label="Wire actions and jumper color">
+      <div ref={dialog} class="jb-popover jb-wire-actions" role="dialog" tabIndex={-1} aria-label="Wire actions and jumper color">
         <div class="jb-modal-header">
           <div>
             <div style={{ fontWeight: 700, fontSize: "13.5px" }}>
@@ -207,6 +210,7 @@ export function ColorPopover({
             }}
           />
         </div>
+        {onUpdateElectrical && <WireElectricalEditor key={wire.id} value={wire.electrical} onApply={onUpdateElectrical} />}
       </div>
     </div>
   );

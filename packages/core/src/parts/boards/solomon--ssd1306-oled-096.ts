@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { estimatedSupplyProfile } from "./powerProfileHelpers.js";
 export const board: BoardDatabaseEntry = {
     id: "solomon/ssd1306-oled-096",
     manufacturer: "Solomon Systech",
@@ -14,6 +15,7 @@ export const board: BoardDatabaseEntry = {
         i2cAddrHint: "Move the rear address resistor jumper from 0x78 (0x3C) to 0x7A (0x3D) on one OLED",
     },
     spec: {
+        powerProfile: estimatedSupplyProfile({ nominalVoltageV: 3.3, minVoltageV: 3, maxVoltageV: 3.6, typicalMa: 15, peakMa: 25, conditions: "Generic OLED15/25mA scenario; lit-pixel fraction, charge-pump mode, bus activity and exact carrier population are unspecified." }),
         name: '0.96" OLED (SSD1306)',
         subtitle: "128×64 · I2C 0x3C",
         kind: "display",

@@ -1238,6 +1238,13 @@
 .jb-power-load-current { color: var(--jb-text-subtle); font: 10px var(--jb-mono); flex-shrink: 0; }
 .jb-power-more { align-self: flex-start; border: 0; border-radius: 4px; padding: 3px 0; background: transparent; color: var(--jb-text-muted); font-family: inherit; font-size: 11px; cursor: pointer; text-align: left; }
 .jb-power-more:hover { color: var(--jb-text); text-decoration: underline; }
+.jb-power-accounting .jb-power-live { color: var(--jb-text-muted); }
+.jb-power-accounting .jb-power-live.jb-insp-warning-text { color: var(--jb-warn-text); }
+.jb-power-coverage, .jb-power-checks > summary { color: var(--jb-warn-text); }
+.jb-power-data-item { border-bottom: 1px solid var(--jb-border); padding: 3px 0 6px; min-width: 0; }
+.jb-power-data-item > p, .jb-power-accounting .jb-power-detail-body > p { overflow-wrap: anywhere; }
+.jb-power-data-item > p { padding: 0 5px; }
+.jb-power-scope { color: var(--jb-text-subtle); font-size: 10.5px; padding-top: 3px; }
 
 .jb-insp-mini-pill {
   display: inline-flex;

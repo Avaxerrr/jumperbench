@@ -1,0 +1,45 @@
+{
+  "id": "power-profile-dc-bench",
+  "title": "Power profiles · DC reference bench",
+  "description": "Configured software reference: 12V source → 5V converter → selectable board mode + switched resistive load. Values are synthetic test conditions, not a manufacturer or hardware validation claim.",
+  "boards": [
+    { "id": "source", "name": "12V configured source", "kind": "psu", "voltage": "12V", "props": { "outputVoltageV": 12, "maxCurrentA": 2, "internalResistanceOhms": 0.05 } },
+    {
+      "id": "converter", "name": "5V DC converter reference", "kind": "module", "voltage": "5V", "subtitle": "90% conversion path · 1mA Iq · configured DC model",
+      "pins": { "left": [ { "id": "IN", "role": "power_vin", "voltage": "8V-14V" }, { "id": "GND", "role": "gnd" } ], "right": [ { "id": "OUT", "role": "power_5v", "voltage": "5V" } ] },
+      "powerProfile": {
+        "version": 1, "kind": "converter", "label": "Configured 5V conversion",
+        "evidence": { "basis": "configured", "conditions": "Synthetic steady-state DC reference; no transient, thermal or protection model." },
+        "input": { "pinId": "IN", "returnPinId": "GND", "minVoltageV": 8, "maxVoltageV": 14 },
+        "output": { "pinId": "OUT", "returnPinId": "GND", "voltageV": 5, "maxCurrentMa": 500 },
+        "efficiency": 0.9, "quiescentMa": 1, "outputResistanceOhms": 0.05, "enabled": true
+      }
+    },
+    {
+      "id": "board", "name": "Custom board · idle / active", "kind": "module", "voltage": "5V", "subtitle": "Edit Power Profile to switch the selected operating mode",
+      "pins": { "left": [ { "id": "VCC", "role": "power_vcc", "voltage": "4.5V-5.5V" }, { "id": "GND", "role": "gnd" } ] },
+      "powerProfile": {
+        "version": 1, "kind": "load", "selectedMode": "idle", "evidence": { "basis": "configured", "conditions": "Synthetic black-box supply load. External branches are modeled separately." },
+        "modes": [
+          { "id": "idle", "label": "Idle", "loads": [ { "id": "main", "pinId": "VCC", "returnPinId": "GND", "nominalVoltageV": 5, "minVoltageV": 4.5, "maxVoltageV": 5.5, "model": { "type": "constant-current", "typicalMa": 20, "peakMa": 40 } } ] },
+          { "id": "active", "label": "Active", "loads": [ { "id": "main", "pinId": "VCC", "returnPinId": "GND", "nominalVoltageV": 5, "minVoltageV": 4.5, "maxVoltageV": 5.5, "model": { "type": "constant-current", "typicalMa": 100, "peakMa": 180 } } ] }
+        ]
+      }
+    },
+    { "id": "switch", "name": "External load switch", "kind": "button" },
+    {
+      "id": "load", "name": "100Ω external load", "kind": "resistor", "value": "100Ω", "props": { "resistanceOhms": 100 },
+      "powerProfile": { "version": 1, "kind": "load", "selectedMode": "resistive", "evidence": { "basis": "configured", "conditions": "Ideal resistance within the stated DC voltage range." },
+        "modes": [ { "id": "resistive", "loads": [ { "id": "resistance", "pinId": "A", "returnPinId": "B", "nominalVoltageV": 5, "minVoltageV": 0, "maxVoltageV": 6, "model": { "type": "resistance", "resistanceOhms": 100 } } ] } ] }
+    }
+  ],
+  "wires": [
+    { "id": "input", "from": "source.V5", "to": "converter.IN", "groups": ["Input power"] },
+    { "id": "input-return", "from": "source.GND", "to": "converter.GND", "groups": ["Input power"] },
+    { "id": "board-power", "from": "converter.OUT", "to": "board.VCC", "groups": ["Board supply"] },
+    { "id": "board-return", "from": "board.GND", "to": "converter.GND", "groups": ["Board supply"] },
+    { "id": "switch-feed", "from": "converter.OUT", "to": "switch.A", "groups": ["Switched external load"] },
+    { "id": "load-feed", "from": "switch.B", "to": "load.A", "groups": ["Switched external load"] },
+    { "id": "load-return", "from": "load.B", "to": "converter.GND", "groups": ["Switched external load"] }
+  ]
+}

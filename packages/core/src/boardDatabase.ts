@@ -4,7 +4,7 @@ import type {
   BoardVisual,
   PinProfileEntry,
 } from "./database/types.js";
-import { BUILTIN_BOARDS } from "./parts/builtins.js";
+import { BUILTIN_BOARDS } from "./parts/boards/index.js";
 
 const DB_BY_ID = new Map<string, BoardDatabaseEntry>(
   BUILTIN_BOARDS.map((entry) => [entry.id.toLowerCase(), entry]),

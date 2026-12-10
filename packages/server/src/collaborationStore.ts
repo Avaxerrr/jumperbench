@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { normalizeWiringSpec } from "@jumperbench/core";
+import { normalizeWiringSpec, SavedLibraryItemSchema } from "@jumperbench/core";
 import type { PersistedDiagramState, SavedLibraryItem, WiringSpecInput } from "@jumperbench/core";
 
 export interface SavedDiagramState extends PersistedDiagramState { updatedAt: string; viewRevision?: number }
@@ -319,7 +319,17 @@ export class DiagramStateStore {
     });
   }
   async saveUserLibrary(items: SavedLibraryItem[]): Promise<SavedLibraryItem[]> {
-    return this.transact((data) => { data.userLibrary = clone(items); return items; });
+    if (!Array.isArray(items)) throw new Error("Library items must be an array.");
+    const stable = clone(items), ids = new Set<string>();
+    for (const item of stable) {
+      SavedLibraryItemSchema.parse(item);
+      if (ids.has(item.id)) throw new Error(`Duplicate library item ID: ${item.id}`);
+      ids.add(item.id);
+      // Validate effective pins, profile inheritance and every operating mode,
+      // while retaining omitted raw fields instead of materializing schema defaults.
+      normalizeWiringSpec({ title: item.label, boards: [{ ...item.spec, id: "library-validation" }], wires: [] });
+    }
+    return this.transact((data) => { data.userLibrary = clone(stable); return clone(stable); });
   }
   async manageCircuit(id: string, expectedRevision: number, action: "rename" | "delete" | "clear-history", title?: string) {
     return this.transact((data) => {

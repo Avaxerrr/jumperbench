@@ -1,6 +1,12 @@
 import { PART_ICONS } from "../iconCatalog.js";
 import { getPartSimulation } from "../registry.js";
 import type { ComponentDefinition } from "../types.js";
+import type { NormalizedBoard } from "../../schema.js";
+const busConnections = (board: NormalizedBoard) => {
+    if (getPartSimulation(board)) return [];
+    const pins = board.pins.filter(pin => pin.role !== "gnd");
+    return pins.slice(1).map(pin => [pins[0]!.id, pin.id] as const);
+};
 export const definition: ComponentDefinition = {
     icon: PART_ICONS.rail,
     kind: "rail", label: "Breadboard Power Rail", category: "power",
@@ -32,10 +38,6 @@ export const definition: ComponentDefinition = {
                 },
             },
         }],
-    power: { connections: board => {
-        if (getPartSimulation(board)) return [];
-        const pins = board.pins.filter(pin => pin.role !== "gnd");
-        return pins.slice(1).map(pin => [pins[0]!.id, pin.id] as const);
-    } },
+    power: { connections: busConnections, shortConnections: busConnections },
     trace: "role-bus",
 };

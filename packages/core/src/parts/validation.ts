@@ -79,7 +79,7 @@ export function validatePartCatalog(): string[] {
       if (!Number.isFinite(load.typicalMa) || load.typicalMa < 0 || !Number.isFinite(load.peakMa) || load.peakMa < load.typicalMa) fail(context, "invalid input load ratings");
     }
     const sourcePins = new Set<string>();
-    const sharedRails = new Map<string, { voltageV: number; maxCurrentMa: number }>();
+    const sharedRails = new Map<string, { voltageV: number; maxCurrentMa?: number }>();
     for (const source of getPartPowerSources(board)) {
       if (sourcePins.has(source.pinId)) fail(context, `duplicate power source terminal ${source.pinId}`);
       sourcePins.add(source.pinId);
@@ -90,7 +90,7 @@ export function validatePartCatalog(): string[] {
         sharedRails.set(source.railId, source);
       }
       if (!pins.has(source.pinId)) fail(context, `power source references missing terminal ${source.pinId}`);
-      if (!Number.isFinite(source.voltageV) || !Number.isFinite(source.maxCurrentMa) || source.maxCurrentMa <= 0) fail(context, "invalid power source ratings");
+      if (!Number.isFinite(source.voltageV) || source.maxCurrentMa !== undefined && (!Number.isFinite(source.maxCurrentMa) || source.maxCurrentMa <= 0)) fail(context, "invalid power source ratings");
     }
   };
 

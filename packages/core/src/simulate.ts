@@ -4,10 +4,15 @@ import { getPartBonds, getPartDefinition, getPartSimulation, hasPartControl, isP
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
+import { buildPowerAvailability } from "./powerAccounting.js";
+import { getPowerProfileConverters } from "./powerProfiles.js";
+import { wireResistanceOhms } from "./powerPhysics.js";
+import { getUnmodeledPoweredLoads } from "./powerCoverage.js";
 import type {
   NormalizedBoard,
   NormalizedDiagram,
   NormalizedPin,
+  NormalizedWire,
 } from "./schema.js";
 
 export type GpioDriveMode = "high" | "low";
@@ -24,6 +29,11 @@ export interface SimulationInputState {
   mcuUsbPower?: Record<string, boolean>;
   /** When true, MCUs do not auto-supply invisible USB power and must be wired to a visible PSU/Battery/USB Power block. */
   requireExplicitPowerSource?: boolean;
+  /** Explicit DC profile scenario; does not execute firmware or simulate a transient peak. */
+  powerProfileScenario?: "typical" | "peak";
+  timeMs?: number;
+  batterySoc?: Record<string, number>;
+  temperaturesC?: Record<string, number>;
 }
 
 export const DEFAULT_SIMULATION_INPUT: SimulationInputState = {
@@ -68,6 +78,12 @@ export interface SimulatedBoardState {
   brightness?: number;
   /** Current through primary branch in mA. */
   currentMa?: number;
+  /** Boundary input power for an explicitly modeled part. */
+  powerMw?: number;
+  powerLossMw?: number;
+  temperatureC?: number;
+  rippleMv?: number;
+  powerStages?: Record<string, {inputMa:number;outputMa:number;inputVoltageV:number;outputVoltageV:number;powerLossMw:number;temperatureC?:number;rippleMv?:number}>;
   /** Voltage across primary terminals in Volts. */
   voltageV?: number;
   /** Short human-readable readout (e.g. "14.2 mA", "CLOSED", "SCREEN ON", "COIL ON · NO"). */
@@ -78,6 +94,8 @@ export interface SimulationAlert {
   severity: "error" | "warning";
   boardId?: string;
   message: string;
+  /** Stable diagnostic category for profile applicability; separate from hardware measurement. */
+  code?: "profile-range" | "profile-overload" | "profile-backfeed" | "profile-nonconvergent" | "profile-unknown" | "profile-thermal" | "power-legacy-boundary" | "power-legacy-estimate";
 }
 
 export interface PsuChannelState { voltageV: number; currentMa: number; enabled: boolean; currentLimited: boolean; }
@@ -91,6 +109,13 @@ export interface SimulationResult {
   wireStates: Record<string, SimulatedWireState>;
   boardStates: Record<string, SimulatedBoardState>;
   totalCurrentMa: number;
+  /** Delivered primary-source terminal power; unlike summed mA this spans voltage domains. */
+  totalInputPowerMw?: number;
+  sourcePower?: Array<{ boardId: string; pinRef: string; returnRef: string; voltageV: number; currentMa: number; powerMw: number }>;
+  converged?: boolean;
+  profileValidity?: { valid: boolean; issues: SimulationAlert[] };
+  /** Whether source-terminal watts are supported, including legacy supply boundaries. */
+  powerValidity?: { valid: boolean; estimated?: boolean; issues: SimulationAlert[] };
   shortCircuit: boolean;
   alerts: SimulationAlert[];
 }
@@ -134,6 +159,14 @@ function readStringProp(
   const props = resolveComponentProps(board);
   const raw = props[key];
   return typeof raw === "string" && raw.trim() ? raw.trim() : fallback;
+}
+
+function sourceResistance(board: NormalizedBoard): number {
+  const raw = board.props?.internalResistanceOhms;
+  const value = raw === undefined ? readNumericProp(board, "internalResistanceOhms", SOURCE_INTERNAL_OHMS) :
+    typeof raw === "number" || typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  if (!Number.isFinite(value) || value < 0.001 || value > 1000000) throw new Error(`${board.name}: DC source resistance must be within 0.001–1000000Ω.`);
+  return value;
 }
 
 function findPinByPattern(
@@ -288,11 +321,18 @@ export function simulateDiagram(
   diagram: NormalizedDiagram,
   input: SimulationInputState = DEFAULT_SIMULATION_INPUT,
 ): SimulationResult {
+  if(input.timeMs!==undefined&&(!Number.isFinite(input.timeMs)||input.timeMs<0))throw new Error("Power scenario time must be finite and nonnegative.");
+  if(Object.values(input.batterySoc??{}).some(soc=>!Number.isFinite(soc)||soc<0||soc>1))throw new Error("Battery SOC must be between 0 and 1.");
+  if(Object.values(input.temperaturesC??{}).some(temperature=>!Number.isFinite(temperature)||temperature< -273.15))throw new Error("Power scenario temperature must be finite and above absolute zero.");
   const pinVoltages: Record<string, number | null> = {};
   const pinIslandIds: Record<string, number> = {};
   const wireStates: Record<string, SimulatedWireState> = {};
   const boardStates: Record<string, SimulatedBoardState> = {};
   const alerts: SimulationAlert[] = [];
+  const cableDisconnected=(wire:NormalizedWire)=>{
+    const a=diagram.pinMap.get(wire.fromRef)!,b=diagram.pinMap.get(wire.toRef)!;
+    return a.role==="usb_power"&&b.role==="usb_power"&&[a,b].some(pin=>hasPartControl(diagram.boardMap.get(pin.boardId)!,"usbPower")&&input.mcuUsbPower?.[pin.boardId]===false);
+  };
 
   for (const board of diagram.boards) {
     for (const pin of board.pins) {
@@ -329,11 +369,22 @@ export function simulateDiagram(
   }
 
   const nodeIndexByRef = new Map<string, number>();
+  const wireResistances=new Map(diagram.wires.map(wire=>[wire.id,wireResistanceOhms(wire)]));
   const refByNodeIndex: string[] = [];
+  const bundledReturns = new Map<string, string>();
   for (const board of diagram.boards) {
     for (const pin of board.pins) {
       nodeIndexByRef.set(pin.ref, refByNodeIndex.length);
       refByNodeIndex.push(pin.ref);
+    }
+    // A one-port USB/barrel supply includes a return inside the cable. It is a
+    // local solver node, never a global ground or a new user-visible terminal.
+    if (!getPartSimulation(board) && board.kind === "psu" && !board.pins.some(pin => pin.role === "gnd") &&
+      board.pins.some(pin => pin.role === "usb_power" || pin.role === "barrel_power")) {
+      const ref = `${board.id}.$RETURN`;
+      if (diagram.pinMap.has(ref)) throw new Error(`Reserved bundled return terminal on ${board.id}`);
+      bundledReturns.set(board.id, ref);
+      nodeIndexByRef.set(ref, refByNodeIndex.length); refByNodeIndex.push(ref);
     }
   }
 
@@ -354,6 +405,7 @@ export function simulateDiagram(
   // Helper: find primary GND / negative terminal pin on a board
   const findGndPin = (board: NormalizedBoard): NormalizedPin | undefined =>
     board.pins.find((p) => p.role === "gnd" || /^gnd$|^neg$|^-$|vss/i.test(p.id) || /^gnd$|^-$/i.test(p.label));
+  const cableReturnRef = (board: NormalizedBoard, pinId: string) => getPartCableReturn(board, pinId)?.ref ?? bundledReturns.get(board.id);
 
   // Build structural connectivity graph to assign EXACTLY ONE reference ground node per isolated island
   // (No global ground shortcut! Series batteries stack cleanly and missing common ground stays truly open.)
@@ -366,20 +418,26 @@ export function simulateDiagram(
 
   for (const wire of diagram.wires) {
     const a = nodeIndexByRef.get(wire.fromRef);
+    if(cableDisconnected(wire))continue;
     const b = nodeIndexByRef.get(wire.toRef);
     if (a !== undefined && b !== undefined) addStructEdge(a, b);
     const fp = diagram.pinMap.get(wire.fromRef)!;
     const tp = diagram.pinMap.get(wire.toRef)!;
     if (fp.role === tp.role && (fp.role === "usb_power" || fp.role === "barrel_power")) {
-      const fg = getPartCableReturn(diagram.boardMap.get(fp.boardId)!, fp.id);
-      const tg = getPartCableReturn(diagram.boardMap.get(tp.boardId)!, tp.id);
-      if (fg && tg) addStructEdge(nodeIndexByRef.get(fg.ref)!, nodeIndexByRef.get(tg.ref)!);
+      const fg = cableReturnRef(diagram.boardMap.get(fp.boardId)!, fp.id);
+      const tg = cableReturnRef(diagram.boardMap.get(tp.boardId)!, tp.id);
+      if (fg && tg) addStructEdge(nodeIndexByRef.get(fg)!, nodeIndexByRef.get(tg)!);
     }
   }
 
   const preferredRefPriority = new Int32Array(N); // Higher = better 0V reference anchor
   for (const board of diagram.boards) {
     const model = getPartSimulation(board);
+    const bundledReturn = bundledReturns.get(board.id);
+    if (bundledReturn) {
+      const index = nodeIndexByRef.get(bundledReturn)!; preferredRefPriority[index] = 100;
+      for (const pin of board.pins) addStructEdge(index, nodeIndexByRef.get(pin.ref)!);
+    }
     if (model) {
       for (const [a, b] of model.connections(board, input)) {
         const ai = nodeIndexByRef.get(board.id + "." + a), bi = nodeIndexByRef.get(board.id + "." + b);
@@ -512,35 +570,21 @@ export function simulateDiagram(
   // Shared sources are replaced when a part supplies its own model.
   for (const board of diagram.boards) {
     if (getPartSimulation(board)) continue;
-    if (
-      board.kind === "psu" &&
-      board.pins.some((p) => p.role === "usb_power" || p.role === "barrel_power") &&
-      !findGndPin(board)
-    ) {
-      const outV = readNumericProp(board, "outputVoltageV", board.voltage?.min ?? 5);
-      const isBarrel = board.pins.some((p) => p.role === "barrel_power");
-      boardStates[board.id] = {
-        boardId: board.id,
-        status: "powered",
-        active: true,
-        voltageV: outV,
-        detail: isBarrel ? `${outV.toFixed(1)}V DC` : `${outV.toFixed(1)}V USB`,
-      };
-      continue;
-    }
     const gndPin = findGndPin(board);
-    if (!gndPin) continue;
-    const negIdx = nodeIndexByRef.get(gndPin.ref)!;
+    const returnRef = gndPin?.ref ?? bundledReturns.get(board.id);
+    if (!returnRef) continue;
+    const negIdx = nodeIndexByRef.get(returnRef)!;
 
     if (board.kind === "psu") {
       const outV = readNumericProp(board, "outputVoltageV", board.voltage?.min ?? 5);
       for (const pin of board.pins) {
-        if (pin.ref === gndPin.ref || pin.role === "gnd") continue;
+        if (pin.ref === returnRef || pin.role === "gnd") continue;
         if (
           pin.role === "power_5v" ||
           pin.role === "power_3v3" ||
           pin.role === "power_vin" ||
           pin.role === "power_vcc" ||
+          pin.role === "usb_power" || pin.role === "barrel_power" ||
           /\+|vout|vcc|3v3|5v/i.test(pin.label)
         ) {
           const channel = getPsuChannel(board, pin.id);
@@ -551,7 +595,7 @@ export function simulateDiagram(
             posIdx,
             negIdx,
             voltageV: pinV,
-            resistanceOhms: SOURCE_INTERNAL_OHMS,
+            resistanceOhms: sourceResistance(board),
             boardId: board.id,
             isPrimarySource: true,
           });
@@ -569,13 +613,13 @@ export function simulateDiagram(
     } else if (board.kind === "battery") {
       const nomV = readNumericProp(board, "nominalVoltageV", board.voltage?.min ?? 9);
       for (const pin of board.pins) {
-        if (pin.ref === gndPin.ref || pin.role === "gnd") continue;
+        if (pin.ref === returnRef || pin.role === "gnd") continue;
         const posIdx = nodeIndexByRef.get(pin.ref)!;
         primarySources.push({
           posIdx,
           negIdx,
           voltageV: nomV,
-          resistanceOhms: SOURCE_INTERNAL_OHMS,
+          resistanceOhms: sourceResistance(board),
           boardId: board.id,
           isPrimarySource: true,
         });
@@ -636,10 +680,22 @@ export function simulateDiagram(
 
   // Dynamic runtime state evaluated each iteration
   const mcuPoweredMap = new Map<string, boolean>();
+  const legacyInputCurrents=new Map<string,number>();
+  const legacyBoundaries=new Map<string,{pinId:string;known:boolean;implicit:boolean}>();
   const modelStates = new Map<string, Record<string, string | number | boolean>>();
   const modelState = (id: string) => { const state = modelStates.get(id) ?? {}; modelStates.set(id, state); return state; };
   const mcuUsbSources: FloatingSourceBranch[] = [];
   const modelSources: FloatingSourceBranch[] = [];
+  const supplyAvailability = diagram.boards.some(board => board.powerProfile) ? buildPowerAvailability(diagram, input) : null;
+  // Keep each regulated output/return pair on the solved Thevenin constraint.
+  // Independently damping these stiff nodes invents a huge startup branch current
+  // (Vset - partially blended Vout)/R and can falsely collapse a valid converter.
+  const regulatedNodes = new Set<number>();
+  for (const board of diagram.boards) for(const stage of getPowerProfileConverters(board)) {
+    regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${stage.output.pinId}`)!);
+    regulatedNodes.add(nodeIndexByRef.get(`${board.id}.${stage.output.returnPinId}`)!);
+  }
+  let lastDelta = 0;
 
   for (let iter = 0; iter < MAX_ITERS; iter++) {
     const isFinalPass = iter === MAX_ITERS - 1;
@@ -668,28 +724,27 @@ export function simulateDiagram(
 
     // 3. Wires (skip 1-cord USB & DC Barrel power cables since they bundle +V and GND internally)
     for (const wire of diagram.wires) {
+      if(cableDisconnected(wire))continue;
       const fp = diagram.pinMap.get(wire.fromRef);
       const tp = diagram.pinMap.get(wire.toRef);
       if (
         (fp?.role === "usb_power" && tp?.role === "usb_power") ||
         (fp?.role === "barrel_power" && tp?.role === "barrel_power")
       ) {
-        const fg = getPartCableReturn(diagram.boardMap.get(wire.fromBoardId)!, fp.id);
-        const tg = getPartCableReturn(diagram.boardMap.get(wire.toBoardId)!, tp.id);
+        const fg = cableReturnRef(diagram.boardMap.get(wire.fromBoardId)!, fp.id);
+        const tg = cableReturnRef(diagram.boardMap.get(wire.toBoardId)!, tp.id);
         if (fg && tg) {
-          const a = nodeIndexByRef.get(fg.ref)!;
-          const b = nodeIndexByRef.get(tg.ref)!;
-          stampResistor(a, b, WIRE_RESISTANCE_OHMS);
+          const a = nodeIndexByRef.get(fg)!;
+          const b = nodeIndexByRef.get(tg)!;
+          stampResistor(a, b, wireResistances.get(wire.id)!);
           if (isFinalPass) addAdj(a, b);
         }
-        // Explicit models use the cable's physical positive conductor as well.
-        // Shared legacy USB/barrel blocks retain their virtual regulated source.
-        if (!getPartSimulation(diagram.boardMap.get(wire.fromBoardId)!) && !getPartSimulation(diagram.boardMap.get(wire.toBoardId)!)) continue;
+        // Both conductors are physical for every receiver, including legacy MCUs.
       }
       const a = nodeIndexByRef.get(wire.fromRef);
       const b = nodeIndexByRef.get(wire.toRef);
       if (a === undefined || b === undefined) continue;
-      stampResistor(a, b, WIRE_RESISTANCE_OHMS);
+      stampResistor(a, b, wireResistances.get(wire.id)!);
       if (isFinalPass) addAdj(a, b);
     }
 
@@ -724,6 +779,12 @@ export function simulateDiagram(
           numberProp: (key, fallback) => readNumericProp(board, key, fallback),
           stringProp: (key, fallback) => readStringProp(board, key, fallback),
           resistor: (a, b, ohms, conducting = ohms < OPEN_RESISTANCE_OHMS) => { stampResistor(index(a), index(b), ohms); if (isFinalPass && conducting) addAdj(index(a), index(b)); },
+          current: (a, b, amps) => {
+            if (!Number.isFinite(amps) || amps < 0) throw new Error(`Invalid current sink in ${board.kind}`);
+            const ai = index(a), bi = index(b); I[ai] = I[ai]! - amps; I[bi] = I[bi]! + amps;
+            if (isFinalPass && amps > 0) addAdj(ai, bi);
+          },
+          supplyConnected: (positive, negative) => supplyAvailability?.hasClosedSupplyPath(`${board.id}.${positive}`, `${board.id}.${negative}`) ?? false,
           diode: (a, b, vf, ohms) => { stampDiodeOn(index(a), index(b), vf, ohms); if (isFinalPass) addAdj(index(a), index(b)); },
           source: (a, b, volts, ohms = SOURCE_INTERNAL_OHMS, options = {}) => {
             const config = typeof options === "boolean" ? { driving: options } : options;
@@ -756,114 +817,51 @@ export function simulateDiagram(
         continue;
       }
 
-      // Shared MCU model: USB, external 5V/VIN, or the logic supply rail.
+      // Shared legacy boards retain their controls, but all outputs draw energy
+      // from one actual supplied boundary. Missing own current remains unknown.
       if (board.kind === "mcu") {
-        const gndPin = findGndPin(board);
-        if (!gndPin) continue;
-        const gIdx = nodeIndexByRef.get(gndPin.ref)!;
-        const usbOn = isMcuUsbPowered(diagram, board, input);
-        const logicV = getBoardLogicVoltage(board);
-
-        // Detect an externally energized rail; never boost a logic input into 5V.
-        let externalInput: NormalizedPin | undefined;
-        if (!usbOn) {
-          const allowed = getPartDefinition(board)?.power?.inputPins;
-          externalInput = [...board.pins.filter(p => p.role === "power_5v" || p.role === "power_vin"), ...board.pins.filter(p => p.role === "power_3v3")].filter(p => !allowed || allowed.includes(p.id)).find(p => {
-            const supply = p.role === "power_5v" || p.role === "power_vin" || p.role === "power_3v3";
-            const threshold = p.role === "power_3v3" ? logicV * 0.9 : 4.0;
-            return supply && V[nodeIndexByRef.get(p.ref)!]! - V[gIdx]! >= threshold;
-          });
+        const ground=findGndPin(board);if(!ground)continue;
+        const groundIndex=nodeIndexByRef.get(ground.ref)!,usbOn=isMcuUsbPowered(diagram,board,input),logicV=getBoardLogicVoltage(board);
+        const barrel=findWiredBarrelPowerSource(diagram,board),usb=input.mcuUsbPower?.[board.id]===false?null:findWiredUsbPowerSource(diagram,board);
+        const cable=barrel??usb;
+        let boundary:NormalizedPin|undefined;
+        let implicit=false, nominalInput=logicV;
+        if(cable){const wire=diagram.wires.find(w=>w.id===cable.wireId)!;boundary=diagram.pinMap.get(wire.fromBoardId===board.id?wire.fromRef:wire.toRef);nominalInput=resolvePartPowerSource(cable.sourceBoard,cable.sourcePinId)?.voltageV??5;}
+        else if(usbOn){boundary=board.pins.find(p=>p.role==="power_5v")??board.pins.find(p=>p.role==="power_3v3"||p.role==="power_vcc");implicit=true;nominalInput=boundary?.role==="power_5v"?5:logicV;}
+        else{
+          const allowed=getPartDefinition(board)?.power?.inputPins;
+          boundary=[...board.pins.filter(p=>p.role==="power_5v"||p.role==="power_vin"),...board.pins.filter(p=>p.role==="power_3v3"||p.role==="power_vcc")].filter(p=>!allowed||allowed.includes(p.id)).find(p=>V[nodeIndexByRef.get(p.ref)!]!-V[groundIndex]!>=(p.role==="power_3v3"||p.role==="power_vcc"?logicV*.9:4));
         }
-        const extPowered = externalInput !== undefined;
-        const logicPowered = externalInput?.role === "power_3v3";
-        const mcuActive = usbOn || extPowered;
-        mcuPoweredMap.set(board.id, mcuActive);
-
-        if (mcuActive) {
-          // Generic steady-state load estimate on the selected external input rail
-          if (!usbOn && extPowered) {
-            const db = getBoardDatabaseEntry(board.template);
-            const typMa = db?.electrical?.typicalMa ?? 50;
-            const p5 = externalInput;
-            if (p5) {
-              const p5Idx = nodeIndexByRef.get(p5.ref)!;
-              const vIn = Math.max(logicPowered ? logicV * 0.9 : 4.5, V[p5Idx]! - V[gIdx]!);
-              stampResistor(p5Idx, gIdx, (vIn / (typMa / 1000)));
-              if (isFinalPass) addAdj(p5Idx, gIdx);
-            }
-          }
-
-          for (const pin of board.pins) {
-            const idx = nodeIndexByRef.get(pin.ref)!;
-            if (pin.role === "power_3v3" && !logicPowered) {
-              stampFloatingSource(idx, gIdx, 3.3, SOURCE_INTERNAL_OHMS);
-              if (isFinalPass) {
-                addAdj(idx, gIdx);
-                activeSourceNodes.add(idx);
-                activeSourceNodes.add(gIdx);
-                if (usbOn) {
-                  mcuUsbSources.push({
-                    posIdx: idx,
-                    negIdx: gIdx,
-                    voltageV: 3.3,
-                    resistanceOhms: SOURCE_INTERNAL_OHMS,
-                    boardId: board.id,
-                    isPrimarySource: true,
-                  });
-                }
-              }
-            } else if (pin.role === "power_5v" && usbOn) {
-              stampFloatingSource(idx, gIdx, 5.0, SOURCE_INTERNAL_OHMS);
-              if (isFinalPass) {
-                addAdj(idx, gIdx);
-                activeSourceNodes.add(idx);
-                activeSourceNodes.add(gIdx);
-                mcuUsbSources.push({
-                  posIdx: idx,
-                  negIdx: gIdx,
-                  voltageV: 5.0,
-                  resistanceOhms: SOURCE_INTERNAL_OHMS,
-                  boardId: board.id,
-                  isPrimarySource: true,
-                });
-              }
-            } else if (
-              pin.role !== "gnd" &&
-              pin.role !== "power_5v" &&
-              pin.role !== "power_vin"
-            ) {
-              const drive = isPartGpioPin(board, pin) ? input.gpioDrive[pin.ref] : undefined;
-              if (drive === "high") {
-                stampFloatingSource(idx, gIdx, logicV, GPIO_OUTPUT_OHMS);
-                if (isFinalPass) {
-                  addAdj(idx, gIdx);
-                  activeSourceNodes.add(idx);
-                  activeSourceNodes.add(gIdx);
-                  if (usbOn) {
-                    mcuUsbSources.push({
-                      posIdx: idx,
-                      negIdx: gIdx,
-                      voltageV: logicV,
-                      resistanceOhms: GPIO_OUTPUT_OHMS,
-                      boardId: board.id,
-                      isPrimarySource: true,
-                    });
-                  }
-                }
-              } else if (drive === "low") {
-                stampFloatingSource(idx, gIdx, 0, GPIO_OUTPUT_OHMS);
-                if (isFinalPass) {
-                  addAdj(idx, gIdx);
-                  activeSourceNodes.add(idx);
-                  activeSourceNodes.add(gIdx);
-                }
-              }
-            }
-          }
-        }
+        if(!boundary){mcuPoweredMap.set(board.id,false);legacyInputCurrents.set(board.id,0);continue;}
+        const boundaryIndex=nodeIndexByRef.get(boundary.ref)!;
+        if(implicit){stampFloatingSource(boundaryIndex,groundIndex,nominalInput,SOURCE_INTERNAL_OHMS);if(isFinalPass){addAdj(boundaryIndex,groundIndex);activeSourceNodes.add(boundaryIndex);activeSourceNodes.add(groundIndex);mcuUsbSources.push({posIdx:boundaryIndex,negIdx:groundIndex,voltageV:nominalInput,resistanceOhms:SOURCE_INTERNAL_OHMS,boardId:board.id,isPrimarySource:true});}}
+        const vin=V[boundaryIndex]!-V[groundIndex]!,directLogic=boundary.role==="power_3v3"||boundary.role==="power_vcc";
+        const active=vin>=(directLogic?logicV*.9:Math.min(4,nominalInput*.8));
+        const wasActive=mcuPoweredMap.get(board.id)===true;mcuPoweredMap.set(board.id,active);
+        if(!active){legacyInputCurrents.set(board.id,0);continue;}
+        const declared=getPartDefinition(board)?.power?.draw?.(board)??getBoardDatabaseEntry(board.template)?.electrical;
+        const ownMa=typeof declared?.typicalMa==="number"&&Number.isFinite(declared.typicalMa)&&declared.typicalMa>=0?declared.typicalMa:undefined;
+        let demandMa=ownMa??0;
+        const chargeOutput=(pinIndex:number,setVoltage:number,resistance:number)=>{
+          stampFloatingSource(pinIndex,groundIndex,setVoltage,resistance);
+          const outputAmps=wasActive?Math.max(0,(setVoltage-(V[pinIndex]!-V[groundIndex]!))/resistance):0;
+          demandMa+=setVoltage*outputAmps/vin*1000;
+          if(isFinalPass){addAdj(pinIndex,groundIndex);activeSourceNodes.add(pinIndex);activeSourceNodes.add(groundIndex);}
+        };
+        const five=board.pins.find(p=>p.role==="power_5v");
+        if(usb&&five){const fi=nodeIndexByRef.get(five.ref)!;stampResistor(boundaryIndex,fi,WIRE_RESISTANCE_OHMS);if(isFinalPass)addAdj(boundaryIndex,fi);}
+        // Duplicate named contacts already share declared controller buses.
+        const logic=board.pins.find(p=>p.role==="power_3v3");
+        if(logic&&!directLogic)chargeOutput(nodeIndexByRef.get(logic.ref)!,3.3,SOURCE_INTERNAL_OHMS);
+        if(five&&!usb&&boundary.role!=="power_5v"&&!directLogic&&five.ref!==boundary.ref)chargeOutput(nodeIndexByRef.get(five.ref)!,5,SOURCE_INTERNAL_OHMS);
+        for(const pin of board.pins){if(!isPartGpioPin(board,pin))continue;const mode=input.gpioDrive[pin.ref],index=nodeIndexByRef.get(pin.ref)!;
+          if(mode==="high")chargeOutput(index,directLogic?vin:logicV,GPIO_OUTPUT_OHMS);
+          else if(mode==="low"){stampResistor(index,groundIndex,GPIO_OUTPUT_OHMS);if(isFinalPass)addAdj(index,groundIndex);}}
+        I[boundaryIndex]=I[boundaryIndex]!-demandMa/1000;I[groundIndex]=I[groundIndex]!+demandMa/1000;
+        legacyInputCurrents.set(board.id,demandMa);
+        if(isFinalPass){addAdj(boundaryIndex,groundIndex);legacyBoundaries.set(board.id,{pinId:boundary.id,known:ownMa!==undefined,implicit});}
         continue;
       }
-
       // Voltage Regulators (e.g. AMS1117 3.3V, LM7805)
 
       // Active Module: 1-Ch 5V Relay (COM switches from NC to NO when coil energized!)
@@ -896,7 +894,7 @@ export function simulateDiagram(
     let maxDelta = 0;
     for (let i = 0; i < N; i++) {
       const blended =
-        iter === 0 || iter >= MAX_ITERS - 2
+        iter === 0 || iter >= MAX_ITERS - 2 || regulatedNodes.has(i)
           ? nextV[i]!
           : 0.65 * nextV[i]! + 0.35 * V[i]!;
       const delta = Math.abs(blended - V[i]!);
@@ -907,6 +905,7 @@ export function simulateDiagram(
     if (maxDelta < 1e-4 && iter >= 4 && iter < MAX_ITERS - 1) {
       iter = MAX_ITERS - 2;
     }
+    lastDelta = maxDelta;
   }
 
   // BFS from active source terminals to identify truly driven (non-floating) nodes
@@ -936,13 +935,14 @@ export function simulateDiagram(
 
   // Populate wire currents and directions
   for (const wire of diagram.wires) {
+    if(cableDisconnected(wire))continue;
     const a = nodeIndexByRef.get(wire.fromRef);
     const b = nodeIndexByRef.get(wire.toRef);
     if (a === undefined || b === undefined) continue;
     const driven = drivenNodes.has(a) && drivenNodes.has(b);
     const va = V[a]!;
     const vb = V[b]!;
-    const currentAmps = driven ? (va - vb) / WIRE_RESISTANCE_OHMS : 0;
+    const currentAmps = driven ? (va - vb) / wireResistances.get(wire.id)! : 0;
     const currentMa = Math.abs(currentAmps) * 1000;
     const direction: 1 | -1 | 0 =
       currentMa < 0.05 ? 0 : currentAmps > 0 ? 1 : -1;
@@ -957,27 +957,71 @@ export function simulateDiagram(
 
   // Compute total bench supply current & short-circuit detection across primary sources
   let totalCurrentMa = 0;
+  let totalInputPowerMw = 0;
+  const sourcePower: NonNullable<SimulationResult["sourcePower"]> = [];
   let shortCircuit = false;
   const allPrimary = [...primarySources, ...mcuUsbSources, ...modelSources];
+  const copper = Array.from({ length: N }, () => new Map<number,number>());
+  const joinCopper = (a: string, b: string, resistance= WIRE_RESISTANCE_OHMS) => {
+    const ai = nodeIndexByRef.get(a), bi = nodeIndexByRef.get(b);
+    if (ai !== undefined && bi !== undefined) { const prior=copper[ai]!.get(bi), effective=prior===undefined?resistance:1/(1/prior+1/resistance);copper[ai]!.set(bi,effective);copper[bi]!.set(ai,effective); }
+  };
+  for (const wire of diagram.wires) {
+    if(cableDisconnected(wire))continue;
+    joinCopper(wire.fromRef, wire.toRef,wireResistances.get(wire.id)!);
+    const a = diagram.pinMap.get(wire.fromRef)!, b = diagram.pinMap.get(wire.toRef)!;
+    if (a.role === b.role && (a.role === "usb_power" || a.role === "barrel_power")) {
+      const ar = cableReturnRef(diagram.boardMap.get(a.boardId)!, a.id), br = cableReturnRef(diagram.boardMap.get(b.boardId)!, b.id);
+      if (ar && br) joinCopper(ar, br,wireResistances.get(wire.id)!);
+    }
+  }
+  for (const board of diagram.boards) {
+    for (const [a, b] of [...getPartBonds(board), ...getControllerRailConnections(board), ...(getPartDefinition(board)?.power?.shortConnections?.(board, input) ?? [])]) {
+      const connection=board.powerProfile?.kind==="system"?board.powerProfile.connections.find(c=>c.fromPinId===a&&c.toPinId===b||c.fromPinId===b&&c.toPinId===a):undefined;
+      joinCopper(`${board.id}.${a}`, `${board.id}.${b}`,connection?.resistanceOhms??WIRE_RESISTANCE_OHMS);
+    }
+    if (!getPartSimulation(board)) {
+      const grounds = board.pins.filter(pin => pin.role === "gnd");
+      for (const pin of grounds.slice(1)) joinCopper(grounds[0]!.ref, pin.ref);
+    }
+  }
+  const copperShort = (start: number, end: number,source:FloatingSourceBranch) => {
+    const threshold=source.shortCircuitMa??2000,maximumPathResistance=Math.abs(source.voltageV)/(threshold/1000)-source.resistanceOhms;
+    if(maximumPathResistance<=0)return false;
+    const distances=new Map<number,number>([[start,0]]),queue:Array<{node:number;distance:number}>=[{node:start,distance:0}];
+    while(queue.length){queue.sort((a,b)=>a.distance-b.distance);const step=queue.shift()!;if(step.distance!==distances.get(step.node)||step.distance>=maximumPathResistance)continue;
+      if(step.node===end)return true;
+      for(const[next,resistance]of copper[step.node]!){const candidate=step.distance+resistance;if(candidate<(distances.get(next)??Infinity)){distances.set(next,candidate);queue.push({node:next,distance:candidate});}}
+    }return false;
+  };
   const countedBoards = new Set<string>();
   const mcuDrawById = new Map<string, number>();
   const sourceCurrentByPin = new Map<string, number>();
+  const sourceSignedCurrentByPin = new Map<string, number>();
   for (const s of allPrimary) {
     if (s.voltageV === 0) continue;
     const vTerm = V[s.posIdx]! - V[s.negIdx]!;
     const iAmps = (s.voltageV - vTerm) / s.resistanceOhms;
     const iMa = s.voltageV * iAmps > 0 ? Math.abs(iAmps) * 1000 : 0;
+    const powerMw = vTerm * iAmps * 1000;
+    totalInputPowerMw += Math.max(0, powerMw);
+    sourcePower.push({ boardId: s.boardId, pinRef: refByNodeIndex[s.posIdx]!, returnRef: refByNodeIndex[s.negIdx]!,
+      voltageV: vTerm, currentMa: iAmps * 1000, powerMw });
     // Avoid double-counting series batteries' shared current (only add positive supply draw)
     totalCurrentMa += iMa;
     const sourceRef = refByNodeIndex[s.posIdx]!;
     sourceCurrentByPin.set(sourceRef, (sourceCurrentByPin.get(sourceRef) ?? 0) + iMa);
+    sourceSignedCurrentByPin.set(sourceRef,(sourceSignedCurrentByPin.get(sourceRef)??0)+iAmps*1000);
     mcuDrawById.set(s.boardId, (mcuDrawById.get(s.boardId) ?? 0) + iMa);
     if (getPartSimulation(diagram.boardMap.get(s.boardId)!) && !getPartSimulation(diagram.boardMap.get(s.boardId)!)?.readout) {
       const current = (boardStates[s.boardId]?.currentMa ?? 0) + iMa;
       boardStates[s.boardId] = { boardId: s.boardId, status: "powered", active: true,
         voltageV: s.voltageV, currentMa: current, detail: `${s.voltageV.toFixed(1)}V · ${current.toFixed(1)} mA` };
     }
-    if (iMa > (s.shortCircuitMa ?? 2000) && !countedBoards.has(s.boardId)) {
+    const profileCircuit = diagram.boards.some(board => board.powerProfile && board.powerProfile.kind !== "reference");
+    const collapsedSource = Math.abs(vTerm) < Math.max(0.1, Math.abs(s.voltageV) * 0.2);
+    const isShort = iMa > (s.shortCircuitMa ?? 2000) && (!profileCircuit || s.shortCircuitMa !== undefined || collapsedSource || copperShort(s.posIdx, s.negIdx,s));
+    if (isShort && !countedBoards.has(s.boardId)) {
       countedBoards.add(s.boardId);
       shortCircuit = true;
       const b = diagram.boardMap.get(s.boardId);
@@ -989,42 +1033,14 @@ export function simulateDiagram(
     }
   }
 
-  // Animate 1-cord USB and DC Barrel power cables flowing into MCU ports
-  for (const board of diagram.boards) {
-    if (board.kind !== "mcu" || getPartSimulation(board)) continue;
-    const usbLink = findWiredUsbPowerSource(diagram, board);
-    const barrelLink = findWiredBarrelPowerSource(diagram, board);
-    const activeLink = barrelLink ?? (input.mcuUsbPower?.[board.id] === false ? null : usbLink);
-    if (!activeLink) continue;
-    // A visible bench channel also supplies the dev board's own electronics.
-    const idleMa = (isBenchPsu(activeLink.sourceBoard) || getPartDefinition(activeLink.sourceBoard)?.power?.sources) ? getBoardDatabaseEntry(board.template)?.electrical?.typicalMa ?? 0 : 0;
-    const drawMa = (mcuDrawById.get(board.id) ?? 0) + idleMa;
-    mcuDrawById.set(board.id, drawMa);
-    totalCurrentMa += idleMa;
-    const outV = resolvePartPowerSource(activeLink.sourceBoard, activeLink.sourcePinId)?.voltageV ?? 0;
-    const outputRef = `${activeLink.sourceBoard.id}.${activeLink.sourcePinId}`;
-    sourceCurrentByPin.set(outputRef, (sourceCurrentByPin.get(outputRef) ?? 0) + drawMa);
-    const outputModel = getPartSimulation(activeLink.sourceBoard);
-    if (outputModel && !outputModel.readout) {
-      const current = (boardStates[activeLink.sourceBoard.id]?.currentMa ?? 0) + drawMa;
-      boardStates[activeLink.sourceBoard.id] = { boardId: activeLink.sourceBoard.id, active: true, status: "powered",
-        voltageV: outV, currentMa: current, detail: `${outV.toFixed(1)}V · ${current.toFixed(1)} mA` };
-    }
-    const outputStamp = modelSources.find(source => source.boardId === activeLink.sourceBoard.id && refByNodeIndex[source.posIdx] === outputRef);
-    if (outputStamp && sourceCurrentByPin.get(outputRef)! > (outputStamp.shortCircuitMa ?? 2000) && !countedBoards.has(outputStamp.boardId)) {
-      countedBoards.add(outputStamp.boardId);
-      shortCircuit = true;
-      alerts.push({ severity: "error", boardId: outputStamp.boardId, message: `Short circuit on ${activeLink.sourceBoard.name} (${(sourceCurrentByPin.get(outputRef)! / 1000).toFixed(1)}A draw)!` });
-    }
-    wireStates[activeLink.wireId] = {
-      wireId: activeLink.wireId,
-      currentMa: Number(drawMa.toFixed(2)),
-      direction: drawMa >= 0.1 ? (activeLink.fromSourceToMcu ? 1 : -1) : 0,
-      voltageV: outV,
-      energized: drawMa >= 0.1,
-    };
+  const powerNotes:SimulationAlert[]=[];
+  for(const [id,boundary]of legacyBoundaries){
+    mcuDrawById.set(id,legacyInputCurrents.get(id)??0);
+    const board=diagram.boardMap.get(id)!;
+    const note:SimulationAlert={severity:"warning",boardId:id,code:boundary.known?"power-legacy-estimate":"power-legacy-boundary",
+      message:boundary.known?`${board.name}: power is conserved through the selected supply, declared own-current rating and an ideal internal conversion approximation. Regulator/mux/driver losses require a characterized system profile.`:`${board.name}: own-board consumption is unspecified. Known external loads are modeled, but total source demand is incomplete.`};
+    if(boundary.known)powerNotes.push(note);else alerts.push(note);
   }
-
   // Per-channel readouts and independent electronic overload trips.
   const psuChannels: Record<string, PsuChannelState> = {};
   const trips: Array<{ boardId: string; channelId: string; pinId: string; maxCurrentA: number }> = [];
@@ -1034,16 +1050,9 @@ export function simulateDiagram(
       const c = getPsuChannel(board, definition.pinId)!;
       const ref = `${board.id}.${definition.pinId}`;
       let currentMa = 0;
-      if (definition.id === "dc") {
-        for (const source of primarySources) {
-          if (source.boardId === board.id && refByNodeIndex[source.posIdx] === ref) {
-            currentMa += Math.max(0, (source.voltageV - (V[source.posIdx]! - V[source.negIdx]!)) / source.resistanceOhms * 1000);
-          }
-        }
-      } else {
-        for (const mcu of diagram.boards) {
-          const link = findWiredBarrelPowerSource(diagram, mcu) ?? (input.mcuUsbPower?.[mcu.id] === false ? null : findWiredUsbPowerSource(diagram, mcu));
-          if (link?.sourceBoard.id === board.id && link.sourcePinId === definition.pinId) currentMa += mcuDrawById.get(mcu.id) ?? 0;
+      for (const source of primarySources) {
+        if (source.boardId === board.id && refByNodeIndex[source.posIdx] === ref) {
+          currentMa += Math.max(0, (source.voltageV - (V[source.posIdx]! - V[source.negIdx]!)) / source.resistanceOhms * 1000);
         }
       }
       psuChannels[ref] = { voltageV: c.enabled ? c.voltageV : 0, currentMa, enabled: c.enabled, currentLimited: false };
@@ -1080,8 +1089,12 @@ export function simulateDiagram(
     const readout = model?.readout;
     if (readout) {
       boardStates[board.id] = readout({ board, input, alerts, state: modelState(board.id),
-        voltage: id => pinVoltages[board.id + "." + id] ?? null,
+        voltage: id => {
+          const index = nodeIndexByRef.get(board.id + "." + id);
+          return board.powerProfile ? index !== undefined && drivenNodes.has(index) ? V[index]! : null : pinVoltages[board.id + "." + id] ?? null;
+        },
         sourceCurrentMa: id => sourceCurrentByPin.get(board.id + "." + id) ?? 0,
+        sourceSignedCurrentMa: id=>sourceSignedCurrentByPin.get(board.id+"."+id)??0,
         driven: id => drivenNodes.has(nodeIndexByRef.get(board.id + "." + id) ?? -1),
         findPin: (pattern, fallback) => findPinByPattern(board, pattern, fallback),
         numberProp: (key, fallback) => readNumericProp(board, key, fallback),
@@ -1148,6 +1161,11 @@ export function simulateDiagram(
     }
   }
 
+  const converged = Number.isFinite(lastDelta) && lastDelta < 1e-3 && V.every(Number.isFinite);
+  if (!converged && diagram.boards.some(board => board.powerProfile && board.powerProfile.kind !== "reference")) {
+    alerts.push({ severity: "error", code: "profile-nonconvergent", message: "The DC profile solver did not converge to a stable operating point. Displayed numerical results are provisional; check source impedance, voltage validity and constant-power demand." });
+  }
+  for(const unknown of getUnmodeledPoweredLoads(diagram,input))if(!alerts.some(alert=>alert.code==="profile-unknown"&&alert.boardId===unknown.boardId))alerts.push({severity:"warning",code:"profile-unknown",boardId:unknown.boardId,message:unknown.reason});
   return {
     powered: true,
     pinVoltages,
@@ -1156,6 +1174,10 @@ export function simulateDiagram(
     boardStates,
     psuChannels,
     totalCurrentMa: Number(totalCurrentMa.toFixed(1)),
+    totalInputPowerMw, sourcePower, converged,
+    profileValidity: { valid: !alerts.some(alert => alert.code?.startsWith("profile-")), issues: alerts.filter(alert => alert.code?.startsWith("profile-")) },
+    powerValidity: { valid: !alerts.some(alert => alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")), estimated:powerNotes.length>0,
+      issues: [...alerts.filter(alert => alert.code?.startsWith("profile-") || alert.code?.startsWith("power-")),...powerNotes] },
     shortCircuit,
     alerts,
   };

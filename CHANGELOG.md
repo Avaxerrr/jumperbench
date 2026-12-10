@@ -8,9 +8,21 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Composed board power systems retaining own consumption, regulator outputs and
+  supplied GPIO; conserved legacy supply accounting with explicit estimate labels.
+- Configurable wire resistance/copper geometry; battery SOC/OCV, startup envelopes,
+  efficiency curves, first-order thermal scenarios and analytical CCM buck ripple.
+- Cancellable scenario analysis, source-energy plots and recorded-measurement
+  comparison with reproducible reports and explicit synthetic/measurement evidence.
+- Catalog power-support labels, filters and a generated 187-entry coverage inventory,
+  including configured buck/boost/SOC starters and source-linked converter profiles.
+- Shared electrical power profiles for stock instances, custom boards and My
+  Library: explicit supply/return contacts, operating modes, current/resistance/
+  power loads, converter efficiency and evidence. A configured DC reference bench
+  and exportable power-analysis report support inspection and reproduction.
 - Source-linked MCU/SBC header profiles, u-blox GNSS parts and common sensor,
   display, storage, bus, radio, driver and power assemblies. The prepared catalog
-  now has 184 selectable entries across 33 families, with per-part support limits.
+  now has 187 selectable entries across 33 families, with per-part support limits.
 - Exact TDK InvenSense ICM-42688-P LGA-14 wiring reference, with independent
   supplies, reserved-pad requirements, shared bus functions and a 3.3V I/O profile.
 - Static contact/input, RGB LED, bridge/load-cell and winding models; 400/830-point
@@ -48,6 +60,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Changed
 
+- Power Summary separates live source-terminal watts from nominal typical/peak
+  planning, checks per-rail current and counts converter demand upstream once.
+  Missing ratings, unsupported conditions and non-convergence remain visible;
+  generic categories no longer acquire guessed consumption in the new analysis.
 - Discovered palette `catalogId` values hydrate the same pins and defaults as
   Add Part, while preserving explicit instance overrides and manufacturer priority.
 - Physical copper bonds, socket coordinates and permitted MCU supply inputs are

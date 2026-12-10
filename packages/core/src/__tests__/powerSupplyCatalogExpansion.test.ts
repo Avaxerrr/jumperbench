@@ -36,9 +36,11 @@ describe.each(tables)("$entry.model source wiring reference", row => {
   expect(row.entry.electrical).toBeUndefined();
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
   const passive = row.entry === boost || row.entry === charger;
-  expect(getPartCapabilities(board).simulation).toBe(passive ? "model" : "unsupported");
-  if (!passive) expect(getPartSimulation(board)).toBeUndefined();
-  expect(row.entry.profile.notes.join(" ")).toContain("Reference only");
+  const converter = row.entry === buck || row.entry === boost;
+  expect(getPartCapabilities(board).simulation).toBe(converter ? "profile-dc" : passive ? "model" : "unsupported");
+  if (!passive && !converter) expect(getPartSimulation(board)).toBeUndefined();
+  if (converter) expect(board.powerProfile).toMatchObject({ kind: "converter", evidence: { basis: "estimate" } });
+  else expect(row.entry.profile.notes.join(" ")).toContain("Reference only");
  });
 });
 

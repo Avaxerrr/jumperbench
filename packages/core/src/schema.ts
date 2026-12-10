@@ -1,7 +1,9 @@
 import { getPsuChannel } from "./powerSupply.js";
 import { z } from "zod";
 import { inferSemanticPresetId } from "./presets.js";
-import { getAllComponentTemplates, getPartPowerSources, isPartController } from "./parts/registry.js";
+import { getAllComponentTemplates, getPartDefinition, getPartPowerSources, getPartSimulation, isPartController } from "./parts/registry.js";
+import { PowerProfileSchema, validatePowerProfileForPins, type PowerProfile } from "./powerProfiles.js";
+import { WireElectricalSchema, type WireElectrical } from "./powerPhysics.js";
 import { getDefaultPinsForKind } from "./components.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 
@@ -138,6 +140,8 @@ export const BoardSpecSchema = z.object({
   value: z.string().optional(),
   /** Typed electrical properties per component kind (e.g. resistanceOhms, forwardVoltageV, vgsThresholdV) */
   props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  /** Declarative electrical model. null explicitly suppresses an inherited stock profile. */
+  powerProfile: PowerProfileSchema.nullable().optional(),
   /** Marks polarized 2-pin parts (electrolytic capacitor, diode, LED) */
   polarized: z.boolean().optional(),
   /** Optional accent color preset or hex */
@@ -150,6 +154,7 @@ export const BoardSpecSchema = z.object({
 export type BoardSpec = z.input<typeof BoardSpecSchema>;
 
 export const WireSpecSchema = z.object({
+  electrical: WireElectricalSchema.optional(),
   id: z.string().min(1).optional(),
   /** Pin reference formatted as "boardId.pinId" (or "boardId:pinId") */
   from: z.string().min(3, 'Wire "from" must be "boardId.pinId"'),
@@ -246,6 +251,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
     voltage: board.voltage?.raw,
     value: board.value,
     props: board.props && Object.keys(board.props).length > 0 ? { ...board.props } : undefined,
+    powerProfile: board.powerProfile === undefined ? undefined : structuredClone(board.powerProfile),
     polarized: board.polarized || undefined,
     color: board.color,
     pins: {
@@ -293,6 +299,7 @@ export interface NormalizedBoard {
   voltage: VoltageRange | null;
   value?: string;
   props?: Record<string, string | number | boolean>;
+  powerProfile?: PowerProfile | null;
   polarized: boolean;
   color?: string;
   position: BoardPositionHint;
@@ -301,6 +308,7 @@ export interface NormalizedBoard {
 }
 
 export interface NormalizedWire {
+  electrical?: WireElectrical;
   id: string;
   /** Deterministic key used to preserve checklist/color state across spec edits */
   stableKey: string;
@@ -444,11 +452,13 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     const dbEntry = getBoardDatabaseEntry(inputBoard.template ?? palette?.template);
     const defaults = palette || dbEntry ? { ...palette, ...dbEntry?.spec,
       props: palette?.props || dbEntry?.spec.props ? { ...palette?.props, ...dbEntry?.spec.props } : undefined } : undefined;
+    const effectiveProfile = inputBoard.powerProfile === undefined ? defaults?.powerProfile : inputBoard.powerProfile;
     const rawBoard: typeof inputBoard = {
       ...inputBoard,
       ...defaults,
       ...Object.fromEntries(Object.entries(inputBoard).filter(([, value]) => value !== undefined)),
       props: defaults?.props || inputBoard.props ? { ...defaults?.props, ...inputBoard.props } : undefined,
+      powerProfile: effectiveProfile == null ? effectiveProfile : PowerProfileSchema.parse(effectiveProfile),
       position: inputBoard.position === "auto" ? defaults?.position ?? "auto" : inputBoard.position,
     };
     if (boardMap.has(rawBoard.id)) {
@@ -565,6 +575,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       voltage: boardVoltage,
       value: rawBoard.value,
       props: rawBoard.props ? { ...rawBoard.props } : undefined,
+      powerProfile: rawBoard.powerProfile,
       polarized: Boolean(
         rawBoard.polarized ??
           (resolvedKind === "led" || resolvedKind === "diode"),
@@ -574,6 +585,24 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       pinsBySide,
       pins: boardPins,
     };
+
+    if (normalizedBoard.powerProfile === undefined) {
+      const declaration = getPartDefinition(normalizedBoard)?.power?.profile;
+      const inherited = typeof declaration === "function" ? declaration(normalizedBoard) : declaration;
+      if (inherited !== undefined) normalizedBoard.powerProfile = inherited === null ? null : PowerProfileSchema.parse(inherited);
+    }
+    const profileErrors = validatePowerProfileForPins(normalizedBoard.powerProfile, boardPins);
+    if (profileErrors.length) throw new Error(`Invalid power profile on ${normalizedBoard.id}: ${profileErrors.join(" ")}`);
+
+    if (!normalizedBoard.powerProfile && (normalizedBoard.kind === "psu" || normalizedBoard.kind === "battery") &&
+      !getPartSimulation(normalizedBoard) && normalizedBoard.props && Object.prototype.hasOwnProperty.call(normalizedBoard.props, "internalResistanceOhms")) {
+      const rawResistance = normalizedBoard.props.internalResistanceOhms;
+      const resistance = typeof rawResistance === "number" ? rawResistance :
+        typeof rawResistance === "string" && rawResistance.trim() ? Number(rawResistance) : NaN;
+      if (!Number.isFinite(resistance) || resistance < 0.001 || resistance > 1e6) {
+        throw new Error(`Invalid source impedance on ${normalizedBoard.id}: internalResistanceOhms must be a finite number from 0.001 to 1000000 ohms.`);
+      }
+    }
 
     for (const source of getPartPowerSources(normalizedBoard)) {
       const pin = boardPins.find(pin => pin.id === source.pinId);
@@ -700,6 +729,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       isPower,
       label: rawWire.label,
       note: rawWire.note,
+      electrical: rawWire.electrical,
     });
   });
 

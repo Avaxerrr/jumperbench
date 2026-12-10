@@ -1,5 +1,8 @@
 export * from "./presets.js";
 export * from "./powerSupply.js";
+export * from "./powerProfiles.js";
+export * from "./powerSupport.js";
+export * from "./powerAccounting.js";
 export * from "./schema.js";
 export * from "./components.js";
 export * from "./componentSpecs.js";
@@ -36,3 +39,5 @@ export * from "./parts/iconCatalog.js";
 export * from "./parts/icons.js";
 
 export * from "./parts/supplyChecks.js";
+export * from "./powerPhysics.js";
+export * from "./powerScenarios.js";

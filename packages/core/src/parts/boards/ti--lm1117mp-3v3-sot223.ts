@@ -14,14 +14,24 @@ export const board: BoardDatabaseEntry = {
     sku: "LM1117MP-3.3/NOPB",
     revision: "DCY four-terminal SOT-223 · fixed 3.3V",
     datasheetUrl: "https://www.ti.com/lit/ds/symlink/lm1117.pdf",
-    definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
+    searchTerms: ["linear regulator", "LDO", "step down", "3.3V regulator"],
+    definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, bonds: () => [["OUT", "OUT_TAB"]] },
     spec: {
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "LM1117MP-3.3/NOPB (SOT-223)",
-        subtitle: "Fixed 3.3V LDO · Pin 4 = output tab · Reference only",
+        subtitle: "3.3V linear DC model · Pin 4 = output tab",
         kind: "module",
         voltage: "3.3V",
+        powerProfile: {
+            version: 1, kind: "converter", topology: "linear", label: "LM1117-3.3 · linear DC scenario",
+            input: { pinId: "IN", returnPinId: "GND", minVoltageV: 4.5, maxVoltageV: 15 },
+            output: { pinId: "OUT", returnPinId: "GND", voltageV: 3.3, maxCurrentMa: 800 },
+            efficiency: 1, quiescentMa: 5, dropoutV: 1.2, outputResistanceOhms: 0.05,
+            evidence: { basis: "estimate", source: "https://www.ti.com/lit/ds/symlink/lm1117.pdf",
+                conditions: "Linear model Iin=Iout+5mA typical quiescent current; 1.2V headroom uses the datasheet800mA condition. The 0.05Ω numerical output resistance is configured. 800mA is a device planning cap subject to package/PCB thermal conditions, not guaranteed dissipation capability.",
+                notes: "Stability capacitors/ESR, load-transient response, current limiting and thermal shutdown require separate verification. OUT and OUT_TAB are the same physical output node." },
+        },
         pins: {
             bottom: [
                 pin("GND", "GND", {"role": "gnd", "row": "1"}),
@@ -42,7 +52,7 @@ export const board: BoardDatabaseEntry = {
         logicVoltage: "Not a logic interface; fixed 3.3V output regulator",
         inputVoltage: "Recommended VIN ≤15V; sufficient dropout headroom required; 4.5V is a practical lower planning value at high load",
         memory: "No programmable memory",
-        usb: "No USB; reference pinout only",
+        usb: "No USB; standalone linear regulator package",
         gpioMaxCurrent: "800mA device capability is subject to dropout and thermal limits, not a guaranteed breadboard/module output",
         strappingPins: [],
         notes: [
@@ -51,7 +61,7 @@ export const board: BoardDatabaseEntry = {
             "Datasheet dropout is about 1.2V at 800mA; required headroom varies with load and temperature. At high load use approximately 4.5V or more, within recommended input/thermal limits.",
             "Provide the datasheet-stated output capacitor and ESR for stability (minimum 10uF tantalum in the cited design) plus appropriate input bypassing. Arbitrary ceramic replacements are not automatically stable.",
             "Power loss is (VIN−VOUT)×load current plus quiescent loss. Check PCB copper, junction temperature and derating before relying on 800mA.",
-            "Reference only: dropout, regulation, current limiting, stability and thermal shutdown are not simulated; this record does not create a fabricated 3.3V source. Leads 2 and 4 physically share the output node; their internal continuity is not modeled in this reference entry.",
+            "Estimated linear DC model conserves input/output current plus typical quiescent demand and checks configured dropout. Stability, current limiting and thermal shutdown require separate validation. Leads2and4 are explicitly bonded to the same output node.",
             "Schematic overview layout; package/header order follows the cited source but dimensions and component placement are illustrative.",
         ],
         pins: [

@@ -1,0 +1,157 @@
+{
+  "recordedDate": "2026-12-10",
+  "sourceBase": "64e2873c466bf9c7ea885fa8f268f8164165bd80",
+  "sourceState": "Tested implementation working tree before final commit",
+  "scope": "Software DC/scenario/persistence/UI validation. Synthetic fixtures and manufacturer-linked assumptions; no physical hardware measurements or universal accuracy certification.",
+  "unitTests": {
+    "files": 118,
+    "tests": 1531,
+    "passed": true
+  },
+  "workspaceTypechecks": true,
+  "productionBuild": true,
+  "demoBuild": true,
+  "demoIsolation": true,
+  "versionCheck": true,
+  "catalogValidation": {
+    "entries": 187,
+    "passed": true
+  },
+  "powerCoverage": {
+    "entries": 187,
+    "defaultProfiles": 15,
+    "completeUnderAssumptions": 69,
+    "statusCounts": {
+      "modeled": 57,
+      "estimated": 22,
+      "reference": 105,
+      "unknown": 3
+    }
+  },
+  "mcpProtocol": {
+    "cases": 20,
+    "passed": true
+  },
+  "componentStress": {
+    "catalogCases": 197,
+    "graphCases": 72,
+    "renders": 538,
+    "simulationRuns": 1720,
+    "resets": 197,
+    "roundTrips": 269
+  },
+  "complexCircuits": {
+    "cases": 38,
+    "stockCases": 21,
+    "customCases": 17,
+    "renders": 76,
+    "simulationRuns": 250,
+    "roundTrips": 38,
+    "traceChecks": 64,
+    "maxBoards": 145,
+    "maxWires": 290
+  },
+  "referenceProjects": {
+    "referenceQueries": 26,
+    "complexCircuits": 6,
+    "boards": 217,
+    "wires": 504,
+    "exportedHtml": 6,
+    "exportedSvg": 6,
+    "edits": 6,
+    "historyOperations": 12,
+    "atomicRejections": 6,
+    "targetedReads": 6,
+    "restoredCircuits": 6,
+    "savedLibraryParts": 64,
+    "retainedSafetyErrors": 1,
+    "retainedSafetyDiagnostics": 3
+  },
+  "tokenBenchmark": {
+    "encoding": "o200k_base",
+    "modelTools": 7,
+    "appOnlyTools": 8,
+    "toolDefinitions": 5337,
+    "budgets": [
+      {
+        "name": "workflow reference excludes catalog and colors",
+        "passed": true
+      },
+      {
+        "name": "color reference excludes catalog and saved parts",
+        "passed": true
+      },
+      {
+        "name": "workflow reference stays under 400 tokens",
+        "passed": true
+      },
+      {
+        "name": "color reference stays under 400 tokens",
+        "passed": true
+      },
+      {
+        "name": "exact component reference stays under 180 tokens",
+        "passed": true
+      },
+      {
+        "name": "small edit stays compact",
+        "passed": true
+      },
+      {
+        "name": "large edit stays compact",
+        "passed": true
+      },
+      {
+        "name": "large targeted read is under one quarter of a full read",
+        "passed": true
+      },
+      {
+        "name": "render sends full circuit only through app metadata",
+        "passed": true
+      },
+      {
+        "name": "app polling and release checks stay app-only",
+        "passed": true
+      },
+      {
+        "name": "narrow board search includes exact pin IDs",
+        "passed": true
+      },
+      {
+        "name": "narrow component search preserves capabilities and wireable terminals",
+        "passed": true
+      },
+      {
+        "name": "dry-run preserves every safety diagnostic",
+        "passed": true
+      }
+    ]
+  },
+  "browser": {
+    "checks": [
+      "Composed board keeps own load, regulator, supplied GPIO and external switch dynamic",
+      "Native wire physics persists, resynchronizes external MCP edits and survives undo",
+      "Frozen asynchronous scenarios schedule mode/switch/GPIO, integrate SOC/temperature/energy and export reproducible data",
+      "Measurement import distinguishes synthetic evidence, passes matching data, rejects mismatch and blocks unlabelled records",
+      "Cancellation stops the cooperative scenario computation",
+      "Catalog support labels and step-down aliases are discoverable; zero-match selection cannot add a hidden part",
+      "Light/dark and narrow catalog layouts fit without horizontal modal overflow",
+      "No browser page exceptions"
+    ],
+    "exceptions": 0,
+    "uiBuild": "c12be946f030",
+    "mobile": {
+      "width": 356,
+      "scroll": 356,
+      "left": 16,
+      "right": 374,
+      "viewport": 390
+    }
+  },
+  "limitations": [
+    "105 entries remain wiring references; no consumption figures were fabricated.",
+    "Timed analysis is successive DC operating points, with configured startup, SOC and first-order thermal models.",
+    "Buck ripple is an analytical CCM estimate, not switching-waveform or control-loop simulation.",
+    "Recorded-measurement import is available; synthetic comparison is never labeled measured hardware validation."
+  ]
+}

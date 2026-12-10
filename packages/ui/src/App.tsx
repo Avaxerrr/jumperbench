@@ -158,6 +158,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     breakWire,
     breakWires,
     editWireNote,
+    editWireElectrical,
     moveBoards,
     saveCanvasGroup,
     removeCanvasGroup,
@@ -641,6 +642,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
               setWireColorOverride(pickerWire.stableKey, colorVal)
             }
             onUpdateNote={(note) => editWireNote(pickerWire.id, note)}
+            onUpdateElectrical={electrical => editWireElectrical(pickerWire.id, electrical)}
             onBreakWire={() => { if (lens === "workbench") breakWire(pickerWire.id); }}
             onClose={() => setColorPickerWireId(null)}
           />

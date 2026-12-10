@@ -1,6 +1,6 @@
 import type { NormalizedBoard } from "./schema.js";
 
-type Supply = Pick<NormalizedBoard, "kind" | "props">;
+type Supply = Pick<NormalizedBoard, "kind" | "props"> & { powerProfile?: unknown };
 export type PsuChannelId = "usb" | "barrel" | "dc";
 export const PSU_CHANNELS = [
   { id: "usb", pinId: "USB", label: "USB", voltage: 5, current: 0.5 },
@@ -9,7 +9,7 @@ export const PSU_CHANNELS = [
 ] as const;
 
 export function isBenchPsu(board: Supply): boolean {
-  return board.kind === "psu" && board.props?.benchPsu === true;
+  return !board.powerProfile && board.kind === "psu" && board.props?.benchPsu === true;
 }
 
 export function getPsuChannel(board: Supply, pinId: string) {

@@ -162,7 +162,37 @@ behavior.
   Set `firmwareExport: false` when a board has no verified mapping for the offered
   firmware languages. A Linux header profile also disables GPIO/USB controls,
   declares no generated power sources and models only documented passive ties.
-- `power.draw` supplies typical/peak current estimates, and `power.sources` supplies
+- `power.profile` supplies a reusable versioned declarative power profile, either
+  directly or through a `(board) => profile` factory. Stock records can put the same
+  data in `spec.powerProfile`; custom instances use `powerProfile` directly. Instance
+  data takes precedence, followed by stock defaults and the family factory. Explicit
+  `null` suppresses profile inheritance; omit/reset the instance field to restore
+  the component default (`resetPowerProfile: true` through MCP edits).
+  Profiles are aggregate steady-state electrical overrides: their declared loads
+  replace the board's previous internal model and legacy GPIO/USB controls, while
+  explicit passive copper bonds remain. They do not add a second copy of the same
+  internal consumption. External connected components retain their own models.
+  A `system` profile explicitly combines own loads, internal conductive paths,
+  switching/linear stages and GPIO powered from its declared logic supply. A
+  `battery` profile supplies its configured SOC/OCV and resistance model. These
+  variants avoid removing useful modeled board behavior when adding consumption.
+  All modes declare identical canonical load IDs and supply/return terminals; use
+  explicit zero-current or zero-power values for off loads rather than omitting a
+  supply. Evidence records provenance and conditions, not hardware certification.
+  See [electrical power profiles](electrical-power-profiles.md) for the contract,
+  numerical limits, examples and unsupported behavior. A new pinout-only board
+  remains unspecified until a supported model or consumption data is supplied;
+  authoring a profile does not require adding cases to each consumer.
+  Raw circuit JSON and standalone HTML retain inheritance when an instance does
+  not contain an explicit profile; those exports require the same stock/family
+  definitions in the consuming build. The power-report export freezes resolved
+  profiles, terminals, simulation inputs and build identity for reproducible
+  analysis. Saving a normalized board to My Library also materializes its profile.
+- `power.shortConnections` declares copper/contact paths for source-short checks.
+  Return only actual conductive contacts in the current switch/fuse state. A
+  consuming load or a resistance that merely triggers a continuity-meter beep is
+  not a copper path. Shared checks also include wires and declared passive bonds.
+- `power.draw` supplies legacy typical/peak current estimates, and `power.sources` supplies
   output pin IDs, voltages, maximum currents and optional enable flags for static
   power budgets. These ratings are separate from live simulated currents. They also
   supply normalized output pin voltages, so generic voltage checks work for new

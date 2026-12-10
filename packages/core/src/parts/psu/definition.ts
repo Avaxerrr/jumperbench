@@ -63,6 +63,8 @@ export const definition: ComponentDefinition = {
         properties: [
             { key: "outputVoltageV", presets: [3.3, 5, 9, 12].map(value => ({ label: value + "V", value })), label: "Output Voltage", unit: "V", type: "number", min: 1.8, max: 48, step: 0.1, defaultValue: 5 },
             { key: "maxCurrentA", label: "Max Output Current", unit: "A", type: "number", min: 0.1, max: 30, step: 0.5, defaultValue: 2 },
+            { key: "internalResistanceOhms", label: "DC Source Resistance", unit: "Ω", type: "number", min: 0.001, max: 1000000, step: 0.01, defaultValue: 0.5,
+                hint: "Numerical DC source impedance. The 0.5Ω default is an assumption; enter a characterized value for your source." },
         ],
     },
     hydrateProps: (board): ComponentPropsMap => { const v = board.voltage?.min ?? parseFloat(board.value ?? ""); return Number.isFinite(v) && v > 0 ? { outputVoltageV: v } : {}; },

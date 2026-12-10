@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, SimulationResult, ThemeMode } from "@jumperbench/core";
 import type { BenchLens } from "../state/useBenchLenses.js";
 import type { UiPalette } from "../state/useDiagramState.js";
+import { formatPowerWatts } from "./powerPresentation.js";
 import {
   IconAlertTriangle,
   IconCheck,
@@ -153,10 +154,13 @@ export function TopBar({
     { id: "warm", label: "Warm Workbench", dot: "#10B981" },
   ];
 
-  const liveMaText = simulation && simPowered
+  const livePowerText = simulation && simPowered
     ? simulation.shortCircuit
       ? "SHORT!"
-      : `${simulation.totalCurrentMa.toFixed(1)} mA`
+      : simulation.converged === false ? "DC not converged"
+      : simulation.powerValidity?.valid === false || simulation.profileValidity?.valid === false ? "DC outside model"
+      : simulation.totalInputPowerMw !== undefined ? `${formatPowerWatts(simulation.totalInputPowerMw)} DC ${simulation.powerValidity?.estimated ? "estimated" : "modeled"}`
+      : `${simulation.totalCurrentMa.toFixed(1)} mA DC modeled`
     : null;
 
   return (
@@ -275,11 +279,12 @@ export function TopBar({
             >
               <span class="jb-sim-power-dot" />
               <span>{simPowered ? "Power ON" : "Power OFF"}</span>
-              {liveMaText && (
+              {livePowerText && (
                 <span
                   class={`jb-topbar-ma-chip ${simulation?.shortCircuit ? "jb-topbar-ma-danger" : ""}`}
+                  title="Steady-state DC modeled input power. Unsupported behavior is excluded; see Power Summary for planning coverage. This is not a physical measurement."
                 >
-                  {liveMaText}
+                  {livePowerText}
                 </span>
               )}
             </button>

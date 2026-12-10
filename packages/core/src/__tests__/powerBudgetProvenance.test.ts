@@ -35,24 +35,25 @@ describe("power budget provenance", () => {
     expect(budget.totalTypicalMa).toBe(45);
   });
 
-  it("labels fallback MCU rail capacities as estimates and surfaces fallback load estimates", () => {
+  it("labels fallback MCU capacities as estimates and keeps unrated generic loads unknown", () => {
     const diagram = normalizeWiringSpec({ title: "Assumed capacity", boards: [
       { id: "controller", template: "power-test/unknown-controller" }, { id: "servo", kind: "servo" },
     ], wires: [{ from: "controller.3V3", to: "servo.VCC" }] });
     const budget = computePowerBudget(diagram);
-    expect(budget.rails[0]).toMatchObject({ limitMa: 300, limitBasis: "estimate", overloadedPeak: true });
-    expect(budget.hasEstimatedDraw).toBe(true);
-    expect(budget.rails[0]!.loads[0]!.ratingBasis).toBe("estimate");
+    expect(budget.rails[0]).toMatchObject({ limitMa: 300, limitBasis: "estimate", overloadedPeak: false });
+    expect(budget.unknownLoads!.map(item => item.boardId)).toContain("servo");
+    expect(budget.rails[0]!.loads).toEqual([]);
+    expect(budget.accounting!.complete).toBe(false);
   });
 
   it.each(["estimated", "documented"] as const)("preserves %s source provenance and appropriate overload severity", basis => {
     const diagram = normalizeWiringSpec({ title: "Source provenance", boards: [
       { id: "source", template: `power-test/${basis}-controller` },
       { id: "load", template: "sitronix/st7789-tft-13" },
-    ], wires: [{ from: "source.3V3", to: "load.VCC" }] });
+    ], wires: [{ from: "source.3V3", to: "load.VCC" }, { from: "source.GND", to: "load.GND" }] });
     const budget = computePowerBudget(diagram);
     const expected = basis === "estimated" ? "estimate" : "documented";
-    expect(budget.rails[0]!.limitBasis).toBe(expected);
+    expect(budget.rails.find(rail => rail.railId === "3v3")!.limitBasis).toBe(expected);
     // No 5 V capacity was declared: USB fallback remains an estimate even on a documented board.
     expect(budget.activeSources[0]).toMatchObject({ kind: "usb", maxMa: 500, limitBasis: "estimate" });
     const issue = runSafetyChecks(diagram).find(item => item.ruleId === "power-budget-limit");

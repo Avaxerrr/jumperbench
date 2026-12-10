@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { indicativeGnssProfile } from "./powerProfileHelpers.js";
 
 // Manufacturer Table 10 / Figure 2: component-side top view; left pads 10–18,
 // right pads 9–1. This is an 18-pad LCC solder-down module, not a jumper breakout.
@@ -15,8 +16,10 @@ export const board: BoardDatabaseEntry = {
     revision: "R08 (2026-01-30) · ROM SPG 5.10 · global variant · 3.3V wiring baseline",
     sku: "MAX-M10S-00B-01", datasheetUrl: "https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf", silkscreenModel: "MAX-M10S",
     electrical: { defaultI2cAddress: "0x42", i2cAddrHint: "7-bit default 0x42; address can be changed in receiver configuration. This record assumes factory/default addressing." },
-    definition: { terminals: { fixed: true }, controller: false },
+    definition: { terminals: { fixed: true }, controller: false, bonds: board => board.powerProfile ? [["GND_1", "GND_10"], ["GND_1", "GND_12"]] : [] },
     spec: {
+        powerProfile: indicativeGnssProfile({ source: "https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf", trackingMa: 9.5, acquisitionMa: 11.5, ioMa: 2.3,
+            conditions: "UBX-20035208 R08 Table15, defaultGPS+GAL+BDSB1I at1Hz, low-gain internalLNA, representative-130dBm signal: separate VCC9.5mA tracking/11.5mA acquisition and V_IO2.3mA." }),
         // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
         name: "u-blox MAX-M10S-00B-01 (bare module)",
         subtitle: "L1 GNSS · LCC-18 solder-down · 3.3V profile",

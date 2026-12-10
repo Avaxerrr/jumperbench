@@ -7,7 +7,7 @@ export const definition: ComponentDefinition = {
     kind: "button", label: "Push Button / Switch", category: "passive",
     renderGlyph: renderArtwork,
     simulation,
-    power: { connections: (board, input) => simulation.continuity?.(board, input) ?? [] },
+    power: { connections: (board, input) => simulation.continuity?.(board, input) ?? [], shortConnections: (board, input) => simulation.continuity?.(board, input) ?? [] },
     frameless: true,
     defaultPins: {
         left: [{ id: "A", label: "1", role: "gpio" }],

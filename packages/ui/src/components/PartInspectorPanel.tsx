@@ -2,8 +2,8 @@ import { PartSimulationControls } from "./PartSimulationControls.js";
 import { DynamicPowerBudgetCard } from "./PowerBudgetCard.js";
 import { ComponentPropertyFields } from "./ComponentPropertyFields.js";
 import { getComponentPropertyPatch, getPartDefinition, hasPartControl, isPartGpioPin } from "@jumperbench/core";
-import { useEffect, useState } from "preact/hooks";
-import type { BoardKind, BoardSizeMode, BoardVisual, ComponentPropsMap, ComputedDiagram, GpioDriveMode, MultimeterReading, NormalizedBoard, PinRole, PinSide, SimulationInputState, SimulationResult } from "@jumperbench/core";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { BoardKind, BoardSizeMode, BoardVisual, ComponentPropsMap, ComputedDiagram, GpioDriveMode, MultimeterReading, NormalizedBoard, PinRole, PinSide, PowerProfileInput, SimulationInputState, SimulationResult } from "@jumperbench/core";
 import {
   LED_COLOR_PRESETS,
   canSwapComponentPolarity,
@@ -12,6 +12,7 @@ import {
   isBenchPsu, getPsuChannel, PSU_CHANNELS,
   PIN_ROLE_OPTIONS,
   computePowerBudget,
+  boardToLibrarySpec,
   decodeResistorBands,
   formatValueFromProps,
   getBoardProfile,
@@ -30,6 +31,8 @@ import { IconAlertTriangle, IconBookmarkPlus, IconFlipHorizontal, IconHelpCircle
 import { ThemedNumberInput, ThemedSelect } from "./FormControls.js";
 import { BoardConnections } from "./BoardConnections.js";
 import { PartIconPicker } from "./PartIconPicker.js";
+import { PowerProfileEditor } from "./PowerProfileEditor.js";
+import { PowerSupportBadge } from "./PowerSupportBadge.js";
 
 function pinRoleDotColor(role: PinRole): string {
   if (role === "power_5v" || role === "power_vin" || role === "power_vcc") return "#EF4444";
@@ -78,6 +81,7 @@ export interface PartInspectorPanelProps {
       value?: string;
       props?: ComponentPropsMap;
       polarized?: boolean;
+      powerProfile?: PowerProfileInput | null;
     },
   ) => void;
   onSaveBoardToLibrary: (board: NormalizedBoard) => void;
@@ -145,7 +149,7 @@ export function PartInspectorPanel({
     }
   }, [selectedBoard?.name, selectedBoard?.subtitle]);
 
-  const budget = computePowerBudget(computed.diagram, simInput);
+  const budget = useMemo(() => computePowerBudget(computed.diagram, simInput), [computed.diagram, simInput]);
 
   const kindOptions = getComponentKindOptions();
   const silhouetteOptions = getBoardSilhouetteOptions();
@@ -211,7 +215,7 @@ export function PartInspectorPanel({
           })
         : [];
 
-    const allProps = guide?.properties ?? [];
+    const allProps = board.powerProfile ? [] : guide?.properties ?? [];
     const primaryProps = isBenchPsu(board) ? [] : allProps.filter(p => !p.advanced);
     const secondaryProps = isBenchPsu(board) ? [] : allProps.filter(p => p.advanced);
 
@@ -327,6 +331,7 @@ export function PartInspectorPanel({
 
         {partSubTab === "settings" ? (
           <>
+            <div class="jb-insp-section"><PowerSupportBadge part={board} expanded /></div>
             {/* Compact inline Live Status strip (only when Power ON) */}
             {simPowered && simState && (() => {
               const statusLabel =
@@ -388,7 +393,7 @@ export function PartInspectorPanel({
             </div>
 
             {/* LED Color Swatches */}
-            {guide && (
+            {guide && !board.powerProfile && (
               <button type="button" class="jb-btn jb-btn-ghost"
                 onClick={() => {
                   onEditBoardInline(board.id, getDefaultComponentSettings(board));
@@ -445,7 +450,7 @@ export function PartInspectorPanel({
               );
             })()}
 
-            {isBenchPsu(board) && (
+            {!board.powerProfile && isBenchPsu(board) && (
               <div class="jb-insp-section" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 <button type="button" class="jb-insp-preset-btn" aria-pressed={compProps.masterEnabled !== false}
                   onClick={() => updateSingleProp("masterEnabled", compProps.masterEnabled === false)}>
@@ -542,6 +547,12 @@ export function PartInspectorPanel({
                 )}
               </div>
             )}
+
+            <div class="jb-insp-section">
+              <PowerProfileEditor key={board.id} value={board.powerProfile} pins={board.pins}
+                stock={Boolean(board.template)} defaultVoltageV={board.voltage?.min}
+                onApply={powerProfile => onEditBoardInline(board.id, { powerProfile })} />
+            </div>
 
             {/* Wired GPIO Outputs on MCUs when Power ON */}
             {simPowered && wiredMcuGpioPins.length > 0 && (
@@ -876,6 +887,12 @@ export function PartInspectorPanel({
         budget={budget}
         simPowered={simPowered}
         simulation={simulation}
+        profileSnapshots={computed.diagram.boards.map(board => ({ boardId: board.id, profile: board.powerProfile }))}
+        analysisContext={() => ({ input: simInput, circuit: { id: computed.diagram.id, title: computed.diagram.title, version: computed.diagram.version,
+          description: computed.diagram.description, canvasGroups: computed.diagram.canvasGroups,
+          boards: computed.diagram.boards.map(board => ({ id: board.id, ...boardToLibrarySpec(board) })),
+          wires: computed.diagram.wires.map(wire => ({ id: wire.id, from: wire.fromRef, to: wire.toRef, electrical: wire.electrical,
+            color: wire.color, groups: wire.groups, label: wire.label, note: wire.note })) } })}
         onFocusBoard={onFocusBoard}
       />
 

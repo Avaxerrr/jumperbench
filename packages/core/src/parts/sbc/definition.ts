@@ -14,7 +14,8 @@ export const definition: ComponentDefinition = {
   kind: "sbc", label: "Single-board computer", category: "mcu", icon: PART_ICONS.mcu,
   controller: true, firmwareExport: false, terminals: { fixed: true },
   controls: { gpio: false, usbPower: false },
-  power: { usb: false, sources: () => [] },
+  power: { usb: false, sources: () => [], connections:rails, shortConnections:rails,
+    support:{scope:"passive-only",detail:"Only common header copper rails are modeled. Own board consumption, power conversion, OS and GPIO execution are unspecified."} },
   simulation: {
     connections: rails,
     continuity: board => rails(board),

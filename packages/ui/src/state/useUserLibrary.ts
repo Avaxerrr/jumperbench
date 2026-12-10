@@ -1,6 +1,6 @@
 import { useCallback, useState } from "preact/hooks";
 import type { BoardSpec, NormalizedBoard, SavedLibraryItem } from "@jumperbench/core";
-import { boardToLibrarySpec } from "@jumperbench/core";
+import { boardToLibrarySpec, normalizeWiringSpec, SavedLibraryItemSchema } from "@jumperbench/core";
 import type { JumperBenchBridge } from "../bridge/types.js";
 
 function makeSlugId(name: string): string {
@@ -107,17 +107,41 @@ export function useUserLibrary(
     (rawJson: string): boolean => {
       try {
         const parsed = JSON.parse(rawJson);
-        const arr: SavedLibraryItem[] = Array.isArray(parsed)
+        const arr: unknown[] = Array.isArray(parsed)
           ? parsed
           : Array.isArray(parsed?.items)
             ? parsed.items
             : [];
-        const valid = arr.filter(
-          (x) => x && typeof x.label === "string" && x.spec && typeof x.spec === "object",
-        );
-        if (valid.length === 0) {
+        if (arr.length === 0) {
           showToast("No valid library boards found in file");
           return false;
+        }
+        const valid: SavedLibraryItem[] = [];
+        for (const item of arr) {
+          const raw = item && typeof item === "object" ? item as Record<string, unknown> : {};
+          const label = typeof raw.label === "string" ? raw.label : "";
+          const result = SavedLibraryItemSchema.safeParse({ ...raw,
+            id: typeof raw.id === "string" && raw.id ? raw.id : makeSlugId(label),
+            savedAt: typeof raw.savedAt === "string" && raw.savedAt ? raw.savedAt : new Date().toISOString(),
+          });
+          if (!result.success) {
+            showToast(`Invalid library board ${label || valid.length + 1}: ${result.error.issues[0]?.message ?? "invalid data"}`);
+            return false;
+          }
+          // Validation must not turn omitted fields into instance overrides of a
+          // manufacturer template (for example, default module vs the MCU kind).
+          const librarySpec: Omit<BoardSpec, "id"> = { ...result.data.spec };
+          const rawSpec = raw.spec as Record<string, unknown>;
+          for (const key of ["kind", "visual", "position"] as const) {
+            if (!Object.prototype.hasOwnProperty.call(rawSpec, key)) delete librarySpec[key];
+          }
+          try {
+            normalizeWiringSpec({ title: "Library validation", boards: [{ ...librarySpec, id: "library-board" }] });
+          } catch (error) {
+            showToast(`Invalid library board ${label}: ${error instanceof Error ? error.message : "invalid terminal mapping"}`);
+            return false;
+          }
+          valid.push({ ...result.data, spec: librarySpec });
         }
         setItems((prev) => {
           const map = new Map<string, SavedLibraryItem>();

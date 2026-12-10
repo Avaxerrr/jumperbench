@@ -68,7 +68,9 @@ describe("exact ICM-42688-P bare LGA-14 reference", () => {
 
   it("does not produce synthetic motion readings, firmware or hardware support", () => {
     const d = diagram(), b = d.boards[0]!;
-    expect(getPartCapabilities(b)).toMatchObject({ simulation: "unsupported", hardwareAdapter: null, controls: { gpio: false, usbPower: false } });
+    expect(getPartCapabilities(b)).toMatchObject({ simulation: "profile-dc", hardwareAdapter: null, controls: {} });
+    expect(b.powerProfile).toMatchObject({ kind: "load", evidence: { basis: "documented" } });
+    if (b.powerProfile?.kind === "load") expect(b.powerProfile.modes.every(mode => mode.loads.every(load => load.model.type === "unknown"))).toBe(true);
     expect(extractFirmwarePinMap(d)).toEqual([]);
     expect(board.firmware).toBeUndefined();
     expect(board.hardware).toBeUndefined();

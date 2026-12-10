@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { estimatedSupplyProfile } from "./powerProfileHelpers.js";
 export const board: BoardDatabaseEntry = {
     id: "bosch/bme280-breakout",
     manufacturer: "Bosch Sensortec",
@@ -14,6 +15,7 @@ export const board: BoardDatabaseEntry = {
         i2cAddrHint: "Pull SDO HIGH (3.3V) on one BME280 to switch its address from 0x76 to 0x77",
     },
     spec: {
+        powerProfile: estimatedSupplyProfile({ nominalVoltageV: 3.3, minVoltageV: 3, maxVoltageV: 3.6, typicalMa: 1, peakMa: 2, conditions: "Generic breakout scenario:1/2mA at nominal3.3V; no exact carrier assembly or oversampling/ODR mode is claimed." }),
         name: "BME280 Sensor",
         subtitle: "Temp · Humidity · Pressure",
         kind: "sensor",

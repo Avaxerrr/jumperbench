@@ -4,7 +4,7 @@ import { board as bme } from "../parts/boards/bosch--bme280-breakout.js";
 
 describe("independent protocol and current metadata", () => {
   it("checks an address without inventing a load, supply model or NaN current", () => {
-    registerBoardDatabaseEntry({ ...bme, id: "metadata/address-only", electrical: { defaultI2cAddress: "0x76" } });
+    registerBoardDatabaseEntry({ ...bme, id: "metadata/address-only", spec: { ...bme.spec, powerProfile: null }, electrical: { defaultI2cAddress: "0x76" } });
     const diagram = normalizeWiringSpec({ title: "Address-only metadata", boards: [
       { id: "m", template: "arduino/uno-r3" },
       { id: "a", template: "metadata/address-only" }, { id: "b", template: "metadata/address-only" },

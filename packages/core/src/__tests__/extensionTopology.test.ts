@@ -26,7 +26,10 @@ describe("declarative power and firmware topology", () => {
     const diagram = circuit([source, { id: "mcu", template: "arduino/uno-r3" }], [{ id: "cable", from: `source.${out}`, to: `mcu.${port}` }]);
     const sim = simulateDiagram(diagram, input);
     expect(sim.boardStates.mcu?.active).toBe(true);
-    expect(sim.wireStates.cable?.voltageV).toBe(volts);
+    const a=sim.pinVoltages[`source.${out}`]!,b=sim.pinVoltages[`mcu.${port}`]!;
+    expect(sim.wireStates.cable?.voltageV).toBeCloseTo((a+b)/2,2);
+    expect(sim.wireStates.cable!.voltageV!).toBeLessThan(volts);
+    expect(sim.wireStates.cable!.voltageV!).toBeGreaterThan(volts-.1);
     expect(computePowerBudget(diagram, input).activeSources.some(s => s.kind === "usb")).toBe(false);
     expect(computePowerBudget(diagram, input).rails).toContainEqual(expect.objectContaining({ sourceBoardId: "source", loads: expect.arrayContaining([expect.objectContaining({ boardId: "mcu" })]) }));
   });

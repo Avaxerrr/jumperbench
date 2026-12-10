@@ -16,6 +16,7 @@ import {
   BoardVisualSchema,
   DUPONT_PRESETS,
   PersistedDiagramStateSchema,
+  PowerProfileSchema,
   SEMANTIC_PRESETS,
   SavedLibraryItemSchema,
   WireSpecSchema,
@@ -34,12 +35,25 @@ import {
   renderDiagramSvg,
   updateBenchMeta,
   updateBoardInSpec,
+  updateWireInSpec,
+  type PowerProfileInput,
 } from "@jumperbench/core";
 import { buildStandaloneHtml, loadViewerHtmlTemplate, getViewerRelease, resolveViewerHtmlPath } from "./htmlBuilder.js";
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
 import { APP_VERSION } from "./version.js";
+
+// Keep ordinary tool discovery compact. The full contract is returned on demand
+// by topic:power; deep validation still uses exactly the shared strict schema.
+const PowerProfileToolSchema = z.record(z.string(), z.unknown()).superRefine((value, context) => {
+  const parsed = PowerProfileSchema.safeParse(value);
+  if (!parsed.success) for (const issue of parsed.error.issues) context.addIssue({ code: "custom", path: issue.path, message: issue.message });
+}) as unknown as z.ZodType<PowerProfileInput>;
+const OptionalPowerProfileToolSchema = PowerProfileToolSchema.nullable().optional()
+  .describe("Version1 power profile (reference, load, converter, system or battery); get_jumperbench_reference topic:power returns its strict schema. null suppresses inherited profile.");
+const ToolBoardSpecSchema = BoardSpecSchema.extend({ powerProfile: OptionalPowerProfileToolSchema });
+const ToolWiringSpecSchema = WiringSpecSchema.extend({ boards: z.array(ToolBoardSpecSchema) });
 
 function failedEdit(error: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
@@ -180,7 +194,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         workspacePath: z.string().optional().describe("Absolute conversation workspace folder supplied by the agent. Links files to this circuit; never guess another folder."),
         diagramId: z.string().optional().describe("Existing diagram to reopen. Use edit_wiring_diagram for changes."),
         expectedRevision: z.number().int().nonnegative().optional().describe("Required to replace an existing diagram with a different spec."),
-        spec: WiringSpecSchema.optional().describe(
+        spec: ToolWiringSpecSchema.optional().describe(
           "Declarative wiring spec. If omitted, re-opens the last rendered diagram.",
         ),
         dryRun: z
@@ -418,8 +432,12 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     voltage: z.string().optional(),
     value: z.string().optional(),
     props: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    powerProfile: OptionalPowerProfileToolSchema,
+    resetPowerProfile: z.boolean().optional().describe("Restore the component's inherited profile by removing the instance override. Cannot be combined with powerProfile."),
     polarized: z.boolean().optional(),
     color: z.string().optional(),
+  }).superRefine((patch, context) => {
+    if (patch.resetPowerProfile && patch.powerProfile !== undefined) context.addIssue({ code: "custom", path: ["powerProfile"], message: "Cannot supply powerProfile together with resetPowerProfile." });
   });
 
   const WireRemovalSelectorSchema = z.union([
@@ -432,7 +450,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       .describe("Pin pair matching a wire in either direction (e.g. { from: 'uno.D13', to: 'led.IN' })"),
   ]);
 
-  const AddBoardItemSchema = BoardSpecSchema.extend({
+  const AddBoardItemSchema = ToolBoardSpecSchema.extend({
     id: z.string().min(1).optional(),
   });
 
@@ -464,6 +482,9 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           .array(WireSpecSchema)
           .optional()
           .describe("Wires to add (e.g. `{ from: 'uno.D9', to: 'r1.A' }`)."),
+        updateWires: z.array(z.object({ id: z.string().min(1), note: z.string().optional(), label: z.string().optional(),
+          color: z.string().optional(), groups: z.array(z.string()).optional(), electrical: WireSpecSchema.shape.electrical.unwrap().nullable().optional(),
+        }).strict()).optional().describe("Patch wire metadata or DC resistance/copper geometry; electrical:null restores the legacy wire approximation."),
         removeWires: z
           .array(WireRemovalSelectorSchema)
           .optional()
@@ -484,6 +505,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       updateBoards,
       removeBoards,
       addWires,
+      updateWires,
       removeWires,
       dryRun,
     }) => {
@@ -532,11 +554,20 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       if (updateBoards && updateBoards.length > 0) {
         for (const patch of updateBoards) {
-          const { id, ...rest } = patch;
+          const { id, resetPowerProfile, ...rest } = patch;
           if (!nextSpec.boards.some((board) => board.id === id)) return failedEdit(new Error(`Unknown board: ${id}`));
-          nextSpec = updateBoardInSpec(nextSpec, id, rest);
+          nextSpec = updateBoardInSpec(nextSpec, id, resetPowerProfile ? { ...rest, powerProfile: undefined } : rest);
         }
         appliedChanges.push(`updated board(s): ${updateBoards.map((b) => b.id).join(", ")}`);
+      }
+
+      if (updateWires && updateWires.length > 0) {
+        const ids = new Set(normalizeWiringSpec(nextSpec).wires.map(wire => wire.id));
+        for (const { id, ...patch } of updateWires) {
+          if (!ids.has(id)) return failedEdit(new Error(`Unknown wire: ${id}`));
+          nextSpec = updateWireInSpec(nextSpec, id, patch);
+        }
+        appliedChanges.push(`updated wire(s): ${updateWires.map(wire => wire.id).join(", ")}`);
       }
 
       if (removeWires && removeWires.length > 0) {
@@ -678,7 +709,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         "Returns JumperBench's token-efficient AI workflow cheat-sheet, semantic & 10-color Dupont wire preset keys, and built-in electronic component kinds (with auto-default pin IDs).",
       inputSchema: z.object({
         topic: z
-          .enum(["all", "workflow", "colors", "components"])
+          .enum(["all", "workflow", "colors", "components", "power"])
           .optional()
           .default("all")
           .describe("Which reference section to return. Unrequested structured sections remain present as empty arrays."),
@@ -692,6 +723,14 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     },
     async ({ topic, query }) => {
       const sections: string[] = [];
+      if (topic === "power") sections.push(
+        "## Declarative power profile contract (version 1)",
+        "Attach powerProfile to a stock or custom board. Profiles replace the prior internal model. System profiles compose own consumption, converters, internal connections and GPIO supplied from an actual logic rail. Canonical supply/return IDs and every mode are validated.",
+        "Kinds: reference (unsupported/unknown), load (selectedMode + CC/resistance/constant-power/unknown loads), converter (switching or linear), system (modes + converters + connections + optional supplied GPIO), battery (declared OCV/SOC curve, capacity, resistance and current bounds).",
+        "Live load models use typical values; peak ratings belong to planning scenarios. Efficiency excludes separately specified quiescentMa; use quiescentMa:0 with an overall measured efficiency. Evidence labels data provenance, not physical certification. Missing consumption stays unknown.",
+        "Set powerProfile:null to suppress inheritance. On edits use resetPowerProfile:true to restore the component default. See structuredContent.powerProfileSchema for all exact field names, limits and required values.",
+        "Optional load startup envelopes, converter efficiency curves/thermal/analytical CCM buck ripple and wire.electrical DC resistance/copper geometry have explicit model limits. edit_wiring_diagram updateWires patches resistance without replacing the circuit. UI scenarios run successive DC points with SOC/thermal integration; measurement comparison distinguishes synthetic data from instrument records.",
+      );
       const q = query?.trim().toLowerCase() ?? "";
       const includeCatalog = topic === "all" || topic === "components";
       const includeColors = topic === "all" || topic === "colors";
@@ -807,6 +846,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)! } : {}),
           })),
           userLibrary: filteredLibrary,
+          ...(topic === "power" ? { powerProfileSchema: z.toJSONSchema(PowerProfileSchema) } : {}),
         },
       };
     },

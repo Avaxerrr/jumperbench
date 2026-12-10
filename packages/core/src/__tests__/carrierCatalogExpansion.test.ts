@@ -32,7 +32,8 @@ describe.each(tables)("$entry.model physical connector reference", row => {
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
   expect(row.entry.electrical?.typicalMa).toBeUndefined();
   expect(row.entry.electrical?.peakMa).toBeUndefined();
-  expect(getPartCapabilities(board).simulation).toBe(row.entry === buck ? "unsupported" : "model");
+  expect(getPartCapabilities(board).simulation).toBe(row.entry === buck ? "profile-dc" : "model");
+  if (row.entry === buck) expect(board.powerProfile).toMatchObject({ kind: "converter", evidence: { basis: "estimate" } });
   expect(row.entry.profile.pins.every(p => p.gpioOutput === false)).toBe(true);
  });
 });
@@ -71,10 +72,13 @@ it("keeps stock CAN jumpers and DE-9 bonds while retaining unconnected Feather p
  expect(can.sku).toBe("5709");
  expect(can.profile.notes.join(" ")).toContain("120Ω");
 });
-it("does not fabricate an adjustable buck setting or passive power path", () => {
+it("retains the physical adjustable range and distinguishes its configured5V scenario from a factory setting", () => {
  const d=normalized(buck.id), b=d.boards[0]!,input={...DEFAULT_SIMULATION_INPUT,powered:false},sim=simulateDiagram(d,input);
  expect(resolveBoardPin(b,"VIN")?.voltage).toMatchObject({min:4,max:50});
- expect(resolveBoardPin(b,"VOUT")?.voltage).toMatchObject({min:2.5,max:7.5});
+ expect(buck.spec.pins?.right?.find(pin => typeof pin !== "string" && pin.id === "VOUT")).toMatchObject({ voltage: "2.5V-7.5V" });
+ expect(resolveBoardPin(b,"VOUT")?.voltage).toMatchObject({min:5,max:5});
+ expect(b.powerProfile).toMatchObject({ kind: "converter", output: { voltageV: 5 }, evidence: { basis: "estimate" } });
+ expect(b.powerProfile?.evidence?.conditions).toContain("not a factory setting");
  expect(resolveBoardPin(b,"VOUT")?.role).toBe("other");
  expect(resolveBoardPin(b,"SHDN")?.note).toContain("1.25V");
  expect(measureMultimeter(d,sim,input,"part.VIN","part.VOUT").continuity).toBe(false);

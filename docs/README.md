@@ -12,6 +12,9 @@ records maintained in this repository.
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
 | [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |
 | [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
+| [Electrical power profiles](electrical-power-profiles.md) | Custom/stock supply-load profiles, DC model assumptions, converter accounting, provenance and validation limits. |
+| [Power scenarios and validation](power-scenarios-and-validation.md) | Combined board models, wire resistance, battery/thermal scenarios, analytical ripple and recorded-measurement comparison. |
+| [Catalog power coverage](catalog-power-coverage.md) | Every catalog entry's electrical support, configured scenarios, manufacturer references and remaining unknowns. |
 | [Connections and groups](canvas-connections-and-groups.md) | Component/group connection views, membership, movement, scoped arrangement, bulk disconnect and undo. |
 | [Workspace and AI collaboration](workspace-and-collaboration.md) | Project files, shared saves, targeted MCP tools, concurrent edits and reconnecting after an update. |
 | [Firmware environments and projects](firmware-environments-and-projects.md) | Supported board environments, stock projects and physical runtime controls. |

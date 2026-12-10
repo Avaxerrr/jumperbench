@@ -216,7 +216,8 @@ export class LiveViewerServer {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
           items?: SavedLibraryItem[];
         };
-        const items = Array.isArray(body.items) ? body.items : [];
+        if (!Array.isArray(body.items)) throw new Error("Library items must be an array.");
+        const items = body.items;
         const saved = await this.store.saveUserLibrary(items);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ items: saved }));

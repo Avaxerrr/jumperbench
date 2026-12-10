@@ -6,7 +6,7 @@ export const definition: ComponentDefinition = {
     icon: PART_ICONS.switch,
     kind: "switch", label: "Switch", category: "passive",
     simulation,
-    power: { connections: (board, input) => simulation.continuity?.(board, input) ?? [] },
+    power: { connections: (board, input) => simulation.continuity?.(board, input) ?? [], shortConnections: (board, input) => simulation.continuity?.(board, input) ?? [] },
     frameless: false,
     defaultPins: { left: [{ id: "A", label: "A", role: "other" }], right: [{ id: "B", label: "B", role: "other" }] },
     terminals: { fixed: true },

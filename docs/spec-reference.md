@@ -59,7 +59,32 @@ Workbench and Build controls.
 }
 ```
 
+### Electrical power profiles
+
+Boards may include an optional `powerProfile` object using the strict version-1
+contract described in [electrical power profiles](electrical-power-profiles.md).
+It supports reference-only data, operating-mode loads, switching/linear converters,
+composed board systems and battery SOC/OCV models, including canonical supply/return
+terminal mappings and evidence. Wires may include `electrical` resistance or copper
+geometry. MCP `updateWires` patches those fields; `electrical: null` restores the
+historical approximation. See [power scenarios and validation](power-scenarios-and-validation.md).
+The field is preserved in circuit JSON, library entries, history and standalone
+HTML. SVG export is a drawing, not an embedded circuit/model interchange format.
+Use JSON or standalone HTML when retaining the model is required.
+
+Omitting `powerProfile` permits inherited stock/family defaults; `null` suppresses
+inheritance. MCP edits accept `resetPowerProfile: true` to remove an instance
+override. Call `get_jumperbench_reference` with `topic: "power"` for the full schema
+on demand. The ordinary render/edit schemas keep discovery compact while using
+the same strict runtime validation, including all-mode port consistency.
+
+Old circuits load without adding profiles. Unsupported `powerProfile.version`
+values are rejected. New profile-bearing JSON requires a profile-aware app build;
+older apps may ignore or drop this field. Standalone HTML carries its bundled
+viewer. Application, circuit/storage and firmware versions remain independent.
+
 ### Built-in `kind` Values (Open String)
+
 - **Boards & Modules (boxed with PCB silhouettes):** `mcu`, `sensor`, `display`, `module`, `rail`, `psu`, `actuator`
 - **Discrete Electronic Parts (frameless / box-free with realistic symbols):** `resistor`, `led`, `capacitor`, `diode`, `transistor`, `mosfet`, `button`, `buzzer`, `potentiometer`, `battery`, `regulator`, `servo`
 - **Custom kinds:** Any string registered via `registerComponent()` is accepted.

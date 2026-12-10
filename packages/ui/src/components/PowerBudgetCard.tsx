@@ -1,13 +1,24 @@
 import { useState } from "preact/hooks";
-import type { PowerBudgetReport, SimulationResult } from "@jumperbench/core";
+import type { PowerBudgetReport, PowerProfile, SimulationInputState, SimulationResult, WiringSpecInput } from "@jumperbench/core";
 import { IconZap } from "./Icons.js";
+import { AccountingPowerBudgetCard } from "./AccountingPowerBudgetCard.js";
 
-export function DynamicPowerBudgetCard({ budget, simPowered, simulation, onFocusBoard }: {
+interface Props {
   budget: PowerBudgetReport;
   simPowered: boolean;
   simulation: SimulationResult | null;
   onFocusBoard?: (boardId: string) => void;
-}) {
+  profileSnapshots?: Array<{ boardId: string; profile?: PowerProfile | null }>;
+  analysisContext?: () => { circuit: WiringSpecInput; input: SimulationInputState };
+}
+
+export function DynamicPowerBudgetCard(props: Props) {
+  return props.budget.accounting ? <AccountingPowerBudgetCard accounting={props.budget.accounting} simPowered={props.simPowered}
+    simulation={props.simulation} onFocusBoard={props.onFocusBoard} profileSnapshots={props.profileSnapshots} analysisContext={props.analysisContext} /> : <LegacyPowerBudgetCard {...props} />;
+}
+
+/** Compatibility for older report producers; current reports use source-port watts. */
+function LegacyPowerBudgetCard({ budget, simPowered, simulation, onFocusBoard }: Props) {
   const [showAllRails, setShowAllRails] = useState(false);
   const [showAllSources, setShowAllSources] = useState(false);
   const unknownLoads = budget.unknownLoads ?? [];
@@ -37,7 +48,7 @@ export function DynamicPowerBudgetCard({ budget, simPowered, simulation, onFocus
         {sources.length ? sources.map(src => (
           <button key={JSON.stringify([src.boardId, src.sourcePinId ?? src.kind])} type="button"
             class="jb-insp-source-chip" onClick={() => onFocusBoard?.(src.boardId)}
-            title={`Power source: ${src.name} (${src.voltageLabel}, ${src.maxMa} mA ${src.limitBasis === "estimate" ? "model estimate; verify hardware limits" : src.limitBasis === "configured" ? "configured limit" : "documented limit"}). Click to locate.`}>
+            title={`Power source: ${src.name} (${src.voltageLabel}, ${src.maxMa === undefined ? "current limit unspecified" : `${src.maxMa} mA ${src.limitBasis === "estimate" ? "model estimate; verify hardware limits" : src.limitBasis === "configured" ? "configured limit" : "documented limit"}`}). Click to locate.`}>
             <IconZap size={10} style={{ color: "var(--jb-success)" }} />
             <span class="jb-insp-source-name">{src.name}</span>
             <span class="jb-insp-source-meta">{src.voltageLabel}{src.limitBasis === "estimate" ? " · est." : ""}</span>

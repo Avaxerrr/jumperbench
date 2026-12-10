@@ -45,13 +45,15 @@ describe.each(expected)("$entry.model source pinout", row => {
   });
 });
 
-it("uses reference capability for unmodelled drivers, optocoupler, MOSFET and regulator", () => {
-  for (const entry of entries.filter(entry => entry !== diode)) {
+it("uses reference capability for unmodelled drivers, optocoupler and MOSFET while the LDO has an explicit estimated model", () => {
+  for (const entry of entries.filter(entry => entry !== diode && entry !== ldo)) {
     const board = normalized(entry.id).boards[0]!;
     expect(getPartCapabilities(board).simulation, entry.id).toBe("unsupported");
     expect(getPartSimulation(board), entry.id).toBeUndefined();
     expect(entry.profile.notes.join(" "), entry.id).toContain("Reference only:");
   }
+  expect(normalized(ldo.id).boards[0]!.powerProfile).toMatchObject({ kind: "converter", topology: "linear", evidence: { basis: "estimate" } });
+  expect(getPartCapabilities(normalized(ldo.id).boards[0]!).simulation).toBe("profile-dc");
 });
 
 it("keeps motor and logic supply domains, active-low controls and physical package functions distinct", () => {
@@ -94,7 +96,8 @@ it.each([
     { id: "part", template: entry.id }, { id: "source", kind: "psu", props: { outputVoltageV: volts } }, { id: "load", kind: "resistor", props: { resistanceOhms: 1000 } },
   ], wires: [{ from: "source.VCC", to: `part.${inputId}` }, { from: "source.GND", to: "part.GND" }, { from: `part.${output}`, to: "load.A" }, { from: "load.B", to: "source.GND" }] });
   const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);
-  expect(Math.abs(sim.pinVoltages["load.A"] ?? 0)).toBeLessThan(0.01);
+  if (entry === ldo) expect(sim.pinVoltages["load.A"]).toBeCloseTo(3.3, 1);
+  else expect(Math.abs(sim.pinVoltages["load.A"] ?? 0)).toBeLessThan(0.01);
   expect(sim.boardStates.part?.detail ?? "").not.toMatch(/RPM|step|clockwise|rotat|regulated/i);
 });
 

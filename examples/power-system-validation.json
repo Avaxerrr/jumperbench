@@ -1,0 +1,358 @@
+{
+  "id": "power-system-validation",
+  "title": "Power systems · battery, conversion and GPIO",
+  "description": "Configured engineering workbench: battery SOC, buck efficiency/ripple/thermal estimates, composed board own modes plus LDO and supplied GPIO, and an external switched load. No hardware or firmware validation claim.",
+  "boards": [
+    {
+      "id": "battery",
+      "name": "Configured battery pack",
+      "kind": "battery",
+      "voltage": "12V",
+      "powerProfile": {
+        "version": 1,
+        "kind": "battery",
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic software validation fixture. Parameters are explicit assumptions, not manufacturer ratings or physical measurements."
+        },
+        "positivePinId": "POS",
+        "negativePinId": "NEG",
+        "model": {
+          "capacityMah": 1000,
+          "initialSoc": 0.8,
+          "minSoc": 0.1,
+          "ocvCurve": [
+            {
+              "soc": 0,
+              "voltageV": 9
+            },
+            {
+              "soc": 0.5,
+              "voltageV": 11.1
+            },
+            {
+              "soc": 1,
+              "voltageV": 12.6
+            }
+          ],
+          "internalResistanceOhms": 0.05,
+          "maxDischargeMa": 2000,
+          "maxChargeMa": 500
+        }
+      }
+    },
+    {
+      "id": "buck",
+      "name": "Configured 5V buck",
+      "kind": "module",
+      "pins": {
+        "left": [
+          {
+            "id": "IN",
+            "role": "power_vin"
+          },
+          {
+            "id": "GND",
+            "role": "gnd"
+          }
+        ],
+        "right": [
+          {
+            "id": "OUT",
+            "role": "power_5v"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "converter",
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic software validation fixture. Parameters are explicit assumptions, not manufacturer ratings or physical measurements."
+        },
+        "input": {
+          "pinId": "IN",
+          "returnPinId": "GND",
+          "minVoltageV": 8,
+          "maxVoltageV": 14
+        },
+        "output": {
+          "pinId": "OUT",
+          "returnPinId": "GND",
+          "voltageV": 5,
+          "maxCurrentMa": 1000
+        },
+        "efficiency": 0.9,
+        "quiescentMa": 1,
+        "dropoutV": 0.3,
+        "outputResistanceOhms": 0.05,
+        "characteristics": {
+          "efficiencyCurve": [
+            {
+              "outputCurrentMa": 0,
+              "efficiency": 0.7
+            },
+            {
+              "outputCurrentMa": 10,
+              "efficiency": 0.8
+            },
+            {
+              "outputCurrentMa": 50,
+              "efficiency": 0.88
+            },
+            {
+              "outputCurrentMa": 250,
+              "efficiency": 0.92
+            },
+            {
+              "outputCurrentMa": 1000,
+              "efficiency": 0.9
+            }
+          ],
+          "thermal": {
+            "ambientC": 25,
+            "thermalResistanceCPerW": 50,
+            "maxTemperatureC": 100,
+            "heatCapacityJPerC": 2
+          },
+          "ripple": {
+            "inductanceUh": 470,
+            "outputCapacitanceUf": 100,
+            "esrOhms": 0.05,
+            "switchingFrequencyKhz": 200
+          }
+        }
+      }
+    },
+    {
+      "id": "board",
+      "name": "Composed board · idle / active",
+      "kind": "module",
+      "subtitle": "Own consumption + linear regulator + supplied GPIO",
+      "pins": {
+        "left": [
+          {
+            "id": "VIN5",
+            "role": "power_5v"
+          },
+          {
+            "id": "GND",
+            "role": "gnd"
+          }
+        ],
+        "right": [
+          {
+            "id": "3V3",
+            "role": "power_3v3"
+          },
+          {
+            "id": "D0",
+            "role": "gpio"
+          }
+        ]
+      },
+      "powerProfile": {
+        "version": 1,
+        "kind": "system",
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic software validation fixture. Parameters are explicit assumptions, not manufacturer ratings or physical measurements."
+        },
+        "selectedMode": "idle",
+        "modes": [
+          {
+            "id": "idle",
+            "label": "Idle",
+            "loads": [
+              {
+                "id": "core",
+                "pinId": "3V3",
+                "returnPinId": "GND",
+                "nominalVoltageV": 3.3,
+                "minVoltageV": 3,
+                "maxVoltageV": 3.6,
+                "model": {
+                  "type": "constant-current",
+                  "typicalMa": 20,
+                  "peakMa": 40
+                },
+                "startup": {
+                  "durationMs": 50,
+                  "currentMultiplier": 3
+                }
+              }
+            ]
+          },
+          {
+            "id": "active",
+            "label": "Active",
+            "loads": [
+              {
+                "id": "core",
+                "pinId": "3V3",
+                "returnPinId": "GND",
+                "nominalVoltageV": 3.3,
+                "minVoltageV": 3,
+                "maxVoltageV": 3.6,
+                "model": {
+                  "type": "constant-current",
+                  "typicalMa": 80,
+                  "peakMa": 140
+                },
+                "startup": {
+                  "durationMs": 50,
+                  "currentMultiplier": 3
+                }
+              }
+            ]
+          }
+        ],
+        "converters": [
+          {
+            "id": "ldo",
+            "topology": "linear",
+            "input": {
+              "pinId": "VIN5",
+              "returnPinId": "GND",
+              "minVoltageV": 4.5,
+              "maxVoltageV": 5.5
+            },
+            "output": {
+              "pinId": "3V3",
+              "returnPinId": "GND",
+              "voltageV": 3.3,
+              "maxCurrentMa": 250
+            },
+            "efficiency": 1,
+            "quiescentMa": 2,
+            "dropoutV": 1,
+            "outputResistanceOhms": 0.05,
+            "characteristics": {
+              "thermal": {
+                "ambientC": 25,
+                "thermalResistanceCPerW": 100,
+                "maxTemperatureC": 110,
+                "heatCapacityJPerC": 0.5
+              }
+            }
+          }
+        ],
+        "logic": {
+          "supplyPinId": "3V3",
+          "returnPinId": "GND",
+          "minVoltageV": 3,
+          "maxVoltageV": 3.6,
+          "outputResistanceOhms": 25
+        }
+      }
+    },
+    {
+      "id": "limit",
+      "name": "GPIO LED resistor",
+      "kind": "resistor",
+      "value": "220Ω",
+      "props": {
+        "resistanceOhms": 220
+      }
+    },
+    {
+      "id": "led",
+      "name": "Supplied GPIO indicator",
+      "kind": "led",
+      "value": "Red"
+    },
+    {
+      "id": "switch",
+      "name": "External load switch",
+      "kind": "button"
+    },
+    {
+      "id": "external",
+      "name": "100Ω external load",
+      "kind": "resistor",
+      "value": "100Ω",
+      "powerProfile": {
+        "version": 1,
+        "kind": "load",
+        "evidence": {
+          "basis": "configured",
+          "conditions": "Synthetic software validation fixture. Parameters are explicit assumptions, not manufacturer ratings or physical measurements."
+        },
+        "selectedMode": "run",
+        "modes": [
+          {
+            "id": "run",
+            "loads": [
+              {
+                "id": "branch",
+                "pinId": "A",
+                "returnPinId": "B",
+                "nominalVoltageV": 5,
+                "minVoltageV": 0,
+                "maxVoltageV": 6,
+                "model": {
+                  "type": "resistance",
+                  "resistanceOhms": 100
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "battery-feed",
+      "from": "battery.POS",
+      "to": "buck.IN",
+      "electrical": {
+        "lengthM": 0.3,
+        "awg": 22,
+        "contactResistanceOhms": 0.01
+      }
+    },
+    {
+      "id": "battery-return",
+      "from": "buck.GND",
+      "to": "battery.NEG",
+      "electrical": {
+        "lengthM": 0.3,
+        "awg": 22,
+        "contactResistanceOhms": 0.01
+      }
+    },
+    {
+      "from": "buck.OUT",
+      "to": "board.VIN5"
+    },
+    {
+      "from": "buck.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "board.D0",
+      "to": "limit.A"
+    },
+    {
+      "from": "limit.B",
+      "to": "led.A"
+    },
+    {
+      "from": "led.K",
+      "to": "board.GND"
+    },
+    {
+      "from": "buck.OUT",
+      "to": "switch.A"
+    },
+    {
+      "from": "switch.B",
+      "to": "external.A"
+    },
+    {
+      "from": "external.B",
+      "to": "buck.GND"
+    }
+  ]
+}

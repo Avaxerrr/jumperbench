@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { indicativeGnssProfile } from "./powerProfileHelpers.js";
 
 // Manufacturer Table 10 / Figure 2: component-side top view; left pads 10–18,
 // right pads 9–1. This is an 18-pad LCC solder-down module, not a jumper breakout.
@@ -16,8 +17,10 @@ export const board: BoardDatabaseEntry = {
     id, manufacturer: "u-blox", model: "MAX-F10S-00B-00",
     revision: "R03 (2025-04-09) · ROM SPG 6.00 · 3.3V wiring baseline",
     sku: "MAX-F10S-00B-00", datasheetUrl: "https://content.u-blox.com/sites/default/files/documents/MAX-F10S_DataSheet_UBXDOC-963802114-12732.pdf", silkscreenModel: "MAX-F10S",
-    definition: { terminals: { fixed: true }, controller: false },
+    definition: { terminals: { fixed: true }, controller: false, bonds: board => board.powerProfile ? [["GND_1", "GND_10"], ["GND_1", "GND_12"]] : [] },
     spec: {
+        powerProfile: indicativeGnssProfile({ source: "https://content.u-blox.com/sites/default/files/documents/MAX-F10S_DataSheet_UBXDOC-963802114-12732.pdf", trackingMa: 16, acquisitionMa: 21, ioMa: 3,
+            conditions: "UBXDOC-963802114-12732 R03 Table15, defaultGPS+GAL+BDS at1Hz and representative-130dBm signal: separate VCC16mA tracking/21mA acquisition and V_IO3mA." }),
         // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
         name: "u-blox MAX-F10S-00B-00 (bare module)",
         subtitle: "L1/L5 dual-band GNSS · LCC-18 solder-down · 3.3V profile",

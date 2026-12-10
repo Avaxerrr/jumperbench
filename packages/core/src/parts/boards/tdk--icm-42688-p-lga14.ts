@@ -31,6 +31,22 @@ export const board: BoardDatabaseEntry = {
     name: "TDK InvenSense ICM-42688-P (LGA-14)",
     subtitle: "6-axis IMU · bare IC · 3.3V I/O reference",
     kind: "sensor", visual: "ic-package", voltage: "1.71V-3.6V",
+    powerProfile: {
+      version: 1, kind: "load", label: "ICM-42688-P · per-rail consumption unspecified", selectedMode: "low-noise-6axis",
+      evidence: { basis: "documented", source: "https://product.tdk.cn/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf",
+        conditions: "DS-000347 rev1.6 Table3 characterizes typical overall mode current at VDD=VDDIO=1.8V and25°C:6-axis0.88mA,accel0.28mA,gyro0.73mA,sleep7.5µA. It supplies neither separate VDD/VDDIO allocation nor a peak maximum. No combined figure is arbitrarily charged to one independent rail.",
+        notes: "Both rail loads remain explicitly unknown until a per-rail measurement or verified allocation is supplied. Mode selection does not write sensor registers or produce sensor data." },
+      modes: [
+        { id: "low-noise-6axis", label: "Low-noise 6-axis · total typical0.88mA at1.8V", loads: [
+          { id: "main", pinId: "VDD", returnPinId: "GND", nominalVoltageV: 1.8, minVoltageV: 1.71, maxVoltageV: 3.6, model: { type: "unknown", reason: "Separate VDD current and maximum are not specified by the cited combined-mode figure." } },
+          { id: "io", pinId: "VDDIO", returnPinId: "GND", nominalVoltageV: 3.3, minVoltageV: 1.71, maxVoltageV: 3.6, model: { type: "unknown", reason: "VDDIO current depends on interface activity/loading; the selected3.3V I/O case lacks a verified separate current." } },
+        ] },
+        { id: "sleep", label: "Sleep · total typical7.5µA at1.8V", loads: [
+          { id: "main", pinId: "VDD", returnPinId: "GND", nominalVoltageV: 1.8, minVoltageV: 1.71, maxVoltageV: 3.6, model: { type: "unknown", reason: "Separate VDD sleep current and maximum are not supplied;7.5µA is a combined typical condition." } },
+          { id: "io", pinId: "VDDIO", returnPinId: "GND", nominalVoltageV: 3.3, minVoltageV: 1.71, maxVoltageV: 3.6, model: { type: "unknown", reason: "Separate VDDIO sleep demand at3.3V is unverified." } },
+        ] },
+      ],
+    },
     pins: {
       left: [
         pin("AP_SDO", "SDO / AD0", { role: "spi_miso", row: "1", voltage: signal, aliases: ["AP_AD0", "AD0", "SDO", "MISO"], note: "SPI data output or I2C/I3C address LSB input; tie LOW for the catalog's assumed 0x68 address. No address strap is modeled." }),

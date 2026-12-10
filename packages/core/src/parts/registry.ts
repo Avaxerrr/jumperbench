@@ -3,6 +3,9 @@ import type { BoardKind, BoardSpec, NormalizedBoard } from "../schema.js";
 import type { ComponentDefinition, ComponentTemplate } from "./types.js";
 import { BUILTIN_PARTS } from "./builtins.js";
 import { listBoardDatabaseEntries, getBoardDatabaseEntry } from "../boardDatabase.js";
+import { getPowerProfileSimulation } from "../powerProfileSimulation.js";
+import { getPowerProfileConverters, getPowerProfileLoads } from "../powerProfiles.js";
+import { batteryOpenCircuitVoltage } from "../powerPhysics.js";
 export type CustomComponentDefinition = ComponentDefinition;
 const definitions = new Map<string, ComponentDefinition>(BUILTIN_PARTS.map(def => [def.kind, def]));
 const variants = new Map<string, ComponentTemplate>();
@@ -63,7 +66,7 @@ export function getAllComponentTemplates(): ComponentTemplate[] {
 export function getPartSearchText(item: ComponentTemplate): string {
     const db = getBoardDatabaseEntry(item.spec.template);
     return [item.templateId, item.category, item.label, item.shortDesc, item.spec.kind, item.spec.value,
-        item.spec.template, item.spec.subtitle, db?.manufacturer, db?.model, db?.revision, db?.sku].filter(Boolean).join(" ").toLowerCase();
+        item.spec.template, item.spec.subtitle, db?.manufacturer, db?.model, db?.revision, db?.sku,...(db?.searchTerms??[]),...(item.searchTerms??[])].filter(Boolean).join(" ").toLowerCase();
 }
 export function searchComponentTemplates(query = ""): ComponentTemplate[] {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -72,25 +75,40 @@ export function searchComponentTemplates(query = ""): ComponentTemplate[] {
 export function getPartDefinition(board: Pick<NormalizedBoard, "kind" | "template">): ComponentDefinition | undefined {
     const base = definitions.get(board.kind);
     const overrides = getBoardDatabaseEntry(board.template)?.definition;
-    return overrides ? { ...base, kind: board.kind, label: base?.label ?? board.kind, ...overrides,
+    const definition = overrides ? { ...base, kind: board.kind, label: base?.label ?? board.kind, ...overrides,
         controls: { ...base?.controls, ...overrides.controls },
         terminals: { ...base?.terminals, ...overrides.terminals },
         power: { ...base?.power, ...overrides.power },
     } : base;
+    const profile = (board as Partial<NormalizedBoard>).powerProfile;
+    if (!profile) return definition;
+    const stages=getPowerProfileConverters({powerProfile:profile}), loads=getPowerProfileLoads({powerProfile:profile});
+    const system=profile.kind === "system"?profile:undefined;
+    const usb=Boolean(system&&(board as NormalizedBoard).pins?.some(pin=>pin.role==="usb_power"));
+    const connections=()=>system?.connections.map(c=>[c.fromPinId,c.toPinId]as const)??[];
+    return { ...(definition ?? { kind: board.kind, label: board.kind }), sharedSimulation: false,
+        controls: {...(system?.logic?{gpio:true}:{}),...(usb?{usbPower:true}:{})}, power: {
+        usb, inputPins: [...new Set([...stages.map(stage=>stage.input.pinId),...loads.map(load=>load.pinId)])], connections, shortConnections:connections,
+        sources: profile.kind === "battery" ? ()=>[{pinId:profile.positivePinId,voltageV:batteryOpenCircuitVoltage(profile.model,profile.model.initialSoc),maxCurrentMa:profile.model.maxDischargeMa,railId:"battery"}]:()=>stages.map(stage=>({pinId:stage.output.pinId,voltageV:stage.output.voltageV,
+            maxCurrentMa:stage.output.maxCurrentMa,enabled:stage.enabled,railId:stage.id,label:stage.id})),
+        returnPin: (_board,id)=>profile.kind==="battery"?profile.negativePinId:stages.find(stage=>stage.output.pinId===id)?.output.returnPinId??stages.find(stage=>stage.input.pinId===id)?.input.returnPinId??loads.find(load=>load.pinId===id)?.returnPinId??system?.logic?.returnPinId??null,
+    } };
 }
 export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "template">) {
     const def = getPartDefinition(board);
     const database = getBoardDatabaseEntry(board.template);
+    const profile = (board as Partial<NormalizedBoard>).powerProfile;
     return { wiring: true, artwork: Boolean(def?.renderGlyph || database?.spec.visual),
         properties: Boolean(def?.guide?.properties.length), trace: def?.trace || def?.bonds ? "internal" : "wires-only",
-        simulation: getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : typeof database?.electrical?.typicalMa === "number" ? "supply-load" : "unsupported",
+        simulation: profile ? profile.kind === "reference" ? "reference" : "profile-dc" : getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : typeof database?.electrical?.typicalMa === "number" ? "supply-load" : "unsupported",
+        ...(profile ? { powerProfile: { kind: profile.kind, basis: profile.evidence?.basis ?? "configured", ...(profile.kind === "load" || profile.kind === "system" ? { selectedMode: profile.selectedMode } : {}) } } : {}),
         controls: def?.controls ?? {}, ...(def?.firmwareExport === false ? { firmwareExport: false } : {}), hardwareAdapter: database?.hardware?.adapterId ?? null } as const;
 }
 export function hasPartControl(board: string | Pick<NormalizedBoard, "kind" | "template">, control: keyof NonNullable<ComponentDefinition["controls"]>): boolean {
     return (typeof board === "string" ? definitions.get(board) : getPartDefinition(board))?.controls?.[control] === true;
 }
 export function getPartSimulation(board: Pick<NormalizedBoard, "kind" | "template">) {
-    return getBoardDatabaseEntry(board.template)?.simulation ?? getPartDefinition(board)?.simulation;
+    return getPowerProfileSimulation(board as NormalizedBoard) ?? getBoardDatabaseEntry(board.template)?.simulation ?? getPartDefinition(board)?.simulation;
 }
 
 export function getPartPowerSources(board: NormalizedBoard) {

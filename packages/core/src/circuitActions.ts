@@ -185,6 +185,7 @@ export function updateBoardInSpec(
     voltage?: string;
     value?: string;
     props?: Record<string, string | number | boolean>;
+    powerProfile?: BoardSpec["powerProfile"];
     polarized?: boolean;
     color?: string;
   },
@@ -202,6 +203,10 @@ export function updateBoardInSpec(
 
   if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
   if (patch.iconId !== undefined) target.iconId = patch.iconId ?? undefined;
+  if (Object.prototype.hasOwnProperty.call(patch, "powerProfile")) {
+    if (patch.powerProfile === undefined) delete target.powerProfile;
+    else target.powerProfile = structuredClone(patch.powerProfile);
+  }
   if (patch.subtitle !== undefined) target.subtitle = patch.subtitle.trim() || undefined;
   if (patch.kind !== undefined) target.kind = patch.kind;
   if (patch.visual !== undefined) target.visual = patch.visual;
@@ -558,16 +563,19 @@ export function findWiresCrossedByPolyline(
 export function updateWireInSpec(
   spec: WiringSpecInput,
   wireId: string,
-  patch: { note?: string; label?: string; color?: string; groups?: string[] },
+  patch: { note?: string; label?: string; color?: string; groups?: string[]; electrical?: WireSpec["electrical"] | null },
 ): WiringSpecInput {
   const next = cloneSpec(spec);
   const wires = next.wires ?? [];
-  const target = wires.find((w, idx) => (w.id ?? `w${idx + 1}`) === wireId);
+  const index = normalizeWiringSpec(spec).wires.findIndex(wire => wire.id === wireId);
+  const target = wires[index];
   if (!target) return spec;
 
   if (patch.note !== undefined) target.note = patch.note.trim() || undefined;
   if (patch.label !== undefined) target.label = patch.label.trim() || undefined;
   if (patch.color !== undefined) target.color = patch.color.trim() || undefined;
   if (patch.groups !== undefined) target.groups = patch.groups;
+  if (patch.electrical === null) delete target.electrical;
+  else if (patch.electrical !== undefined) target.electrical = structuredClone(patch.electrical);
   return next;
 }

@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { estimatedSupplyProfile } from "./powerProfileHelpers.js";
 export const board: BoardDatabaseEntry = {
     id: "invensense/mpu6050-gy521",
     manufacturer: "InvenSense / TDK",
@@ -14,6 +15,7 @@ export const board: BoardDatabaseEntry = {
         i2cAddrHint: "Tie AD0 to 3.3V on one board to change its address from 0x68 to 0x69",
     },
     spec: {
+        powerProfile: estimatedSupplyProfile({ nominalVoltageV: 3.3, minVoltageV: 3.2, maxVoltageV: 5, typicalMa: 4, peakMa: 5, conditions: "Generic GY-521 carrier scenario4/5mA. Carrier regulator/indicator population and configured MPU mode are not identified; current and voltage window remain assumptions." }),
         name: "GY-521 (MPU-6050)",
         subtitle: "6-Axis Accel + Gyro · I2C",
         kind: "sensor",

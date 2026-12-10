@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { estimatedSupplyProfile } from "./powerProfileHelpers.js";
 export const board: BoardDatabaseEntry = {
     id: "hc/hc-sr04",
     manufacturer: "ElecFreaks / Generic",
@@ -8,6 +9,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "HC-SR04",
     electrical: { typicalMa: 15, peakMa: 20 },
     spec: {
+        powerProfile: estimatedSupplyProfile({ nominalVoltageV: 5, minVoltageV: 4.75, maxVoltageV: 5.25, typicalMa: 15, peakMa: 20, conditions: "Generic5V module scenario15/20mA; this is not a verified echo/transducer waveform or exact HC-SR04 assembly rating." }),
         name: "HC-SR04 Ultrasonic",
         subtitle: "5V · 2–400 cm Sonar",
         kind: "sensor",

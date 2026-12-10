@@ -104,7 +104,11 @@ describe("exact u-blox GNSS modules and SparkFun breakout", () => {
     expect(b.pins.some(p => p.role === "usb_power" || p.role.startsWith("spi_"))).toBe(false);
     expect(extractFirmwarePinMap(d)).toEqual([]);
     expect(getPartCapabilities(b).hardwareAdapter).toBeNull();
-    expect(getPartCapabilities(b).simulation).toBe(template === sparkfun.id ? "model" : "unsupported");
+    expect(getPartCapabilities(b).simulation).toBe(template === sparkfun.id ? "model" : "profile-dc");
+    if (template !== sparkfun.id) {
+      expect(b.powerProfile).toMatchObject({ kind: "load", evidence: { basis: "estimate" } });
+      if (b.powerProfile?.kind === "load") expect(b.powerProfile.modes[0]!.loads.find(load => load.pinId === "V_BCKP")?.model.type).toBe("unknown");
+    }
     const rf = resolveBoardPin(b, "RF_IN")!;
     expect(rf.role).toBe("other");
     expect(lookupPinProfile(b, rf)?.tags.some(t => t.category === "adc")).toBe(false);

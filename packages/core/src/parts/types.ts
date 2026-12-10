@@ -4,12 +4,14 @@ import type { ThemeMode } from "../presets.js";
 import type { ComponentGuide, ComponentPropsMap } from "./propertyUtils.js";
 import type { SafetyIssue, SafetyRule } from "../safety.js";
 import type { SimulationInputState, SimulatedBoardState, SimulationAlert } from "../simulate.js";
+import type { PowerProfileInput } from "../powerProfiles.js";
 export type PartCategory = "mcu" | "sensor" | "display" | "actuator" | "module" | "passive" | "active" | "power" | "connector";
 export interface ComponentTemplate {
     templateId: string;
     category: PartCategory | "board";
     label: string;
     shortDesc: string;
+    searchTerms?: readonly string[];
     defaultValue?: string;
     spec: Omit<BoardSpec, "id">;
 }
@@ -34,7 +36,7 @@ export interface PartSourceOptions {
 export interface PartPowerRail {
     pinId: string;
     voltageV: number;
-    maxCurrentMa: number;
+    maxCurrentMa?: number;
     label?: string;
     enabled?: boolean;
     /** Outputs are independent by default. Set the same ID only for electrically shared outputs. */
@@ -42,6 +44,10 @@ export interface PartPowerRail {
 }
 export interface PartPowerLoad { pinId: string; typicalMa: number; peakMa: number }
 export interface PartPower {
+    /** Electrical support scope for a family whose implemented circuit may be passive-only. */
+    support?: {scope:"dc"|"passive-only"|"ratings-only"|"reference";detail:string;sources?:readonly string[]};
+    /** Optional reusable declarative profile; instance powerProfile and stock spec take precedence. */
+    profile?: PowerProfileInput | null | ((board: NormalizedBoard) => PowerProfileInput | null | undefined);
     /** Header terminals that may power the shared MCU model. Omitted preserves legacy inference. */
     inputPins?: readonly string[];
     /** Physical USB power capability, independent of current-draw ratings. */
@@ -52,6 +58,8 @@ export interface PartPower {
     sources?: (board: NormalizedBoard) => readonly PartPowerRail[];
     /** Conductive supply paths for static budgets; independent of visual trace and structural simulation. */
     connections?: (board: NormalizedBoard, input: SimulationInputState) => PartConnections;
+    /** Copper/contact paths for source-short detection; excludes consuming loads and meter-only resistance continuity. */
+    shortConnections?: (board: NormalizedBoard, input: SimulationInputState) => PartConnections;
     /** Reference return for any terminal (signals and bundled power ports).
      * Defaults to the first ground. Return null for a signal requiring no common ground.
      */
@@ -80,6 +88,10 @@ export interface PartSimulationContext {
     numberProp: (key: string, fallback: number) => number;
     stringProp: (key: string, fallback: string) => string;
     resistor: (a: string, b: string, ohms: number, conducting?: boolean) => void;
+    /** Positive amperes flow from a to b; an ideal current sink, not a voltage source. */
+    current: (a: string, b: string, amps: number) => void;
+    /** Closed external supply/return path, excluding the aggregate load itself. */
+    supplyConnected: (positivePinId: string, returnPinId: string) => boolean;
     diode: (a: string, b: string, forwardV: number, ohms: number) => void;
     source: (positive: string, negative: string, volts: number, ohms?: number, options?: boolean | PartSourceOptions) => void;
 }
@@ -91,6 +103,8 @@ export interface PartReadoutContext {
     voltage: (pinId: string) => number | null;
     /** Live primary output current, including loads behind a bundled MCU cable. */
     sourceCurrentMa: (pinId: string) => number;
+    /** Signed primary-source current: positive delivery, negative absorption. */
+    sourceSignedCurrentMa?: (pinId: string) => number;
     numberProp: (key: string, fallback: number) => number;
     alerts: SimulationAlert[];
     driven: (pinId: string) => boolean;

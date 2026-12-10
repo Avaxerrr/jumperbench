@@ -707,7 +707,7 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
     updateActiveSheet((sheet) => ({ ...sheet, wiredKeys: [] }), { syncBridge: true });
   }, [updateActiveSheet]);
 
-  const { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, saveCanvasGroup, removeCanvasGroup } = useCircuitActions({
+  const { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, editWireElectrical, saveCanvasGroup, removeCanvasGroup } = useCircuitActions({
     spec, computed, boardPositions, commitSpec, allowUnsafeWiring, showToast,
     setEditingBoardId, setSelectedWireId, setColorPickerWireId, setEditingPinRef,
   });
@@ -998,6 +998,7 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
     breakWire,
     breakWires,
     editWireNote,
+    editWireElectrical,
     moveBoard,
     moveBoards,
     saveCanvasGroup,

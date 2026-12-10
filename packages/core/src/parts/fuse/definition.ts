@@ -5,7 +5,7 @@ export const definition:ComponentDefinition={
   kind:"fuse",label:"Fuse reference",category:"power",icon:PART_ICONS.resistor,terminals:{fixed:true},
   defaultPins:{left:[{id:"A",label:"A",role:"other"}],right:[{id:"B",label:"B",role:"other"}]},
   templates:[["fuse-link","Fuse link"],["fuse-resettable","Resettable fuse reference"]].map(([templateId,label])=>({templateId:templateId!,category:"power" as const,label:label!,shortDesc:"Manual intact/open DC path · no trip/thermal simulation",spec:{kind:"fuse",name:label}})),
-  trace:path,power:{connections:path},simulation:{connections:path,continuity:path,stamp:({board,resistor})=>{for(const[a,b]of path(board))resistor(a,b,.05);},
+  trace:path,power:{connections:path,shortConnections:path},simulation:{connections:path,continuity:path,stamp:({board,resistor})=>{for(const[a,b]of path(board))resistor(a,b,.05);},
     readout:({board})=>({boardId:board.id,status:path(board).length?"closed":"open",active:false,detail:path(board).length?"Intact · no auto-trip":"Open"})},
   guide:{kind:"fuse",title:"Manual fuse continuity reference",designator:"F",category:"passive",
     summary:"An intact fuse carries DC; an explicitly open fuse breaks the path.",

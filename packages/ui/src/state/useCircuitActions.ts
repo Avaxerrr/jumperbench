@@ -1,5 +1,5 @@
 import { useCallback } from "preact/hooks";
-import type { BoardKind, BoardSizeMode, BoardSpec, BoardVisual, CanvasGroup, ComputedDiagram, PinRole, PinSide, Point, WiringSpecInput } from "@jumperbench/core";
+import type { BoardKind, BoardSizeMode, BoardSpec, BoardVisual, CanvasGroup, ComputedDiagram, PinRole, PinSide, Point, PowerProfileInput, WireElectricalInput, WiringSpecInput } from "@jumperbench/core";
 import { setCanvasGroupInSpec, removeCanvasGroupFromSpec } from "@jumperbench/core";
 import { addBoardToSpec, addPinToBoardInSpec, addWireToSpec, evaluateProposedWire, canSwapComponentPolarity, canFlipBoardPins, swapComponentPolarityInSpec, flipBoardPinsInSpec, removeBoardFromSpec, removeBoardsFromSpec, removePinFromSpec, removeWireFromSpec, removeWiresFromSpec, reorderPinInSpec, updateBenchMeta, updateBoardInSpec, updatePinInSpec, updateWireInSpec } from "@jumperbench/core";
 
@@ -69,6 +69,7 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
         props?: Record<string, string | number | boolean>;
         polarized?: boolean;
         color?: string;
+        powerProfile?: PowerProfileInput | null;
       },
       options?: { silent?: boolean },
     ) => {
@@ -245,6 +246,9 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
     },
     [commitSpec],
   );
+  const editWireElectrical = useCallback((wireId: string, electrical: WireElectricalInput | null) => {
+    commitSpec(s => updateWireInSpec(s, wireId, { electrical }), { toastMsg: "Wire electrical model updated" });
+  }, [commitSpec]);
 
 
   const saveCanvasGroup = useCallback((group: CanvasGroup) => {
@@ -253,5 +257,5 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
   const removeCanvasGroup = useCallback((id: string) => {
     commitSpec(s => removeCanvasGroupFromSpec(s, id), { toastMsg: "Ungrouped components" });
   }, [commitSpec]);
-  return { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, saveCanvasGroup, removeCanvasGroup };
+  return { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, editWireElectrical, saveCanvasGroup, removeCanvasGroup };
 }

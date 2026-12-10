@@ -1,5 +1,6 @@
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
+import { estimatedSupplyProfile } from "./powerProfileHelpers.js";
 export const board: BoardDatabaseEntry = {
     id: "sitronix/st7789-tft-13",
     manufacturer: "Sitronix",
@@ -8,6 +9,7 @@ export const board: BoardDatabaseEntry = {
     silkscreenModel: "ST7789",
     electrical: { typicalMa: 40, peakMa: 65 },
     spec: {
+        powerProfile: estimatedSupplyProfile({ nominalVoltageV: 3.3, minVoltageV: 3, maxVoltageV: 3.6, typicalMa: 40, peakMa: 65, conditions: "Generic display40/65mA scenario with backlight assumed active. Display image/backlight PWM and separate BLK supply loading are not executed; no exact panel assembly rating is claimed." }),
         name: '1.3" IPS TFT (ST7789)',
         subtitle: "240×240 · SPI · 3.3V Only",
         kind: "display",

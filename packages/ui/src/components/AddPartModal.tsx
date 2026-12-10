@@ -6,6 +6,7 @@ import type {
   ComponentTemplate,
   PartCategory,
   SavedLibraryItem,
+  PowerProfile,
 } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
@@ -13,6 +14,7 @@ import {
   getBoardSilhouetteOptions,
   PART_CATEGORIES,
   resolvePartCategory,
+  getPartPowerSupport,
 } from "@jumperbench/core";
 import {
   IconBookmark,
@@ -27,6 +29,8 @@ import {
 } from "./Icons.js";
 import { ThemedSelect } from "./FormControls.js";
 import { PartIconPicker } from "./PartIconPicker.js";
+import { PowerProfileEditor } from "./PowerProfileEditor.js";
+import { PowerSupportBadge } from "./PowerSupportBadge.js";
 import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 
 interface AddPartModalProps {
@@ -59,6 +63,7 @@ export function AddPartModal({
     userLibrary.length > 0 ? "library" : (activeCategories[0]?.id ?? "mcu"),
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [powerFilter, setPowerFilter] = useState("all");
   const [selected, setSelected] = useState<ComponentTemplate>(
     allTemplates.find((t) => resolvePartCategory(t.category, t.spec.kind) === (activeCategories[0]?.id ?? "mcu")) ??
       allTemplates[0]!,
@@ -75,6 +80,8 @@ export function AddPartModal({
   const [leftPinsCsv, setLeftPinsCsv] = useState("VCC, GND, SDA, SCL");
   const [rightPinsCsv, setRightPinsCsv] = useState("");
   const [saveCustomToLibrary, setSaveCustomToLibrary] = useState(true);
+  const [modPowerProfile, setModPowerProfile] = useState<PowerProfile | undefined>();
+  const [modPowerProfileValid, setModPowerProfileValid] = useState(true);
 
   const libFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -85,6 +92,7 @@ export function AddPartModal({
   };
 
   const handleAddTemplate = () => {
+    if (!filteredTemplates.some(template => template.templateId === selected.templateId)) return;
     const spec: Omit<BoardSpec, "id"> = {
       ...selected.spec,
       catalogId: selected.templateId,
@@ -97,6 +105,7 @@ export function AddPartModal({
 
   const handleAddCustomModule = (e: Event) => {
     e.preventDefault();
+    if (!modPowerProfileValid) return;
     const parseCsv = (csv: string) =>
       csv
         .split(",")
@@ -113,6 +122,7 @@ export function AddPartModal({
       iconId: modIconId,
       visual: modVisual,
       voltage: modVoltage.trim() || undefined,
+      ...(modPowerProfile ? { powerProfile: modPowerProfile } : {}),
       pins: {
         left: left.length > 0 ? left : undefined,
         right: right.length > 0 ? right : undefined,
@@ -153,9 +163,12 @@ export function AddPartModal({
   };
 
   const q = searchQuery.trim().toLowerCase();
-  const filteredTemplates = q
+  const templateMatches = q
     ? searchComponentTemplates(q)
     : allTemplates.filter((t) => resolvePartCategory(t.category, t.spec.kind) === tab);
+  const matchesPower = (spec: Omit<BoardSpec, "id">) => powerFilter === "all" || getPartPowerSupport(spec).status === powerFilter;
+  const filteredTemplates = templateMatches.filter(t => matchesPower(t.spec));
+  const selectedIsVisible = filteredTemplates.some(template => template.templateId === selected.templateId);
 
   const filteredLibrary = q
     ? userLibrary.filter(
@@ -164,6 +177,7 @@ export function AddPartModal({
           (item.description ?? "").toLowerCase().includes(q),
       )
     : userLibrary;
+  const visibleLibrary = filteredLibrary.filter(item => matchesPower(item.spec));
 
   return (
     <div
@@ -252,6 +266,11 @@ export function AddPartModal({
                 onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
               />
             </div>
+            <label class="jb-catalog-power-filter"><span>Power support</span><select class="jb-input" aria-label="Power support filter" value={powerFilter}
+              onChange={event => setPowerFilter(event.currentTarget.value)}>
+              <option value="all">All support levels</option><option value="modeled">DC modeled</option><option value="estimated">Estimated</option>
+              <option value="reference">Wiring reference</option><option value="unknown">Power unknown</option>
+            </select></label>
           </div>
         )}
 
@@ -292,11 +311,11 @@ export function AddPartModal({
                 </div>
               </div>
 
-              {filteredLibrary.length === 0 ? (
+              {visibleLibrary.length === 0 ? (
                 <div class="jb-library-empty">
                   <IconBookmark size={20} />
                   <strong style={{ fontSize: "12.5px", color: "var(--jb-text)" }}>
-                    My Library is empty
+                    {userLibrary.length === 0 ? "My Library is empty" : "No saved boards match this power support filter"}
                   </strong>
                   <span style={{ fontSize: "11.5px", maxWidth: "360px" }}>
                     Create a board under <strong>Custom</strong> or click <strong>✎ → Save to Library</strong> on any board to reuse it here.
@@ -313,7 +332,7 @@ export function AddPartModal({
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "260px", overflowY: "auto" }}>
-                  {filteredLibrary.map((item) => (
+                  {visibleLibrary.map((item) => (
                     <div key={item.id} class="jb-library-row">
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                         <div class="jb-part-icon-box">
@@ -324,6 +343,7 @@ export function AddPartModal({
                           <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
                             {item.description ?? item.spec.kind ?? "Custom board"}
                           </div>
+                          <PowerSupportBadge part={item.spec} />
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
@@ -373,13 +393,14 @@ export function AddPartModal({
                         <div class="jb-template-description" title={tpl.shortDesc}>
                           {tpl.shortDesc}
                         </div>
+                        <PowerSupportBadge part={tpl.spec} />
                       </div>
                     </button>
                   );
                 })}
                 {filteredTemplates.length === 0 && (
                   <div style={{ gridColumn: "1 / -1", padding: "18px", textAlign: "center", color: "var(--jb-text-subtle)", fontSize: "12px" }}>
-                    No parts match "{searchQuery}"
+                    {q ? `No parts match "${searchQuery}" with this power support filter.` : "No parts in this category match this power support filter."}
                   </div>
                 )}
               </div>
@@ -475,6 +496,8 @@ export function AddPartModal({
                   placeholder="OUT, INT, TX, RX"
                 />
               </div>
+              <PowerProfileEditor pins={[...leftPinsCsv.split(","), ...rightPinsCsv.split(",")].map(id => id.trim()).filter(Boolean).map(id => ({ id }))}
+                defaultVoltageV={parseFloat(modVoltage)} onDraftChange={(profile, valid) => { setModPowerProfile(profile); setModPowerProfileValid(valid); }} />
             </form>
           )}
         </div>
@@ -492,7 +515,7 @@ export function AddPartModal({
                   />
                   <span>Also save to My Library</span>
                 </label>
-                <button type="button" form="jb-custom-board-form" data-local-submit class="jb-btn jb-btn-primary"
+                <button type="button" form="jb-custom-board-form" data-local-submit class="jb-btn jb-btn-primary" disabled={!modPowerProfileValid}
                   onClick={event => submitLocalForm(event.currentTarget.form)}>
                   <IconPlus size={14} />
                   <span>Add Custom Board</span>
@@ -503,7 +526,7 @@ export function AddPartModal({
                 <span style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
                   Selected: <strong style={{ color: "var(--jb-text)" }}>{selected.label}</strong>
                 </span>
-                <button type="button" class="jb-btn jb-btn-primary" onClick={handleAddTemplate}>
+                <button type="button" class="jb-btn jb-btn-primary" disabled={!selectedIsVisible} onClick={handleAddTemplate}>
                   <IconPlus size={14} />
                   <span>Add {customName || selected.label}</span>
                 </button>
