@@ -11,6 +11,21 @@ every header position. Repeated non-power labels use a short position suffix
 when needed, such as `RESV 2` and `RESV 3`. Unused pins keep readable text and a
 subdued contact; their unused restrictions remain in the pin details.
 
+The Inspector's **Power Summary** keeps simulated current, the planning estimate,
+and compact rail readings visible. Parts without current data appear as a count;
+expand it to see and locate them. Expand a rail for its full name, limit basis and
+known/unspecified loads. Unspecified draw is excluded from estimates, so those
+rail readings remain marked **Incomplete**. The card initially shows up to three
+rails plus any additional overloaded rails; **Show more rails** reveals the rest.
+Estimated limits retain **est.** labels and do not certify hardware capacity.
+
+With simulation power on, controller headers use one compact row for the live
+board power reading and optional **USB ON/OFF** toggle. The reading distinguishes
+USB, external power and an unpowered board; turning USB off can leave a board
+powered through its external supply. Click the USB control, or focus it and press
+Enter/Space, to toggle its simulated supply. The normal subtitle returns when
+simulation is off or in Build; header hover details retain it while powered.
+
 Workbench uses **A** for quick component search, including saved custom parts,
 and **Shift+A** for the full catalog. Search appears at the last canvas pointer
 position, or the visible canvas center when there is no pointer position. Use

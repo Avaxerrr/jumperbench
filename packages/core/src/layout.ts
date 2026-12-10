@@ -1,4 +1,4 @@
-import { getPartDefinition, isPartController } from "./parts/registry.js";
+import { getPartDefinition, hasPartControl, isPartController } from "./parts/registry.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, PinSide } from "./schema.js";
 import { getBoardConnectors, getBoardSilhouette, resolveBoardSilhouette, type BoardConnector } from "./boardSilhouettes.js";
 import { isFramelessComponentKind } from "./components.js";
@@ -160,7 +160,10 @@ function measureDefaultBoardSize(board: NormalizedBoard, metrics: LayoutMetrics)
     return { width, height, headerHeight: 0 };
   }
 
-  const headerHeight = board.subtitle ? (isRail ? 46 : 52) : isRail ? 34 : 38;
+  // Controllers reserve one secondary header row for the live power status/control.
+  // Its space is stable when simulation is off, so toggling power never moves pins.
+  const hasPowerHeader = isPartController(board) || hasPartControl(board, "usbPower");
+  const headerHeight = hasPowerHeader ? 52 : board.subtitle ? (isRail ? 46 : 52) : isRail ? 34 : 38;
 
   const leftPins = board.pinsBySide.left;
   const rightPins = board.pinsBySide.right;

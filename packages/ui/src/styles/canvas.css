@@ -357,6 +357,10 @@
   fill: rgba(255, 255, 255, 0.3);
 }
 
+.jb-board-usb-control:hover > rect { stroke: #FFFFFF; stroke-width: 1.2; }
+.jb-board-usb-control:focus-visible { outline: none; }
+.jb-board-usb-control:focus-visible > rect { stroke: var(--jb-accent); stroke-width: 2.5; }
+
 /* Rich pin capability pills inside hover tooltip & BoardInfoModal */
 .jb-tooltip-volt {
   font-size: 10px;

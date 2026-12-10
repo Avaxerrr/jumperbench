@@ -1,5 +1,6 @@
 import { PartUsbPowerControl } from "./PartUsbPowerControl.js";
-import { hasPartControl, isPartGpioPin } from "@jumperbench/core";
+import { BoardPowerStatus } from "./BoardPowerStatus.js";
+import { hasPartControl, isPartController, isPartGpioPin } from "@jumperbench/core";
 import type {
   ComputedDiagram,
   NetTraceResult,
@@ -133,7 +134,11 @@ export function BoardLayer({
         const framelessChromeY = isFrameless ? getFramelessChromeY(pb, hasPartGuide) : rect.y + 2;
         const hasDatasheet = getBoardProfile(board) !== null || hasPartGuide;
 
-        const badgeText = rect.width >= 220 ? (board.value ?? board.voltage?.raw) : undefined;
+        const simBoard = lens === "workbench" && simPowered ? simulation?.boardStates[board.id] : undefined;
+        const powerInHeader = !isFrameless && lens === "workbench" && simPowered &&
+          (isPartController(board) || hasPartControl(board, "usbPower"));
+
+        const badgeText = !powerInHeader && rect.width >= 220 ? (board.value ?? board.voltage?.raw) : undefined;
         const badgeWidth = badgeText ? Math.max(36, badgeText.length * 7 + 12) : 0;
         const editBtnX = rect.x + rect.width - 22;
         const infoBtnX = hasDatasheet ? editBtnX - 21 : editBtnX;
@@ -147,8 +152,6 @@ export function BoardLayer({
           !activeFilterBoardIds.has(board.id);
         const boardOpacity = traceDimmed ? 0.3 : filterDimmed ? 0.18 : 1;
         const isSelected = selectedBoardIds.has(board.id);
-        const simBoard =
-          lens === "workbench" && simPowered ? simulation?.boardStates[board.id] : undefined;
         const isSimSwitchable =
           lens === "workbench" &&
           simPowered &&
@@ -189,9 +192,9 @@ export function BoardLayer({
                 style={{ pointerEvents: "none" }}
               />
             )}
-            <PartUsbPowerControl board={board} diagram={computed.diagram} input={simInput}
+            {isFrameless && <PartUsbPowerControl board={board} diagram={computed.diagram} input={simInput}
               enabled={lens === "workbench" && simPowered} x={rect.x + rect.width - 82} y={rect.y - 70}
-              onToggle={onToggleSimMcuUsb} />
+              onToggle={onToggleSimMcuUsb} />}
             {isFrameless ? (
               <>
                 <rect
@@ -358,7 +361,7 @@ export function BoardLayer({
                         : board.subtitle;
                     return (
                       <>
-                        <title>{board.name}</title>
+                        <title>{board.name}{board.subtitle ? `\n${board.subtitle}` : ""}</title>
                         <text
                           x={rect.x + 12}
                           y={rect.y + 21}
@@ -368,7 +371,7 @@ export function BoardLayer({
                         >
                           {titleDisplay}
                         </text>
-                        {subDisplay && (
+                        {subDisplay && !powerInHeader && (
                           <text
                             x={rect.x + 12}
                             y={rect.y + 37}
@@ -470,6 +473,10 @@ export function BoardLayer({
                     </text>
                   </g>
                 </g>
+
+                {powerInHeader && <BoardPowerStatus board={board} diagram={computed.diagram} input={simInput}
+                  state={simBoard} rect={rect} headerText={silStyle.headerText} darkSurface={silStyle.darkSurface}
+                  onToggleUsb={onToggleSimMcuUsb} />}
 
                 {(() => {
                   const cardGlyph = renderComponentGlyphMarkup(
@@ -831,7 +838,7 @@ export function BoardLayer({
                 simBoard.status === "short";
               const isWarn = simBoard.status === "overcurrent";
               const isLit = isLed && (simBoard.status === "lit" || simBoard.status === "overcurrent");
-              const showBadge = Boolean(simBoard.detail);
+              const showBadge = !powerInHeader && Boolean(simBoard.detail);
 
               const pillText = isSimSwitchable
                 ? simBoard.active
