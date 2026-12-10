@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -14,6 +15,27 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.ti.com/lit/ds/symlink/sn74hc595.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "SN74HC595N (PDIP-16) · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/sn74hc595.pdf",
+  "conditions": "The electrical table gives static ICC≤80µA at6V through85°C, with inputs at rails and IO=0. This conservative bound is not typical draw. Clock-frequency/CPD effects and external output loading need a separate switching model; register/logic state is not executed.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 5,
+    "minVoltageV": 2,
+    "maxVoltageV": 6
+  },
+  "modes": [
+    {
+      "id": "static-unloaded-upper-bound",
+      "label": "Static unloaded · 80µA ceiling scenario",
+      "typicalMa": 0.08,
+      "peakMa": 0.08
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "SN74HC595N (PDIP-16)",

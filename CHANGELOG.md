@@ -8,6 +8,14 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Expanded exact-assembly power profiles across MCU carriers, Linux-board headers,
+  sensors, interfaces and drivers, with sourced operating scenarios and explicit
+  unknown assembly/auxiliary loads. Board inventories distinguish software model
+  scope from the measurements required on actual hardware.
+- Declarative directional input paths, nominal source selectors, mutually exclusive
+  supply methods and explicit host USB fixtures; optional unknown converter capacity
+  and bounded linear dropout tracking. Parallel known/unknown loads can share a rail.
+
 - Composed board power systems retaining own consumption, regulator outputs and
   supplied GPIO; conserved legacy supply accounting with explicit estimate labels.
 - Configurable wire resistance/copper geometry; battery SOC/OCV, startup envelopes,
@@ -60,6 +68,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Changed
 
+- Stock instances without an explicit stored profile inherit the expanded catalog
+  models. Existing terminal identities remain stable; updated totals can expose
+  assembly or auxiliary demand that was previously hidden behind a legacy estimate.
+
 - Power Summary separates live source-terminal watts from nominal typical/peak
   planning, checks per-rail current and counts converter demand upstream once.
   Missing ratings, unsupported conditions and non-convergence remain visible;
@@ -84,6 +96,12 @@ batch; it does not mean packages or a Git tag have been published.
   internal dependency ranges and the npm lockfile.
 
 ### Fixed
+
+- Preserved disabled SBC GPIO/USB capabilities under system profiles, modeled
+  documented alternate supply methods without false inactive/backfeed states,
+  and prevented automatic USB from bypassing wired or disabled external supplies.
+- Checked exclusive supply methods through external conductive paths and retained
+  voltage-conflict checks when a new wire joins unlike regulated outputs.
 
 - Board pin labels share compact canvas/SVG formatting, retain full header/GPIO
   details on hover, and reserve space for top/bottom contacts. Unused labels stay

@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -11,6 +12,22 @@ export const board: BoardDatabaseEntry = {
     revision: "Manufacturer black PCB marked 2012/10/12 · manual 2024-04-23", silkscreenModel: "NXP MFRC522", datasheetUrl: "https://joy-it.net/en/products/SBC-RFID-RC522",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "SBC-RFID-RC522 SPI Reader Module · explicit incomplete supply scope",
+  "source": "https://joy-it.net/en/products/SBC-RFID-RC522",
+  "conditions": "Antenna matching, oscillator, RF duty and populated carrier circuitry determine the complete reader draw. Bare MFRC522 per-domain figures do not characterize this exact assembled reader.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "Antenna matching, oscillator, RF duty and populated carrier circuitry determine the complete reader draw. Bare MFRC522 per-domain figures do not characterize this exact assembled reader."
+    }
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://joy-it.net/en/products/SBC-RFID-RC522 (selected product photograph; coarse PCB hue only).

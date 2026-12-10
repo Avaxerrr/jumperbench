@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail, diodePath, usbScenario } from "./controllerPowerModels.js";
 // PCB appearance (coarse reference color, not a footprint): https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -12,7 +13,7 @@ const id = "raspberrypi/pico-2";
  * Header order is component-side view with Micro-USB at the top.
  * Whole-board current ratings and physical runtime support are intentionally unspecified.
  */
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id,
     // Shared GP-number firmware naming, including RP2350; not a CPU/runtime declaration.
     firmware: { family: "rp2040" },
@@ -152,3 +153,15 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {
+ source:"https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
+ detail:"Pico2 SC1631: USB↔VBUS, D1→VSYS, RT6150 buck-boost→3V3. Datasheet release5 table2 supplies typical VBUS5V currents for specific firmware/tests (GPIO0/1 debug probe, otherGPIO/SWD unconnected, USB host connected). KCL carries that baseline current past D1 onto VSYS; it already includes whole-board regulator draw, so the3V3 stage adds incremental external loads only. Known scenarios are restricted to the configured nominalD1 operating point VSYS4.65–4.75V; they are not maximum ratings or predictions at arbitraryVSYS. Diode0.3V/90% incremental conversion are editable approximations. Real hardware is needed for other firmware, voltage, temperature and output capacity.3V3_EN/RUN/boot transients are not executed.",
+ loadPin:"VSYS",ground:"GND",nominalV:4.7,range:[1.8,5.5],logic:{pin:"3V3",voltageV:3.3},usbSource:usbScenario("USB","GND"),
+ scenarios:[
+  {id:"usb-hello-serial-typical",label:"USB5V Hello_serial typical",range:[4.65,4.75],model:{type:"constant-current",typicalMa:12.427,peakMa:12.427}},
+  {id:"usb-boot-idle-typical",label:"USB5V boot-idle typical",range:[4.65,4.75],model:{type:"constant-current",typicalMa:5.470,peakMa:5.470}},
+  {id:"usb-boot-peak-example",label:"USB5V boot peak example",range:[4.65,4.75],model:{type:"constant-current",typicalMa:14.260,peakMa:14.260}},
+ ],
+ converters:[switchingRail("rt6150-buck-boost","VSYS","3V3","GND",3.3,1.8,5.5)],connections:[["USB","VBUS"]],paths:[diodePath("vbus-d1-vsys","VBUS","VSYS")]
+});

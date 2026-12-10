@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,33 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x20", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "MCP23017-I/SP (SPDIP-28) · selected supply scenario",
+  "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/20001952C.pdf",
+  "conditions": "DS20001952C D004/D005 maximum-only data:1mA at1MHz; standby1µA through85°C. These are conservative configured ceilings, not typical consumption. Pull-ups, output loading and register activity are outside this unloaded baseline.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "VSS",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.7,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "clocked-upper-bound",
+      "label": "1MHz · 1mA ceiling scenario",
+      "typicalMa": 1,
+      "peakMa": 1
+    },
+    {
+      "id": "standby-upper-bound",
+      "label": "Standby · 1µA ceiling scenario",
+      "typicalMa": 0.001,
+      "peakMa": 0.001
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "MCP23017-I/SP (SPDIP-28)",

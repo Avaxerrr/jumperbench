@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,63 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     electrical: { defaultI2cAddress: "0x40" },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "PCA9685 revC carrier · logic contribution and separate servo rail",
+  "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+  "conditions": "PCA9685 Rev4 Table14 unloaded logic contribution: operating6mA typical/10mA max at1MHz; standby2.2µA/15.5µA. Carrier VCC, V+ and all repeated contacts retain their separate nets. No servo current, PWM outputs or reverse-protection MOSFET behavior is fabricated. LEDs and bus overhead are not included in chip current.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC_JP3",
+    "returnPinId": "GND_JP3",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 5
+  },
+  "modes": [
+    {
+      "id": "logic-operating-unloaded",
+      "label": "Logic operating · unloaded chip contribution",
+      "typicalMa": 6,
+      "peakMa": 10
+    },
+    {
+      "id": "logic-sleep-unloaded",
+      "label": "Logic sleep · unloaded chip contribution",
+      "typicalMa": 0.0022,
+      "peakMa": 0.0155
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "assembly-overhead",
+      "pinId": "VCC_JP3",
+      "returnPinId": "GND_JP3",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3,
+      "maxVoltageV": 5,
+      "reason": "Exact carrier power LED, bus pullup and output loading are uncharacterized."
+    },
+    {
+      "id": "servo-distribution",
+      "pinId": "VPLUS_JP3",
+      "returnPinId": "GND_JP3",
+      "nominalVoltageV": 5,
+      "minVoltageV": 0,
+      "maxVoltageV": 12,
+      "reason": "External servo demand and copper losses are separate from VCC logic draw. Configure external servos and verify the power path; PWM control is not simulated."
+    },
+    {
+      "id": "protected-servo-input",
+      "pinId": "VIN_SERVO",
+      "returnPinId": "GND_TERM",
+      "nominalVoltageV": 5,
+      "minVoltageV": 0,
+      "maxVoltageV": 12,
+      "reason": "The reverse-protection MOSFET path is not characterized; do not assume VIN_SERVO supplies V+ in this passive-contact model."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/815 (product photograph; coarse PCB hue, not a calibrated color).

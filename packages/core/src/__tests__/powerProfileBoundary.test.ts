@@ -22,7 +22,9 @@ it.each([false, true])("flags output backfeed while the converter is disabled or
 
 it("conserves a legacy bundled-MCU supply and labels uncharacterized internal conversion as estimated", () => {
   const bench = getAllComponentTemplates().find(template => template.templateId === "bench-psu")!.spec;
-  const d = normalizeWiringSpec({ title: "Legacy USB boundary", boards: [{ ...bench, id: "source" }, { id: "uno", template: "arduino/uno-r3" }],
+  // Deliberately exercise legacy compatibility rather than inheriting the new
+  // stock UNO system profile (covered by the board-specific path regressions).
+  const d = normalizeWiringSpec({ title: "Legacy USB boundary", boards: [{ ...bench, id: "source" }, { id: "uno", template: "arduino/uno-r3", powerProfile: null }],
     wires: [{ id: "usb", from: "source.USB", to: "uno.USB" }] });
   const s = simulateDiagram(d, input);
   expect(s.wireStates.usb!.currentMa).toBeGreaterThan(40);

@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -10,6 +11,22 @@ export const board: BoardDatabaseEntry = {
     revision: "Manufacturer LOW module · product photo connector view", silkscreenModel: "RELAY MODULE LOW", datasheetUrl: "https://www.sunfounder.com/products/1channel-relay-module",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "TS0201 1-Channel Relay (LOW) · explicit incomplete supply scope",
+  "source": "https://www.sunfounder.com/products/1channel-relay-module",
+  "conditions": "Coil, indicator/opto input and trigger state need characterization on the exact TS0201 low-trigger assembly. A generic Songle coil current cannot be substituted for this board.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "Coil, indicator/opto input and trigger state need characterization on the exact TS0201 low-trigger assembly. A generic Songle coil current cannot be substituted for this board."
+    }
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://www.sunfounder.com/products/1channel-relay-module (selected product photograph; coarse PCB hue only).

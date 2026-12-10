@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail, diodePath, usbScenario } from "./controllerPowerModels.js";
 // PCB appearance (coarse reference color, not a footprint): https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -12,7 +13,7 @@ const id = "raspberrypi/pico-2-w";
  * Header order is component-side view with Micro-USB at the top.
  * Whole-board current ratings and physical runtime support are intentionally unspecified.
  */
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id,
     // Shared GP-number firmware naming, including RP2350; not a CPU/runtime declaration.
     firmware: { family: "rp2040" },
@@ -153,3 +154,10 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {
+ source:"https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf",
+ detail:"Exact Pico assembly powerchain: USB↔VBUS copper, D1 Schottky VBUS→VSYS and RT6150 buck-boost VSYS→3V3. VSYS1.8–5.5V; VBUS nominal5V. Diode0.3V and90% conversion are configured DC approximations, not measured curves.300mA external3V3 recommendation depends on MCU load and VSYS; no guaranteed whole-stage spare-current limit is inferred.3V3_EN/RUN electrical control, internal core converter, boot/radio state and voltage-dependent own consumption need characterized models.",
+ loadPin:"3V3",ground:"GND",nominalV:3.3,range:[3,3.6],logic:{pin:"3V3",voltageV:3.3},usbSource:usbScenario("USB","GND"),
+ converters:[switchingRail("rt6150-buck-boost","VSYS","3V3","GND",3.3,1.8,5.5)],connections:[["USB","VBUS"]],paths:[diodePath("vbus-d1-vsys","VBUS","VSYS")]
+});

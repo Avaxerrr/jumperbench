@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s2/_images/esp32-s2-saola-1-v1.2-isometric.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -132,3 +133,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/ESP32-S2-SAOLA-1_V1.1_schematics.pdf",
+  "regulatorName": "U5 SGM2212-3.3",
+  "regulatorMaxMa": 800,
+  "regulatorSource": "https://www.sg-micro.com/product/SGM2212",
+  "conditions": "Linked carrier schematic uses U5 SGM2212; the v1.2 user guide provides the catalog header baseline. Single USB supply; external5V/3V3 are alternative power methods.",
+  "regulator": "linear"
+});

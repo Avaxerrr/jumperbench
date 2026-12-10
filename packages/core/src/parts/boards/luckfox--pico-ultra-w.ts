@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 // Official Ultra W overview/diagram and manufacturer schematic P1/P2 netlist.
@@ -7,7 +8,7 @@ import { pin, tag } from "../../database/types.js";
 // https://raw.githubusercontent.com/LuckfoxTECH/Luckfox-Pico-docs/main/Hardware/Schematic/Luckfox-Pico-Ultra-W.pdf
 const id = "luckfox/pico-ultra-w-rv1106g3";
 const revision = "Official Ultra W RV1106G3 / P1+P2 header schematic reference";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Luckfox", model: "Luckfox Pico Ultra W (RV1106G3)", revision,
     silkscreenModel: "PICO ULTRA W", datasheetUrl: "https://wiki.luckfox.com/Luckfox-Pico-Ultra/",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
@@ -151,3 +152,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://raw.githubusercontent.com/LuckfoxTECH/Luckfox-Pico-docs/main/Hardware/Schematic/Luckfox-Pico-Ultra-W.pdf",detail:"Luckfox Pico Ultra W RV1106G3: energized header5V feeds the documented3V3 distribution as an aggregate converter, using an explicit90% incremental-load efficiency assumption. This does not copy the Pico Plus/Max VBUS-to-VSYS path, expose omitted input connectors or emulate PMIC sequencing,1V8 output, Linux or GPIO. Whole-board current, conversion efficiency and available external rail current remain uncharacterized.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

@@ -805,7 +805,13 @@ export function computePowerBudget(
     wireIds: source.wireIds ?? [], overloadedTypical: source.limitMa !== undefined && source.typicalMa > source.limitMa,
     overloadedPeak: source.limitMa !== undefined && source.peakMa > source.limitMa,
   }; }) : rails;
-  return { totalTypicalMa, totalPeakMa, rails: effectiveRails, activeSources, unknownLoads, hasEstimatedDraw, accounting };
+  const effectiveSources:ActivePowerSourceSummary[]=hasProfiles?accounting.sources.filter(source=>source.primary).map(source=>{
+    const board=diagram.boardMap.get(source.boardId)!;
+    const legacy=activeSources.find(row=>row.boardId===board.id&&row.sourcePinId===source.pinId);
+    const usb=source.id.endsWith(':profile-usb')||source.id.endsWith(':implicit-usb');
+    return {boardId:source.boardId,name:legacy?.name??source.boardName,kind:usb?'usb':legacy?.kind??(board.kind==='battery'?'battery':board.kind==='psu'?'psu':'custom'),sourcePinId:source.pinId,voltageLabel:`${source.voltageV}V${usb?' USB':''}`,maxMa:source.limitMa,limitBasis:source.basis};
+  }):activeSources;
+  return { totalTypicalMa, totalPeakMa, rails: effectiveRails, activeSources:effectiveSources, unknownLoads, hasEstimatedDraw, accounting };
 }
 
 /** Rule 13: Real-world Power Budget & Onboard Regulator Overload Guardrail */

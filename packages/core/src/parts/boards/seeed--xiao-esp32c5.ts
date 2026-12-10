@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO_ESP32C5/Getting_started/Seeed-Studio-XIAO-ESP32C5_Start.jpg
 import { xiaoHeader } from "./xiaoProfile.js";
 export const board = xiaoHeader({ color: "#242629",
@@ -26,4 +27,14 @@ export const board = xiaoHeader({ color: "#242629",
     "Only D0/GPIO1 on the edge header has ADC capability. D3/GPIO7 is a strapping signal: consult chip boot configuration before adding external pulls. GPIO28 BOOT, GPIO27 LED and GPIO6/26 battery measurement are internal."
   ],
   "firmware": "esp32"
+});
+
+attachEspressifBoardPower(board, {"usbCopper": true,
+  "source": "https://files.seeedstudio.com/wiki/XIAO_ESP32C5/res/Seeed_Studio_XIAO_ESP32C5.pdf",
+  "regulator": "switching",
+  "regulatorName": "U1 SGM6029C with TPS2116/TPS22916 paths",
+  "regulatorSource": "https://www.sg-micro.com/product/SGM6029",
+  "regulatorMaxMa": 1000,
+  "usbDropV": 0,
+  "conditions": "v1.1 schematic USB-only edge-header scenario; TPS22916 load switches assumed closed and TPS2116 selectsUSB. Battery absent, so battery-priority handover and charging are outside this model. Internal mux/switch loss is lumped in configured efficiency/output resistance."
 });

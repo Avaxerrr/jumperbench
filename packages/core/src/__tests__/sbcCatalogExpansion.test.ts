@@ -57,7 +57,10 @@ describe("additional SBC and carrier header references", () => {
         expect(entry.firmware).toBeUndefined();
         for (const pin of board.pins) {
           expect(isPartGpioPin(board, pin), pin.id).toBe(false);
-          expect(resolvePartPowerSource(board, pin.id), pin.id).toBeNull();
+          const source=resolvePartPowerSource(board,pin.id);
+          const stage=board.powerProfile?.kind==="system"?board.powerProfile.converters.find(stage=>stage.output.pinId===pin.id):undefined;
+          if(stage)expect(source,pin.id).toMatchObject({pinId:pin.id,voltageV:stage.output.voltageV});
+          else expect(source,pin.id).toBeNull();
         }
       });
 
@@ -67,7 +70,7 @@ describe("additional SBC and carrier header references", () => {
         const sim = simulateDiagram(diagram, { ...DEFAULT_SIMULATION_INPUT, gpioDrive: { [pin.ref]: "high" }, mcuUsbPower: { s: true } });
         expect(Math.abs(sim.pinVoltages["r.A"] ?? 0)).toBeLessThan(0.01);
         expect(sim.boardStates.s?.active).toBe(false);
-        expect(sim.boardStates.s?.detail).toMatch(/passive|reference/i);
+        expect(sim.boardStates.s?.detail).toMatch(/unpowered|passive|reference|no .*power/i);
       });
 
       it("preserves exact terminal/alias metadata through save and renders finite geometry", () => {

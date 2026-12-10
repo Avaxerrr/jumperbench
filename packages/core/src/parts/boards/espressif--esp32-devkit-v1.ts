@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 export const board: BoardDatabaseEntry = {
@@ -99,3 +100,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {
+  "source": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
+  "regulatorName": "Configured generic5V-to3V3 LDO assumption",
+  "main5v": "VIN",
+  "unverifiedAssembly": true,
+  "conditions": "Generic30pin DevKit V1 carrier: source identifies the module, not this carrier regulator or diode. Linear conversion and USB0.3V path are editable assumptions. Identify manufacturer/BOM before using this as an exact board model.",
+  "regulator": "linear"
+});

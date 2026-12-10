@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/_images/ESP32-S3-DevKitC-1_v2-annotated-photo.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -144,3 +145,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf",
+  "regulatorName": "U2 SGM2212-3.3",
+  "regulatorMaxMa": 800,
+  "regulatorSource": "https://www.sg-micro.com/product/SGM2212",
+  "conditions": "v1.1 N16R8. USB diode OR and5V-to3V3 regulator are modeled; CPU/PSRAM/RGBLED and CP2102N consumption remain unknown. USB and header supply methods must not be combined.",
+  "regulator": "linear"
+});

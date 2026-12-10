@@ -83,6 +83,9 @@ export interface PartSimulationContext {
     state: ComponentPropsMap;
     input: SimulationInputState;
     iteration: number;
+    /** Host USB fixture selected by the circuit's explicit/implicit supply policy. */
+    implicitUsbSource?: boolean;
+    conflictingPowerInputs?: string[];
     voltage: (pinId: string) => number;
     findPin: (pattern: RegExp, fallbackIndex?: number) => NormalizedPin | undefined;
     numberProp: (key: string, fallback: number) => number;
@@ -108,6 +111,7 @@ export interface PartReadoutContext {
     numberProp: (key: string, fallback: number) => number;
     alerts: SimulationAlert[];
     driven: (pinId: string) => boolean;
+    conflictingPowerInputs?: string[];
     findPin: PartSimulationContext["findPin"];
     stringProp: PartSimulationContext["stringProp"];
 }

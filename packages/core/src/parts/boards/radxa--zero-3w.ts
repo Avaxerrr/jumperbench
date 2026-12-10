@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -5,7 +6,7 @@ import { pin, tag } from "../../database/types.js";
 // v1.12 schematic: https://dl.radxa.com/zero3/docs/hw/3w/radxa_zero_3w_schematic_v1.12_20250116.pdf
 const id = "radxa/zero-3w-v1-12";
 const revision = "v1.12 hardware / stock GPIO resistor links";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Radxa", model: "Radxa ZERO 3W (v1.12)", revision,
     silkscreenModel: "Radxa ZERO 3W (v1.12)", datasheetUrl: "https://docs.radxa.com/en/zero/zero3/hardware-design/hardware-interface",
     sku: "RS107-D4E0H1W15",
@@ -122,3 +123,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://dl.radxa.com/zero3/docs/hw/3w/radxa_zero_3w_schematic_v1.12_20250116.pdf",detail:"Radxa ZERO3W V1.12:5V header supply-domain to3V3 distribution is represented by an aggregate incremental-load converter, with90% configured efficiency. The schematic establishes5V/DC-input and RK817-generated downstream rails, not the supplied efficiency or a peripheral-safe budget. USB-C1 is the documented main input. Main-input/PMIC source selection, boot/rail sequencing and own workload need separate models/measurements.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

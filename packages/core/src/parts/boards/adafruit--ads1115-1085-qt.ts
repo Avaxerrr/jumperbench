@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://learn.adafruit.com/adafruit-4-channel-adc-breakouts/pinouts
@@ -31,6 +32,45 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Adafruit ADS1115 STEMMA QT #1085 · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/ads1115.pdf",
+  "conditions": "ADS1115 SBAS444E at3.3V/8SPS: operating150µA typical/300µA maximum over the stated full-temperature range; power-down0.5µA/5µA. The exact board VIN/AVDD paths are retained. Chip contribution only: power LED, ALRT and bus pull-up demand remain unknown.",
+  "port": {
+    "id": "supply",
+    "pinId": "VIN",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2,
+    "maxVoltageV": 5
+  },
+  "modes": [
+    {
+      "id": "continuous-conversion",
+      "label": "continuous conversion",
+      "typicalMa": 0.15,
+      "peakMa": 0.3
+    },
+    {
+      "id": "power-down",
+      "label": "power down",
+      "typicalMa": 0.0005,
+      "peakMa": 0.005
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "assembly-overhead",
+      "pinId": "VIN",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2,
+      "maxVoltageV": 5,
+      "reason": "The exact QT assembly includes LED/bus components; LED forward voltage and bus-low duty have not been characterized. Chip current alone is not the complete board draw."
+    }
+  ],
+  "connections": bonds
+}),
     // Appearance: https://www.adafruit.com/product/1085 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#202329",
     "name": "Adafruit ADS1115 STEMMA QT #1085",

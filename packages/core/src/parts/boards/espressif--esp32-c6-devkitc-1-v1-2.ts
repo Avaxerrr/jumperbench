@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/_images/esp32-c6-devkitc-1-isometric_v1.2.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -133,3 +134,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/esp32-c6-devkitc-1-schematics_v1.2.pdf",
+  "regulatorName": "U2 SGM2212-3.3",
+  "regulatorMaxMa": 800,
+  "regulatorSource": "https://www.sg-micro.com/product/SGM2212",
+  "conditions": "v1.2 schematic baseline, J5 shunt fitted. D1/D7 USB diode OR feeds5V; stock3V3 measurement link closed. Header power is an alternative to USB.",
+  "regulator": "linear"
+});

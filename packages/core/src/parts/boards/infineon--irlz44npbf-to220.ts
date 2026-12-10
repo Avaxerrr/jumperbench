@@ -7,6 +7,7 @@ import { pin, tag } from "../../database/types.js";
  * https://www.infineon.com/part/IRLZ44N
  */
 export const board: BoardDatabaseEntry = {
+  powerSupport: {"scope": "reference", "detail": "No independent supply pair. Device conduction, transfer, temperature, switching or surge behavior needs an exact component model; pinout alone is not a verified power calculation.", "sources": ["https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlz44n-datasheet-en.pdf"]},
     id: "infineon/irlz44npbf-to220",
     silkscreenModel: "IRLZ44N",
     manufacturer: "Infineon Technologies",

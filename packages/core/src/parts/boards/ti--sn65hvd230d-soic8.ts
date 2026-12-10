@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -9,6 +10,33 @@ export const board: BoardDatabaseEntry = {
     revision: "D package · top view", silkscreenModel: "SN65HVD230", datasheetUrl: "https://www.ti.com/lit/ds/symlink/sn65hvd230.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "SN65HVD230D (SOIC-8) · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/sn65hvd230.pdf",
+  "conditions": "SLOS346O section8.5: unloaded dominant/recessive10mA typical/17mA maximum; HVD230 receiver-active standby370µA/600µA. Typical3.3V/25°C. This is not HVD231 sleep. CAN drive, termination current, RS execution and thermal shutdown are outside the model.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 3.6
+  },
+  "modes": [
+    {
+      "id": "unloaded-high-speed",
+      "label": "unloaded high speed",
+      "typicalMa": 10,
+      "peakMa": 17
+    },
+    {
+      "id": "receiver-active-standby",
+      "label": "receiver active standby",
+      "typicalMa": 0.37,
+      "peakMa": 0.6
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "SN65HVD230D (SOIC-8)", subtitle: "Interface wiring reference", kind: "module", voltage: "3V-3.6V",

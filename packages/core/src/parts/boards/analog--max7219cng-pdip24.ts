@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -11,6 +12,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.analog.com/media/en/technical-documentation/data-sheets/max7219-max7221.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "MAX7219CNG (PDIP-24) · explicit incomplete supply scope",
+  "source": "https://www.analog.com/media/en/technical-documentation/data-sheets/max7219-max7221.pdf",
+  "conditions": "Supply current depends on ISET, scan limit, intensity, digit pattern and LED forward voltage. The bare IC does not identify its external display; loaded output current cannot be guessed as a fixed demand.",
+  "ports": [
+    {
+      "id": "VPLUS",
+      "pinId": "VPLUS",
+      "returnPinId": "GND4",
+      "nominalVoltageV": 5,
+      "minVoltageV": 4.0,
+      "maxVoltageV": 5.5,
+      "reason": "Supply current depends on ISET, scan limit, intensity, digit pattern and LED forward voltage. The bare IC does not identify its external display; loaded output current cannot be guessed as a fixed demand."
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "MAX7219CNG (PDIP-24)", subtitle: "Display wiring reference", kind: "module", voltage: "4V-5.5V",

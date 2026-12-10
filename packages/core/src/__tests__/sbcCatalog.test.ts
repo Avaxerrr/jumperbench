@@ -60,9 +60,17 @@ describe("SBC header reference catalog", () => {
         expect(entry.electrical).toBeUndefined();
         for (const pin of board.pins) {
           expect(isPartGpioPin(board, pin), pin.id).toBe(false);
-          expect(resolvePartPowerSource(board, pin.id), pin.id).toBeNull();
+          const source=resolvePartPowerSource(board,pin.id);
+          const stage=board.powerProfile?.kind==="system"?board.powerProfile.converters.find(stage=>stage.output.pinId===pin.id):undefined;
+          if(stage)expect(source,pin.id).toMatchObject({pinId:pin.id,voltageV:stage.output.voltageV});
+          else expect(source,pin.id).toBeNull();
         }
-        expect(computePowerBudget(diagram).unknownLoads).toEqual([{ boardId: "sbc", boardName: board.name }]);
+        expect(board.powerProfile?.kind).toBe("system");
+        const profile=board.powerProfile;
+        if(profile?.kind!=="system")throw new Error("Missing explicit header supply scope");
+        const own=profile.modes.find(mode=>mode.id===profile.selectedMode)!.loads[0]!;
+        if(own.model.type==="unknown")expect(computePowerBudget(diagram).unknownLoads).toEqual([{boardId:"sbc",boardName:board.name}]);
+        else expect(own.model.type).toBe("constant-current");
       });
 
       it("never exports fabricated Arduino, MicroPython or CircuitPython SBC constants", () => {
@@ -79,7 +87,7 @@ describe("SBC header reference catalog", () => {
         const sim = simulateDiagram(diagram, { ...DEFAULT_SIMULATION_INPUT, gpioDrive: { [`sbc.P1_${slot}`]: "high" }, mcuUsbPower: { sbc: true } });
         expect(Math.abs(sim.pinVoltages["r.A"] ?? 0)).toBeLessThan(0.01);
         expect(sim.boardStates.sbc?.active).toBe(false);
-        expect(sim.boardStates.sbc?.detail).toMatch(/passive|reference/i);
+        expect(sim.boardStates.sbc?.detail).toMatch(/unpowered|passive|reference|no .*power/i);
       });
 
       it("joins only documented repeated rail/ground positions and keeps signals isolated", () => {

@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance only, related carrier photo in current guide: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c61/_images/esp32-c61-devkitc-1-isometric.png
 // The guide also illustrates v1.0 carriers; v2.0/N8R2 pin assignments below do not come from this photograph.
 import { espHeader } from "./espHeaderProfile.js";
@@ -13,4 +14,13 @@ export const board = espHeader({ color: "#242629",
     "J1.11 is reserved for integrated PSRAM SPICS1 on N8R2; GPIO14 is not exposed. Native USB shares GPIO12 D- and GPIO13 D+; disconnect native USB before reusing these signals.",
     "GPIO8 drives the onboard RGB LED and is a reset strap. GPIO11 TX / GPIO10 RX share the USB/UART bridge. Native USB software support is not fully implemented according to the current guide; use the USB/UART port for initial programming.",
   ],
+});
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/esp32-c61-devkitc-1-schematics_v2.0.pdf",
+  "regulatorName": "U2 SGM2212-3.3",
+  "regulatorMaxMa": 800,
+  "regulatorSource": "https://www.sg-micro.com/product/SGM2212",
+  "conditions": "v2.0 schematic, J5 fitted. Two DSS24 USB diode inputs feed5V. The guide500mA source recommendation is not measured board consumption or spare output current.",
+  "regulator": "linear"
 });

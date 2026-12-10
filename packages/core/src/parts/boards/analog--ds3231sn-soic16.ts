@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,50 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x68", },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "DS3231SN · main-supply ceiling scenarios",
+  "source": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds3231.pdf",
+  "conditions": "Rev 10 main supply active at or above the 2.70V maximum power-fail threshold. VCC=3.63V table gives active200µA, standby110µA and temperature-conversion575µA limits. These are conservative configured draw scenarios, not fabricated typical measurements. Backup source selection, oscillator gating and automatic periodic conversion are not executed.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.7,
+    "maxVoltageV": 3.63
+  },
+  "modes": [
+    {
+      "id": "main-active-upper-bound",
+      "label": "Main active · 200µA ceiling",
+      "typicalMa": 0.2,
+      "peakMa": 0.2
+    },
+    {
+      "id": "main-standby-upper-bound",
+      "label": "Main standby · 110µA ceiling",
+      "typicalMa": 0.11,
+      "peakMa": 0.11
+    },
+    {
+      "id": "temperature-conversion-upper-bound",
+      "label": "Temperature conversion · 575µA ceiling",
+      "typicalMa": 0.575,
+      "peakMa": 0.575
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "backup",
+      "pinId": "VBAT",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3,
+      "minVoltageV": 2.3,
+      "maxVoltageV": 5.5,
+      "reason": "VBAT leakage versus active backup demand depends on the VCC/VBAT power-control table. Automatic source selection is not represented; backup current remains unknown instead of pretending that leakage equals timekeeping demand."
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "DS3231SN# (SOIC-16)",

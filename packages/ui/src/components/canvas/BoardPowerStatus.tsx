@@ -1,5 +1,6 @@
 import type { NormalizedBoard, NormalizedDiagram, Rect, SimulatedBoardState, SimulationInputState } from "@jumperbench/core";
 import { PartUsbPowerControl, supportsUsbPowerControl } from "./PartUsbPowerControl.js";
+import {usesProfileUsbSource,findWiredUsbPowerSource} from '@jumperbench/core';
 
 interface Props {
   board: NormalizedBoard;
@@ -16,7 +17,8 @@ interface Props {
 export function BoardPowerStatus({ board, diagram, input, state, rect, headerText, darkSurface, onToggleUsb }: Props) {
   const hasUsb = supportsUsbPowerControl(board);
   const detail = state?.detail || "Power unknown";
-  const label = detail === "UNPOWERED" ? "Unpowered" : detail.replace(/ (USB|EXT)$/, " · $1");
+  const usbSupplied=usesProfileUsbSource(diagram,board,input)||input.mcuUsbPower?.[board.id]!==false&&findWiredUsbPowerSource(diagram,board)!==null;
+  const label = detail === "UNPOWERED" ? "Unpowered" : board.powerProfile?.kind==='system'&&state?.active&&Number.isFinite(state.voltageV)?`${state.voltageV!.toFixed(1)}V · ${usbSupplied?'USB':'EXT'}`:detail.replace(/ (USB|EXT)$/, " · $1");
   const danger = state && ["burnt", "overvoltage", "reversed", "short"].includes(state.status);
   const warning = state?.status === "overcurrent";
   const color = danger ? "#EF4444" : warning ? "#F59E0B" : state?.active ? "#10B981" : "#94A3B8";

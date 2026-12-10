@@ -8,6 +8,7 @@ import { pin, tag } from "../../database/types.js";
  * temperature conditions, VF maximum 0.60V at 1A. These are not failure models.
  */
 export const board: BoardDatabaseEntry = {
+  powerSupport: {scope: "dc", detail: "Inherited diode DC model: configured0.60V constant forward offset and5Ω numerical series resistance. It is not a fitted Schottky I–V/temperature curve, reverse leakage/breakdown, surge or flyback-energy model; component ratings remain conditional references.", sources: ["https://www.vishay.com/docs/88525/1n5817.pdf"]},
     id: "vishay/1n5819-do41",
     silkscreenModel: "1N5819",
     manufacturer: "Vishay",

@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/_images/esp32-devkitc-v4-functional-overview.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -126,3 +127,11 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf",
+  "regulatorName": "U2 AMS1117-3.3",
+  "dropoutV": 1.2,
+  "conditions": "Official V4 schematic2020-02-25: USB D3 BAT760 diode into EXT_5V and U2 AMS1117. Output capacity omitted because exact fitted regulator manufacturer/thermal conditions and own draw are not established. Supply choices mutually exclusive.",
+  "regulator": "linear"
+});

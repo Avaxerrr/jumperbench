@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,39 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x50", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "24LC256-I/P (PDIP-8) · selected supply scenario",
+  "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/24AA256-24LC256-24FC256-256K-I2C-Serial-EEPROM-DS20001203.pdf",
+  "conditions": "DS20001203Y D8–D10 maximum-only cases at5.5V: read400µA at400kHz, write3mA, I-grade standby1.5µA. At3.6V standby maximum is1µA. These conservative ceiling scenarios do not fabricate typical draw or execute EEPROM transactions.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "VSS",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.5,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "read-upper-bound",
+      "label": "Read · 400µA ceiling scenario",
+      "typicalMa": 0.4,
+      "peakMa": 0.4
+    },
+    {
+      "id": "write-upper-bound",
+      "label": "Write · 3mA ceiling scenario",
+      "typicalMa": 3,
+      "peakMa": 3
+    },
+    {
+      "id": "standby-upper-bound",
+      "label": "Standby I-grade · 1.5µA ceiling scenario",
+      "typicalMa": 0.0015,
+      "peakMa": 0.0015
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "24LC256-I/P (PDIP-8)",

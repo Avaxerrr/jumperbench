@@ -1,3 +1,4 @@
+import { ap2112Peripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts
@@ -30,6 +31,23 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    powerProfile: ap2112Peripheral({
+  "label": "Adafruit LSM6DSOX STEMMA QT #4438 · LDO + sensor contribution",
+  "source": "https://raw.githubusercontent.com/adafruit/Adafruit-LSM6DSOX-PCB/2f8372998857cde1470a07d5a6ed3c48e8dea019/Adafruit_LSM6DSOX.sch",
+  "chipSource": "https://www.st.com/resource/en/datasheet/lsm6dsox.pdf",
+  "conditions": "ExactAP2112K-3.3 boardpath feeds both chiprails. STLSM6DSOX datasheet high-performancecombo0.55mA typical. Indicative constantcurrent scenario; peak andexactboardoverhead uncharacterized. No auxiliarysensor excitation orFIFO/registerexecution.",
+  "outputPinId": "3VO",
+  "chipMinVoltageV": 1.71,
+  "modes": [
+    {
+      "id": "combo-high-performance-typical",
+      "label": "combo high performance typical",
+      "typicalMa": 0.55,
+      "peakMa": 0.55
+    }
+  ],
+  "connections": bonds
+}),
     // Appearance: https://www.adafruit.com/product/4438 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#202329",
     "name": "Adafruit LSM6DSOX STEMMA QT #4438",
@@ -44,8 +62,8 @@ export const board: BoardDatabaseEntry = {
           "label": "VIN",
           "role": "power_vcc",
           "row": "JP1.1",
-          "note": "3.3V wiring baseline. Actual regulator input 3–5V; host-side SCL/SDA pull-ups follow VIN.",
-          "voltage": "3.3V"
+          "note": "Supply INPUT, documented 3–5V board range. Host-side SCL/SDA pull-ups follow VIN; use a compatible host or external level translation.",
+          "voltage": "3V-5V"
         },
         {
           "id": "3VO",
@@ -183,15 +201,16 @@ export const board: BoardDatabaseEntry = {
     "revision": "LSM6DSOX PCB · stock address 0x6A · 3.3V profile",
     "mcu": "LSM6DSOX STEMMA QT peripheral; no user-programmable MCU",
     "logicVoltage": "Selected3.3V logic profile; inspect direct and shifted terminals",
-    "inputVoltage": "Selected3.3V supply baseline; actual breakout voltage range is documented in notes",
+    "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Peripheral configuration only; no user MCU memory",
     "usb": "I2C 0x6A /SPI sharedterminals; no USB",
     "gpioMaxCurrent": "No host GPIO load budget or total supply-current estimate asserted",
     "strappingPins": [],
     "notes": [
+      "The attached power profile adds a documented regulator path and selected chip-current contribution; full assembly/bus demand remains incomplete. It does not synthesize sensor data or execute register commands.",
       "Exact LSM6DSOX product 4438, distinct from LSM6DSOW Rev B, which leaves two auxiliary positions unconnected. The selected LSM6DSOX PCB connects all five JP2 pads.",
       "Bottom JP1 is 1-9 left-to-right. Rotated top JP2 is 5-1 left-to-right: SCX, SDX, auxiliary CS, auxiliary DO, GND. Header placement follows the vendor PCB coordinates.",
-      "Actual VIN supports 3-5V; this profile selects 3.3V. Main SCL/SDA/CS inputs are shifted; main SDO, interrupts and auxiliary terminals connect directly to the 3.3V sensor domain.",
+      "VIN supports 3–5V. Host-side SCL/SDA pull-ups follow VIN; main SCL/SDA/CS inputs are shifted. Static signal-pin limits retain a conservative 3.3V host baseline and do not follow VIN dynamically: at 5V VIN, use a compatible host or external level translation. Main SDO, interrupts and auxiliary terminals connect directly to the 3.3V sensor domain.",
       "Accelerometer plus gyroscope, without a magnetometer. Auxiliary/OIS modes, machine-learning core, fusion and readings need host software. The passive model joins only duplicate grounds.",
       "Generic schematic artwork with fixed connector identities. No firmware execution, physical hardware adapter or fabricated sensor reading is included."
     ],
@@ -207,7 +226,7 @@ export const board: BoardDatabaseEntry = {
           }
         ],
         "gpioOutput": false,
-        "maxVoltage": "3.3V"
+        "maxVoltage": "5V"
       },
       {
         "keys": [

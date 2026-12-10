@@ -77,10 +77,11 @@ describe("bare common sensor package references", () => {
 
   it("keeps vendor photocell source disagreement visible without a fabricated lux model", () => {
     const b = diagram(ldr.id).boards[0]!;
-    expect(getPartCapabilities(b).simulation).toBe("unsupported");
-    expect(ldr.simulation).toBeUndefined();
+    expect(getPartCapabilities(b).simulation).toBe("model");
+    expect(typeof ldr.simulation?.stamp).toBe("function");
+    expect(b.props!.resistanceOhms).toBe(10000);
     expect(ldr.profile.notes.join(" ")).toMatch(/MJ5516/);
-    expect(ldr.profile.notes.join(" ")).toMatch(/no fixed resistance/);
+    expect(ldr.profile.notes.join(" ")).toMatch(/not.*calibrated lux/);
   });
 
   it("keeps separate Hall supply and open-collector pull-up voltage limits", () => {
@@ -99,7 +100,8 @@ describe("bare common sensor package references", () => {
     expect(b.pins.every(p => !isPartGpioPin(b, p))).toBe(true);
     expect(extractFirmwarePinMap(d)).toEqual([]);
     expect(getPartCapabilities(b).hardwareAdapter).toBeNull();
-    expect(getBoardDatabaseEntry(template)?.simulation?.readout).toBeUndefined();
+    if(template===ldr.id)expect(typeof getBoardDatabaseEntry(template)?.simulation?.readout).toBe("function");
+    else expect(getBoardDatabaseEntry(template)?.simulation?.readout).toBeUndefined();
     for (const theme of ["light", "dark"] as const) expect(renderDiagramSvg(computeDiagram(d), { theme })).not.toMatch(/NaN|Infinity/);
   });
 });

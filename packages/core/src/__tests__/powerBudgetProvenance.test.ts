@@ -3,11 +3,15 @@ import { computePowerBudget, normalizeWiringSpec, registerBoardDatabaseEntry, ru
 import { board as uno } from "../parts/boards/arduino--uno-r3.js";
 
 beforeAll(() => {
-  registerBoardDatabaseEntry({ ...uno, id: "power-test/unknown-controller", electrical: undefined });
-  registerBoardDatabaseEntry({ ...uno, id: "power-test/estimated-controller", electrical: {
+  // These synthetic extension fixtures exercise legacy metadata fallback. Do not
+  // accidentally inherit the stock UNO's independently authored system profile.
+  const legacyUno = { ...uno, powerSupport: undefined, spec: { ...uno.spec, powerProfile: null } };
+  registerBoardDatabaseEntry({ ...legacyUno, id: "power-test/legacy-controller", electrical: { ...uno.electrical, ratingBasis: "documented" } });
+  registerBoardDatabaseEntry({ ...legacyUno, id: "power-test/unknown-controller", electrical: undefined });
+  registerBoardDatabaseEntry({ ...legacyUno, id: "power-test/estimated-controller", electrical: {
     typicalMa: 40, peakMa: 100, railOutputMaxMa: { "3v3": 10 }, ratingBasis: "estimate", hasUsbPower: true,
   } });
-  registerBoardDatabaseEntry({ ...uno, id: "power-test/documented-controller", electrical: {
+  registerBoardDatabaseEntry({ ...legacyUno, id: "power-test/documented-controller", electrical: {
     typicalMa: 40, peakMa: 100, railOutputMaxMa: { "3v3": 10 }, ratingBasis: "documented", hasUsbPower: true,
   } });
 });
@@ -25,9 +29,9 @@ describe("power budget provenance", () => {
 
   it("retains a supplied rail when its only load has unspecified current", () => {
     const diagram = normalizeWiringSpec({ title: "Unknown downstream draw", boards: [
-      { id: "source", template: "arduino/uno-r3" },
+      { id: "source", template: "power-test/legacy-controller" },
       { id: "controller", template: "power-test/unknown-controller", name: "Unrated controller" },
-    ], wires: [{ from: "source.3V3", to: "controller.VIN" }] });
+    ], wires: [{ from: "source.3V3", to: "controller.VIN" }, { from: "source.GND", to: "controller.GND" }] });
     const budget = computePowerBudget(diagram);
     const rail = budget.rails.find(item => item.sourceBoardId === "source" && item.railId === "3v3");
     expect(rail).toMatchObject({ loadPeakMa: 0, limitMa: 50, limitBasis: "documented",

@@ -84,14 +84,14 @@ export function getPartDefinition(board: Pick<NormalizedBoard, "kind" | "templat
     if (!profile) return definition;
     const stages=getPowerProfileConverters({powerProfile:profile}), loads=getPowerProfileLoads({powerProfile:profile});
     const system=profile.kind === "system"?profile:undefined;
-    const usb=Boolean(system&&(board as NormalizedBoard).pins?.some(pin=>pin.role==="usb_power"));
+    const usb=Boolean(system&&definition?.power?.usb!==false&&(board as NormalizedBoard).pins?.some(pin=>pin.role==="usb_power"));
     const connections=()=>system?.connections.map(c=>[c.fromPinId,c.toPinId]as const)??[];
     return { ...(definition ?? { kind: board.kind, label: board.kind }), sharedSimulation: false,
-        controls: {...(system?.logic?{gpio:true}:{}),...(usb?{usbPower:true}:{})}, power: {
-        usb, inputPins: [...new Set([...stages.map(stage=>stage.input.pinId),...loads.map(load=>load.pinId)])], connections, shortConnections:connections,
+        controls: {...Object.fromEntries(Object.entries(definition?.controls??{}).filter(([,value])=>value===false)),...(system?.logic&&definition?.controls?.gpio!==false?{gpio:true}:{}),...(usb&&definition?.controls?.usbPower!==false?{usbPower:true}:{})}, power: {
+        usb, inputPins: [...new Set([...stages.map(stage=>stage.input.pinId),...loads.map(load=>load.pinId),...(system?.inputPaths??[]).map(path=>path.fromPinId),...(system?.usbSource?[system.usbSource.pinId]:[])])], connections, shortConnections:connections,
         sources: profile.kind === "battery" ? ()=>[{pinId:profile.positivePinId,voltageV:batteryOpenCircuitVoltage(profile.model,profile.model.initialSoc),maxCurrentMa:profile.model.maxDischargeMa,railId:"battery"}]:()=>stages.map(stage=>({pinId:stage.output.pinId,voltageV:stage.output.voltageV,
             maxCurrentMa:stage.output.maxCurrentMa,enabled:stage.enabled,railId:stage.id,label:stage.id})),
-        returnPin: (_board,id)=>profile.kind==="battery"?profile.negativePinId:stages.find(stage=>stage.output.pinId===id)?.output.returnPinId??stages.find(stage=>stage.input.pinId===id)?.input.returnPinId??loads.find(load=>load.pinId===id)?.returnPinId??system?.logic?.returnPinId??null,
+        returnPin: (_board,id)=>profile.kind==="battery"?profile.negativePinId:stages.find(stage=>stage.output.pinId===id)?.output.returnPinId??stages.find(stage=>stage.input.pinId===id)?.input.returnPinId??loads.find(load=>load.pinId===id)?.returnPinId??system?.usbSource?.returnPinId??system?.logic?.returnPinId??null,
     } };
 }
 export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "template">) {

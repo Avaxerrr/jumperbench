@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts
@@ -22,6 +23,44 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "VL53L0X QT · sensor contribution and unknown overhead",
+  "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+  "conditions": "ST DS11555 Rev6 Table10 characterizes the sensor at2.8V/23°C: active average19mA with33ms timing budget and pulses reaching40mA; hardware standby5µA typical/7µA max. The exact carrier schematic uses LP5907-2.8, not a3.3V LDO. Under linear regulation sensor current is an indicative VIN contribution; regulator/indicator/bus overhead remains unknown. No ranging or register execution.",
+  "port": {
+    "id": "supply",
+    "pinId": "VIN",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 5
+  },
+  "modes": [
+    {
+      "id": "ranging-average",
+      "label": "Ranging · sensor average19mA / pulse40mA",
+      "typicalMa": 19,
+      "peakMa": 40
+    },
+    {
+      "id": "hardware-standby",
+      "label": "Hardware standby · sensor contribution",
+      "typicalMa": 0.005,
+      "peakMa": 0.007
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "assembly-overhead",
+      "pinId": "VIN",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3,
+      "maxVoltageV": 5,
+      "reason": "LP5907 quiescent current, indicator LED, level-shifter and bus pull-up loading are not characterized for this exact populated assembly. The internal2.8V node is not an exposed contact and no fictitious header pin is added."
+    }
+  ]
+}),
     // Appearance: https://www.adafruit.com/product/3317 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#202329",
     "name": "Adafruit VL53L0X STEMMA QT #3317",

@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -9,6 +10,33 @@ export const board: BoardDatabaseEntry = {
     revision: "P package · top view, notch up", silkscreenModel: "MCP2515", datasheetUrl: "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP2515-Family-Data-Sheet-DS20001801K.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "MCP2515-I/P (PDIP-18) · selected supply scenario",
+  "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/MCP2515-Stand-Alone-CAN-Controller-with-SPI-20001801J.pdf",
+  "conditions": "DS20001801J maximum-only cases:10mA at5.5V, FOSC25MHz, FCLK1MHz, SO open; I-grade sleep5µA with static inputs. Conservative ceiling scenarios across the selected supply window; SPI/CAN execution and external transceiver demand are not inferred.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "VSS",
+    "nominalVoltageV": 5,
+    "minVoltageV": 2.7,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "active-upper-bound",
+      "label": "Active · 10mA ceiling scenario",
+      "typicalMa": 10,
+      "peakMa": 10
+    },
+    {
+      "id": "sleep-upper-bound",
+      "label": "I-grade sleep · 5µA ceiling scenario",
+      "typicalMa": 0.005,
+      "peakMa": 0.005
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "MCP2515-I/P (PDIP-18)", subtitle: "Interface wiring reference", kind: "module", voltage: "2.7V-5.5V",

@@ -14,11 +14,11 @@ export function getUnmodeledPoweredLoads(diagram: NormalizedDiagram, input: Simu
     const support = getPartPowerSupport(board), status = support.status;
     const ratingsOnly = status === "estimated" && !board.powerProfile && !getPartSimulation(board) && !getPartDefinition(board)?.sharedSimulation;
     if (status !== "unknown" && status !== "reference" && !ratingsOnly) return [];
-    const ground = board.pins.find(pin => pin.role === "gnd");
+    const grounds = board.pins.filter(pin => pin.role === "gnd");
     const powered = board.pins.some(pin => {
       if (!pin.role.startsWith("power_") && pin.role !== "usb_power" && pin.role !== "barrel_power") return false;
-      const ret = getPartCableReturn(board, pin.id) ?? ground;
-      return ret && availability.hasClosedSupplyPath(pin.ref, ret.ref);
+      const ret = getPartCableReturn(board, pin.id);
+      return (ret?[ret]:grounds).some(ground=>availability.hasClosedSupplyPath(pin.ref,ground.ref));
     });
     return powered ? [{boardId:board.id,reason:`${board.name}: supplied component has incomplete electrical demand data.`}] : [];
   });

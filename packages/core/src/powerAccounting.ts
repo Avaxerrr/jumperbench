@@ -25,6 +25,62 @@ export interface AvailablePowerSource {
 }
 
 type Edge = { ref: string; wireId?: string; approximate?: boolean };
+/** An explicitly declared host fixture, never an inferred regulator or battery.
+ * A wired USB port cannot acquire a second invisible source. External rail feeds
+ * suppress the automatic default; an explicit user toggle can request USB too. */
+export function usesProfileUsbSource(diagram: NormalizedDiagram,board:NormalizedBoard,input:SimulationInputState):boolean {
+  const profile=resolvePowerProfile(board);
+  if(profile?.kind!=="system"||!profile.usbSource||input.mcuUsbPower?.[board.id]===false)return false;
+  if(diagram.wires.some(w=>[w.fromRef,w.toRef].some(ref=>diagram.pinMap.get(ref)?.boardId===board.id&&['usb_power','barrel_power'].includes(diagram.pinMap.get(ref)?.role??''))))return false;
+  if(input.mcuUsbPower?.[board.id]===true)return true;
+  if(input.requireExplicitPowerSource)return false;
+  // Inspect physical feed intent without recursively enabling any host fixtures.
+  const sources=diagram.boards.filter(other=>other.id!==board.id).flatMap(other=>other.pins.flatMap(pin=>{
+    const source=resolvePartPowerSource(other,pin.id);if(!source)return [];
+    return [{boardId:other.id,pinRef:pin.ref,returnRef:getPartCableReturn(other,pin.id)?.ref??`${other.id}.$RETURN`}];
+  }));
+  const feeds=externalProfilePowerInputs(diagram,board,input,sources,true);
+  return !board.pins.some(pin=>(pin.role.startsWith('power_')||pin.role==='barrel_power')&&feeds.has(pin.id));
+}
+/** Checks declared assembly restrictions against external feeds, not an input
+ * reached internally through its own USB diode/regulator. */
+function externalProfilePowerInputs(diagram:NormalizedDiagram,board:NormalizedBoard,input:SimulationInputState,supplies:Pick<AvailablePowerSource,'boardId'|'pinRef'|'returnRef'>[],feedIntent=false):Set<string>{
+  const p=resolvePowerProfile(board);if(p?.kind!=="system")return new Set();
+  const sources=supplies.filter(source=>source.boardId!==board.id);
+  const graph=new Map<string,string[]>(),connect=(a:string,b:string)=>{graph.set(a,[...(graph.get(a)??[]),b]);graph.set(b,[...(graph.get(b)??[]),a]);};
+  for(const wire of diagram.wires){
+    const a=diagram.pinMap.get(wire.fromRef)!,b=diagram.pinMap.get(wire.toRef)!;
+    const bundled=a.role===b.role&&(a.role==='usb_power'||a.role==='barrel_power');
+    if(bundled&&a.role==='usb_power'&&[a,b].some(pin=>hasPartControl(diagram.boardMap.get(pin.boardId)!,'usbPower')&&input.mcuUsbPower?.[pin.boardId]===false))continue;
+    connect(a.ref,b.ref);
+    if(bundled){
+      const ret=(pin:typeof a)=>getPartCableReturn(diagram.boardMap.get(pin.boardId)!,pin.id)?.ref??sources.find(source=>source.pinRef===pin.ref)?.returnRef;
+      const ar=ret(a),br=ret(b);if(ar&&br)connect(ar,br);
+    }
+  }
+  for(const other of diagram.boards){
+    const pairs=other.id===board.id?p.connections.filter(c=>{
+      const a=board.pins.find(pin=>pin.id===c.fromPinId)!,b=board.pins.find(pin=>pin.id===c.toPinId)!;
+      return a.role==='gnd'&&b.role==='gnd'||(p.exclusiveInputs??[]).some(group=>group.includes(a.id)&&group.includes(b.id))||a.role===b.role&&a.role.startsWith('power_');
+    }).map(c=>[c.fromPinId,c.toPinId] as const):getPartPowerConnections(other,input);
+    for(const[a,b]of pairs)connect(`${other.id}.${a}`,`${other.id}.${b}`);
+    if(feedIntent&&other.id!==board.id&&getPartDefinition(other)?.controls?.switch)for(const closed of [false,true])for(const[a,b]of getPartSimulation(other)?.connections(other,{...input,switchClosed:{...input.switchClosed,[other.id]:closed}})??[])connect(`${other.id}.${a}`,`${other.id}.${b}`);
+  }
+  const grounded=new Set(diagram.boards.flatMap(b=>b.pins.filter(pin=>pin.role==='gnd').map(pin=>pin.ref)));
+  const powered=new Set(diagram.boards.flatMap(b=>b.pins.filter(pin=>pin.role.startsWith('power_')||pin.role==='usb_power'||pin.role==='barrel_power').map(pin=>pin.ref)));
+  const reaches=(from:string,to:string,blocked:Set<string>)=>{
+    const seen=new Set<string>(),queue=[from];for(let i=0;i<queue.length;i++){const ref=queue[i]!;if(seen.has(ref)||blocked.has(ref)&&ref!==from&&ref!==to)continue;if(ref===to)return true;seen.add(ref);queue.push(...(graph.get(ref)??[]));}return false;
+  };
+  const returnRef=`${board.id}.${p.usbSource?.returnPinId??p.logic?.returnPinId??board.pins.find(pin=>pin.role==='gnd')?.id}`;
+  return new Set(board.pins.filter(pin=>sources.some(source=>reaches(source.pinRef,pin.ref,grounded)&&(feedIntent||reaches(source.returnRef,returnRef,powered)))).map(pin=>pin.id));
+}
+export function conflictingProfilePowerInputs(diagram:NormalizedDiagram,board:NormalizedBoard,input:SimulationInputState,supplies?:AvailablePowerSource[]):string[]{
+  const p=resolvePowerProfile(board);if(p?.kind!=="system"||!p.exclusiveInputs)return [];
+  const feeds=externalProfilePowerInputs(diagram,board,input,supplies??buildPowerAvailability(diagram,input).sources);
+  if(p.usbSource&&usesProfileUsbSource(diagram,board,input))feeds.add(p.usbSource.pinId);
+  const active=p.exclusiveInputs.filter(group=>group.some(id=>feeds.has(id)));
+  return active.length>1?active.flat():[];
+}
 /** Conductive paths only. Consuming load ports and converter input/output are not bonds. */
 export function buildPowerAvailability(diagram: NormalizedDiagram, input: SimulationInputState) {
   const adjacency = new Map<string, Edge[]>();
@@ -63,6 +119,9 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
       continue;
     }
     if (profile?.kind === "converter" || profile?.kind === "system") {
+      if(profile.kind==="system"&&profile.usbSource&&usesProfileUsbSource(diagram,board,input)){
+        const usb=profile.usbSource;addSource(board,usb.pinId,usb.returnPinId,usb.voltageV,"source",true,usb.maxCurrentMa,"configured","profile-usb");
+      }
       for(const stage of getPowerProfileConverters(board)) if (stage.enabled) addSource(board, stage.output.pinId, stage.output.returnPinId, stage.output.voltageV, "converter", false,
         stage.output.maxCurrentMa, stage.evidence?.basis??profile.evidence?.basis ?? "configured", stage.id);
       if(profile.kind==="system"&&profile.logic)for(const pin of board.pins)if(isPartGpioPin(board,pin)&&input.gpioDrive[pin.ref]==="high") {
@@ -142,6 +201,12 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
     const pairs = profile ? [...getPartBonds(board),...(profile.kind==="system"?profile.connections.map(c=>[c.fromPinId,c.toPinId]as const):[])] : getPartPowerConnections(board, input);
     const approximate = !profile && getPartDefinition(board)?.category === "passive" && !getPartDefinition(board)?.controls?.switch;
     for (const [a, b] of pairs) connect(`${board.id}.${a}`, `${board.id}.${b}`, undefined, approximate);
+    // Nominal availability follows the forward direction only. Actual diode drop
+    // and selector thresholds are solved by the live model; planning is provisional.
+    if(profile?.kind==="system")for(const path of profile.inputPaths??[]){
+      const from=`${board.id}.${path.fromPinId}`,to=`${board.id}.${path.toPinId}`;
+      adjacency.set(from,[...(adjacency.get(from)??[]),{ref:to,approximate:true}]);
+    }
     if (!profile && !getPartSimulation(board)) {
       const gnds = board.pins.filter(pin => pin.role === "gnd");
       for (const pin of gnds.slice(1)) connect(gnds[0]!.ref, pin.ref);
@@ -193,7 +258,7 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
     if (source.kind === "converter" && stage) {
       const inputSource = matches(`${board.id}.${stage.input.pinId}`, `${board.id}.${stage.input.returnPinId}`, new Set([source.id]))[0];
       return Boolean(inputSource && inputSource.voltageV >= stage.input.minVoltageV && inputSource.voltageV <= stage.input.maxVoltageV &&
-        (stage.topology!=="linear"&&stage.dropoutV <= 0 || inputSource.voltageV >= stage.output.voltageV + stage.dropoutV));
+        (stage.dropoutBehavior==="track-input"&&inputSource.voltageV>stage.dropoutV || stage.topology!=="linear"&&stage.dropoutV <= 0 || inputSource.voltageV >= stage.output.voltageV + stage.dropoutV));
     }
     if(source.kind==="logic-output"&&profile?.kind==="system"&&profile.logic){const logic=profile.logic;return matches(`${board.id}.${logic.supplyPinId}`,`${board.id}.${logic.returnPinId}`,new Set([source.id])).some(upstream=>upstream.voltageV>=logic.minVoltageV&&upstream.voltageV<=logic.maxVoltageV);}
     if (isPartController(board) && usbRequested(board)) {
@@ -248,6 +313,7 @@ export function buildPowerAvailability(diagram: NormalizedDiagram, input: Simula
   const hasClosedSupplyPath = (pinRef: string, returnRef: string) => {
     const activeNow = activeSources();
     if (!activeNow.length) return false;
+    if(matches(pinRef,returnRef,new Set()).length)return true;
     const reached = walk(pinRef, new Set(), true);
     return reached.refs.has(returnRef) && activeNow.some(source => reached.refs.has(source.pinRef) && reached.refs.has(source.returnRef));
   };
@@ -321,6 +387,8 @@ export function computePowerAccounting(diagram: NormalizedDiagram, input: Simula
   };
   for (const board of diagram.boards) {
     const profile = resolvePowerProfile(board), def = getPartDefinition(board), db = getBoardDatabaseEntry(board.template);
+    const conflicts=conflictingProfilePowerInputs(diagram,board,input,available.sources);
+    if(conflicts.length){unknown(board,`Mutually exclusive supply inputs are simultaneously connected: ${conflicts.join(', ')}.`);issue(board.id,'exclusive-power-inputs','This assembly requires a single selected supply method. Multiple external feeds are outside its modeled conditions.');}
     if (profile?.kind === "converter") continue;
     if (profile?.kind === "reference") {
       unknown(board, profile.reason ?? "Reference-only: consumption and DC behavior are unspecified.");

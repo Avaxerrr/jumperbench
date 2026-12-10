@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance only, related carrier photo in current guide: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/_images/esp32-h2-devkitm-1-45.png
 // Guide photos include v1.2; the selected v1.3 electrical assembly is defined by its own schematic references below.
 import type { BoardDatabaseEntry } from "../../database/types.js";
@@ -134,3 +135,10 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/esp32-h2-devkitm-1/user_guide.html",
+  "regulatorName": "Documented5V-to3V3 LDO",
+  "conditions": "v1.3 schematic baseline, J5 closed; USB D1/D7 paths feed the board5V rail. Radio,32kHz crystal population, RGBLED and USB bridge consumption require exact fitted-board data.",
+  "regulator": "linear"
+});

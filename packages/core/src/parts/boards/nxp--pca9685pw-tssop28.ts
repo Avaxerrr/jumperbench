@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,33 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x40", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "PCA9685PW (TSSOP-28) · selected supply scenario",
+  "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+  "conditions": "Rev4 Table14: unloaded operating6mA typical/10mA maximum at1MHz; standby2.2µA/15.5µA with static inputs. Baseline supply current only; PWM, LED loading and protocol/register state are not modeled.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "VSS",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.3,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "oscillator-unloaded",
+      "label": "oscillator unloaded",
+      "typicalMa": 6,
+      "peakMa": 10
+    },
+    {
+      "id": "sleep-unloaded",
+      "label": "sleep unloaded",
+      "typicalMa": 0.0022,
+      "peakMa": 0.0155
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "PCA9685PW (TSSOP-28)",

@@ -31,7 +31,12 @@ describe("declarative power and firmware topology", () => {
     expect(sim.wireStates.cable!.voltageV!).toBeLessThan(volts);
     expect(sim.wireStates.cable!.voltageV!).toBeGreaterThan(volts-.1);
     expect(computePowerBudget(diagram, input).activeSources.some(s => s.kind === "usb")).toBe(false);
-    expect(computePowerBudget(diagram, input).rails).toContainEqual(expect.objectContaining({ sourceBoardId: "source", loads: expect.arrayContaining([expect.objectContaining({ boardId: "mcu" })]) }));
+    const accounting=computePowerBudget(diagram,input).accounting!;
+    // Own consumption is attached to the UNO's actual5V rail. A barrel input
+    // supplies it through the rectifier/LDO rather than duplicating the load.
+    expect(accounting.loads.filter(load=>load.boardId==="mcu"&&load.modelType==="constant-current")).toHaveLength(1);
+    expect(accounting.loads).toContainEqual(expect.objectContaining({boardId:"mcu",pinId:"5V",returnPinId:"GND",status:"connected",typicalMa:45}));
+    expect(accounting.sources.find(source=>source.primary&&source.boardId==="source"&&source.pinId===out)!.typicalMa).toBeCloseTo(45,5);
   });
 
   it("attributes bundled cable current to a custom source without counting it twice", () => {
@@ -57,7 +62,7 @@ describe("declarative power and firmware topology", () => {
   });
 
   it("does not add invisible USB in parallel with a custom source on VIN", () => {
-    const diagram = circuit([source, { id: "mcu", template: "arduino/uno-r3" }], [{ from: "source.A", to: "mcu.VIN" }, { from: "source.GND", to: "mcu.GND" }]);
+    const diagram = circuit([source, { id: "mcu", template: "arduino/uno-r3" }], [{ from: "source.BARREL", to: "mcu.VIN" }, { from: "source.GND", to: "mcu.GND" }]);
     expect(isMcuUsbPowered(diagram, diagram.boardMap.get("mcu")!, DEFAULT_SIMULATION_INPUT)).toBe(false);
     expect(simulateDiagram(diagram).boardStates.mcu?.active).toBe(true);
     expect(computePowerBudget(diagram).activeSources.some(s => s.kind === "usb")).toBe(false);

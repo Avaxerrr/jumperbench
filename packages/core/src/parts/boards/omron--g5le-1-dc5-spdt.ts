@@ -5,6 +5,7 @@ import { pin } from "../../database/types.js";
  * https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf
  */
 export const board: BoardDatabaseEntry = {
+  powerSupport: {"scope": "reference", "detail": "No independent supply pair. Device conduction, transfer, temperature, switching or surge behavior needs an exact component model; pinout alone is not a verified power calculation.", "sources": ["https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf"]},
     id: "omron/g5le-1-dc5-spdt", manufacturer: "Omron", model: "G5LE-1 DC5 (SPDT bare relay)", sku: "G5LE-1 DC5",
     revision: "Standard flux-protected 5V coil · manufacturer bottom view", silkscreenModel: "G5LE-1 / DC5", datasheetUrl: "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },

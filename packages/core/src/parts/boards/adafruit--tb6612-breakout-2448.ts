@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -16,6 +17,65 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://learn.adafruit.com/adafruit-tb6612-h-bridge-dc-stepper-motor-driver-breakout/pinouts",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "TB6612 carrier · logic baseline and unknown motor demand",
+  "source": "https://cdn-shop.adafruit.com/datasheets/TB6612FNG_datasheet_en_20121101.pdf",
+  "conditions": "Toshiba2012-11-01 table at VCC3V/VM5V/STBYhigh gives logic1.1mA typical/1.8mA max. Constant-current use at selected3.3V is an indicative approximation. VM demand and actual switching remain unknown. All board grounds and VM terminal aliases are declared copper; logic inputs do not execute the bridge.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.7,
+    "maxVoltageV": 3.6
+  },
+  "modes": [
+    {
+      "id": "logic-active-indicative",
+      "label": "Enabled logic · indicative baseline",
+      "typicalMa": 1.1,
+      "peakMa": 1.8
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "motor-and-bridge",
+      "pinId": "VM",
+      "returnPinId": "GND",
+      "nominalVoltageV": 5,
+      "minVoltageV": 4.5,
+      "maxVoltageV": 13.5,
+      "reason": "Motor energy, bridge quiescent draw, PWM loss and coast/brake operation require actual operating-state and motor parameters."
+    },
+    {
+      "id": "assembly-overhead",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.7,
+      "maxVoltageV": 3.6,
+      "reason": "Carrier pull-up/logic loading and assembly tolerances are not independently characterized."
+    }
+  ],
+  "connections": [
+    [
+      "VM",
+      "VM_TERM"
+    ],
+    [
+      "GND",
+      "GND_R4"
+    ],
+    [
+      "GND",
+      "GND_R3"
+    ],
+    [
+      "GND",
+      "GND_TERM"
+    ]
+  ]
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/2448 (product photograph; coarse PCB hue, not a calibrated color).

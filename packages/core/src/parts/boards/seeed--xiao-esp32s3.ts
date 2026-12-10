@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/img/xiaoesp32s3.jpg
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -80,3 +81,11 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"usbCopper": true,
+  "source": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/XIAO_ESP32S3_SCH_v1.2.pdf",
+  "regulator": "switching",
+  "regulatorName": "Documented3V3 DCDC converter",
+  "usbDropV": 0,
+  "conditions": "Standard S3 edge-header/USB-only scenario, no Sense expansion or battery. Official v1.2 schematic revision history identifies mechanical/silkscreen changes fromv1.0; DCDC3V3 power block is retained. Battery/charger switching and extension connectors are outside this pinout."
+});

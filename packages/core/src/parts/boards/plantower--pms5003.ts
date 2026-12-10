@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://cdn-shop.adafruit.com/product-files/3686/plantower-pms5003-manual_v2-3.pdf
@@ -17,6 +18,33 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Plantower PMS5003 · selected supply scenario",
+  "source": "https://cdn-shop.adafruit.com/product-files/3686/plantower-pms5003-manual_v2-3.pdf",
+  "conditions": "ManualV2.3 Technical Index: active≤100mA, standby≤200µA at4.5–5.5V. Both modes use conservative ceiling scenarios because typical currents are unspecified. SET/UART do not automatically switch the model. Fan startup and laser pulses need hardware captures.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 5,
+    "minVoltageV": 4.5,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "active-upper-bound",
+      "label": "Active · 100mA ceiling scenario",
+      "typicalMa": 100,
+      "peakMa": 100
+    },
+    {
+      "id": "sleep-upper-bound",
+      "label": "Sleep · 200µA ceiling scenario",
+      "typicalMa": 0.2,
+      "peakMa": 0.2
+    }
+  ]
+}),
         // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
     "name": "Plantower PMS5003",
     "subtitle": "Particulate matter · 5V power /3.3V UART",

@@ -5,6 +5,7 @@ import { pin } from "../../database/types.js";
  * https://www.adafruit.com/product/954
  */
 export const board: BoardDatabaseEntry = {
+  powerSupport: {"scope": "reference", "detail": "The exposed red lead is a USB-derived5V output,not the cable input. HostUSBpower,serialbridge variant/outputload and protection path require a source/pass-through model; no implicit power is injected from a reference-only cable.", "sources": ["https://www.adafruit.com/product/954"]},
     id: "adafruit/usb-ttl-serial-cable-954", manufacturer: "Adafruit", model: "USB–TTL Serial Cable #954 (3.3V logic)", sku: "954",
     revision: "PID954 four separate color-coded leads", silkscreenModel: "USB–UART 3.3V", datasheetUrl: "https://www.adafruit.com/product/954",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },

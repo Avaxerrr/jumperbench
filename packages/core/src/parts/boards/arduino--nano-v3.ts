@@ -1,7 +1,8 @@
+import { withControllerPowerModel, linearRail, diodePath, usbScenario } from "./controllerPowerModels.js";
 // PCB appearance (coarse reference color, not a footprint): https://store.arduino.cc/cdn/shop/files/A000005_03.front_934x700.jpg?v=1777476619
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     firmware: { family: "arduino" },
     id: "arduino/nano-v3",
     manufacturer: "Arduino",
@@ -102,3 +103,11 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {
+ source:"https://docs.arduino.cc/resources/schematics/A000005-schematics.pdf",
+ detail:"Classic Nano A000005: USB→5V Schottky isolation, VIN→5V linear regulator, and3V3 supplied by the FT232RL internal regulator from5V. This is the original FT232RL assembly; a CH340 clone needs its own profile.25/40mA own5V is a carried-forward editable estimate.3V3 regulator behavior with USB suspend, UVCC and firmware is not characterized.",
+ loadPin:"5V",ground:"GND",nominalV:5,range:[4.3,5.5],logic:{pin:"5V",voltageV:5},usbSource:usbScenario("USB","GND"),
+ scenarios:[{id:"legacy-active-estimate",label:"Legacy active estimate",model:{type:"constant-current",typicalMa:25,peakMa:40}}],
+ converters:[{...linearRail("vin-5v-ldo","VIN","5V","GND",5,7,12,1.2),allowExternalSupply:true},linearRail("ft232rl-3v3","5V","3V3","GND",3.3,4.3,5.5,.3,50)],paths:[diodePath("usb-schottky","USB","5V")]
+});

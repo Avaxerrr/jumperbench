@@ -1,10 +1,11 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
 // Manufacturer physical main-header table: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO
 const id = "friendlyelec/nanopi-neo-v1-4";
 const revision = "NEO v1.4 / 2018-01 schematic reference";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "FriendlyELEC", model: "NanoPi NEO (v1.4)", revision,
     silkscreenModel: "NanoPi NEO (v1.4)", datasheetUrl: "https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
@@ -87,3 +88,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board=withControllerPowerModel(baseBoard,{source:"https://wiki.friendlyelec.com/wiki/index.php/NanoPi_NEO",detail:"NanoPi NEO v1.4 header VDD5V is a documented4.7–5.5V input/output domain and SYS3V3 is a regulated output.5V/2A recommendation is PSU capacity, not own consumption. The incremental3V3 rail model has a configured90% conversion assumption; actual regulator efficiency, available rail current and own Linux workload must be characterized. No USB/OS/GPIO source is invented.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.7,5.5],converters:[switchingRail("sys-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.7,5.5)]});

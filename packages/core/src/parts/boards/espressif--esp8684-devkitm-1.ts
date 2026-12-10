@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c2/_images/esp8684-devkitm-1-v1.1-isometric.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -119,3 +120,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://dl.espressif.com/dl/schematics/esp8684-devkitm-1-schematics_V1.1.pdf",
+  "regulatorName": "U2 SGM2212-3.3",
+  "regulatorMaxMa": 800,
+  "regulatorSource": "https://www.sg-micro.com/product/SGM2212",
+  "conditions": "Stock v1.1 links and discrete RGB LED assembly. USB D1 diode supplies the5V rail; header and USB powering are alternative methods.",
+  "regulator": "linear"
+});

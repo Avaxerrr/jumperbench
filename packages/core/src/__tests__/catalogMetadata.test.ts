@@ -14,7 +14,9 @@ describe("independent protocol and current metadata", () => {
     ]) });
     expect(getPartCapabilities(diagram.boards[1]!).simulation).toBe("unsupported");
     const budget = computePowerBudget(diagram);
-    expect(budget.unknownLoads?.map(b => b.boardId)).toEqual(["a", "b"]);
+    // The controller now explicitly retains its uncharacterized input auxiliary
+    // draw; address-only peripherals still acquire no fabricated current.
+    expect(budget.unknownLoads?.map(b => b.boardId)).toEqual(["m", "a", "b"]);
     expect(budget.totalTypicalMa).toBe(45);
     expect(runSafetyChecks(diagram).some(i => i.ruleId === "i2c-address-conflict")).toBe(true);
     const sim = simulateDiagram(diagram, DEFAULT_SIMULATION_INPUT);

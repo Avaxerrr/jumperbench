@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://cdn.sparkfun.com/assets/f/5/5/b/c/SparkFun_HX711_Load_Cell.pdf
@@ -26,6 +27,32 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "SparkFun Electronics HX711 Load Cell Amplifier · explicit incomplete supply scope",
+  "source": "https://cdn.sparkfun.com/assets/f/5/5/b/c/SparkFun_HX711_Load_Cell.pdf",
+  "conditions": "Digital VDD and analog VCC are separate. External bridge resistance and excitation dominate current; a combined HX711 figure does not establish the allocation between the two populated board rails.",
+  "ports": [
+    {
+      "id": "VDD",
+      "pinId": "VDD",
+      "returnPinId": "E_MINUS",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "Digital VDD and analog VCC are separate. External bridge resistance and excitation dominate current; a combined HX711 figure does not establish the allocation between the two populated board rails."
+    },
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "E_MINUS",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "Digital VDD and analog VCC are separate. External bridge resistance and excitation dominate current; a combined HX711 figure does not establish the allocation between the two populated board rails."
+    }
+  ],
+  "connections": bonds
+}),
         // Appearance: https://www.sparkfun.com/sparkfun-load-cell-amplifier-hx711.html (selected product photograph; coarse PCB hue only).
         color: "#B91C1C",
     "name": "SparkFun Electronics HX711 Load Cell Amplifier",

@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -16,6 +17,23 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "ILI9341 2.8in TFT #1770 v2 (40-header) · explicit incomplete supply scope",
+  "source": "https://www.adafruit.com/product/1770",
+  "conditions": "VIN and VIN_PAR are duplicate input contacts. Backlight selection/PWM, display contents, regulator and inserted SD card determine assembly demand. Passive connector continuity does not implement display behavior.",
+  "ports": [
+    {
+      "id": "VIN",
+      "pinId": "VIN",
+      "returnPinId": "GND_PAR",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.0,
+      "maxVoltageV": 5.0,
+      "reason": "VIN and VIN_PAR are duplicate input contacts. Backlight selection/PWM, display contents, regulator and inserted SD card determine assembly demand. Passive connector continuity does not implement display behavior."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/1770 (product photograph; coarse PCB hue, not a calibrated color).

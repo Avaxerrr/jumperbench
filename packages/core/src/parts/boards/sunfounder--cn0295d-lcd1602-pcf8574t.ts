@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,22 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x27", i2cAddrHint: "PCF8574T option with A0/A1/A2 open/HIGH; inspect actual chip and straps." },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "I2C LCD1602 CN0295D (PCF8574T option) · explicit incomplete supply scope",
+  "source": "https://www.sunfounder.com/products/i2c-lcd1602-module",
+  "conditions": "LCD controller/glass, contrast and jumper-controlled backlight demand depend on the populated assembly. A PCF8574T standby figure does not establish the complete CN0295D module draw.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "LCD controller/glass, contrast and jumper-controlled backlight demand depend on the populated assembly. A PCF8574T standby figure does not establish the complete CN0295D module draw."
+    }
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://www.sunfounder.com/products/i2c-lcd1602-module (selected product photograph; coarse PCB hue only).

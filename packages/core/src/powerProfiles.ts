@@ -50,11 +50,10 @@ export type PowerLoadProfile = z.output<typeof PowerLoadProfileSchema>;
 export const PowerProfileModeSchema = z.object({
   id: text(128), label: text(256).optional(), loads: z.array(PowerLoadProfileSchema).min(1).max(64),
 }).strict().superRefine((mode, ctx) => {
-  const ids = new Set<string>(), terminals = new Set<string>();
+  const ids = new Set<string>();
   mode.loads.forEach((load, i) => {
     if (ids.has(load.id)) ctx.addIssue({ code: "custom", path: ["loads", i, "id"], message: "Load IDs must be unique within a mode." });
-    if (terminals.has(load.pinId)) ctx.addIssue({ code: "custom", path: ["loads", i, "pinId"], message: "One mode cannot declare multiple loads on the same supply terminal." });
-    ids.add(load.id); terminals.add(load.pinId);
+    ids.add(load.id);
   });
 });
 
@@ -83,30 +82,42 @@ const LoadPowerProfileSchema = z.object({
 }).strict().superRefine(validateModes);
 const converterFields = {
   input: z.object({ pinId, returnPinId: pinId, minVoltageV: voltage, maxVoltageV: voltage }).strict(),
-  output: z.object({ pinId, returnPinId: pinId, voltageV: voltage, maxCurrentMa: rating.positive() }).strict(),
+  output: z.object({ pinId, returnPinId: pinId, voltageV: voltage, maxCurrentMa: rating.positive().optional() }).strict(),
   /** Conversion-path efficiency; excludes quiescentMa when that is supplied separately. */
   efficiency: z.number().finite().min(1e-6).max(1),
   quiescentMa: rating.default(0),
   dropoutV: rating.default(0),
+  dropoutBehavior: z.enum(["disable", "track-input"]).optional(),
   outputResistanceOhms: z.number().finite().min(1e-3).max(1e12).default(0.05),
   enabled: z.boolean().default(true),
+  allowExternalSupply:z.boolean().optional(),
   topology: z.enum(["switching", "linear"]).default("switching"),
   characteristics: ConverterCharacteristicsSchema.optional(),
 };
-const validateConverter = (profile: {input:{pinId:string;returnPinId:string;minVoltageV:number;maxVoltageV:number};output:{pinId:string;returnPinId:string};topology?:string;characteristics?:{efficiencyCurve?:unknown;ripple?:unknown}}, ctx: z.RefinementCtx) => {
+const validateConverter = (profile: {input:{pinId:string;returnPinId:string;minVoltageV:number;maxVoltageV:number};output:{pinId:string;returnPinId:string};topology?:string;dropoutBehavior?:string;characteristics?:{efficiencyCurve?:unknown;ripple?:unknown}}, ctx: z.RefinementCtx) => {
   if (profile.input.pinId === profile.input.returnPinId) ctx.addIssue({ code: "custom", path: ["input", "returnPinId"], message: "Input supply and return must be different terminals." });
   if (profile.output.pinId === profile.output.returnPinId) ctx.addIssue({ code: "custom", path: ["output", "returnPinId"], message: "Output supply and return must be different terminals." });
   if (profile.input.pinId === profile.output.pinId) ctx.addIssue({ code: "custom", path: ["output", "pinId"], message: "Converter input and output must use different supply terminals." });
   if (profile.input.minVoltageV > profile.input.maxVoltageV) ctx.addIssue({ code: "custom", path: ["input", "maxVoltageV"], message: "Maximum input voltage must be at least minimum input voltage." });
   if(profile.topology==="linear"&&profile.characteristics?.efficiencyCurve)ctx.addIssue({code:"custom",path:["characteristics","efficiencyCurve"],message:"Linear input current is Iout + Iq; a switching-efficiency curve is not applicable."});
   if(profile.topology==="linear"&&profile.characteristics?.ripple)ctx.addIssue({code:"custom",path:["characteristics","ripple"],message:"The buck switching-ripple approximation does not apply to a linear regulator."});
+  if(profile.dropoutBehavior==="track-input"&&profile.topology!=="linear")ctx.addIssue({code:"custom",path:["dropoutBehavior"],message:"Input tracking is only a linear-dropout approximation."});
 };
 export const PowerConverterStageSchema = z.object({id: text(128), ...converterFields, evidence: PowerProfileEvidenceSchema.optional()}).strict().superRefine(validateConverter);
 export type PowerConverterStage = z.output<typeof PowerConverterStageSchema>;
 const ConverterPowerProfileSchema = z.object({ ...common, kind: z.literal("converter"), ...converterFields }).strict().superRefine(validateConverter);
+export const PowerInputPathSchema = z.object({
+  id: text(128), fromPinId: pinId, toPinId: pinId,
+  forwardVoltageV: z.number().finite().nonnegative().max(1e6),
+  resistanceOhms: z.number().finite().min(.001).max(1e6),
+  enableBelow: z.object({pinId,returnPinId:pinId,voltageV:voltage}).strict().optional(),
+}).strict();
 const SystemPowerProfileSchema = z.object({ ...common, kind: z.literal("system"), ...modeFields,
   converters: z.array(PowerConverterStageSchema).max(16).default([]),
   connections: z.array(z.object({fromPinId: pinId, toPinId: pinId, resistanceOhms: z.number().finite().min(1e-4).max(1e6).default(.1)}).strict()).max(128).default([]),
+  inputPaths: z.array(PowerInputPathSchema).max(32).optional(),
+  usbSource: z.object({pinId,returnPinId:pinId,voltageV:voltage,resistanceOhms:z.number().finite().min(.001).max(1e6),maxCurrentMa:rating.positive().optional()}).strict().optional(),
+  exclusiveInputs:z.array(z.array(pinId).min(1).max(32)).min(2).max(16).optional(),
   logic: z.object({ supplyPinId: pinId, returnPinId: pinId, minVoltageV: voltage, maxVoltageV: voltage,
     outputResistanceOhms: z.number().finite().min(.001).max(1e6).default(25) }).strict().optional(),
 }).strict().superRefine((profile, ctx) => {
@@ -116,6 +127,15 @@ const SystemPowerProfileSchema = z.object({ ...common, kind: z.literal("system")
     if(outputs.has(stage.output.pinId))ctx.addIssue({code:"custom",path:["converters",i,"output","pinId"],message:"Converter outputs must use distinct terminals."}); ids.add(stage.id);outputs.add(stage.output.pinId);});
   if(profile.logic && (profile.logic.supplyPinId===profile.logic.returnPinId || profile.logic.minVoltageV>profile.logic.maxVoltageV))ctx.addIssue({code:"custom",path:["logic"],message:"Logic requires distinct supply/return pins and an ordered operating range."});
   profile.connections.forEach((connection,i)=>{if(connection.fromPinId===connection.toPinId)ctx.addIssue({code:"custom",path:["connections",i],message:"Internal connections require two distinct terminals."});});
+  const pathIds=new Set<string>();
+  profile.inputPaths?.forEach((path,i)=>{
+    if(pathIds.has(path.id))ctx.addIssue({code:"custom",path:["inputPaths",i,"id"],message:"Input path IDs must be unique."});
+    pathIds.add(path.id);
+    if(path.fromPinId===path.toPinId)ctx.addIssue({code:"custom",path:["inputPaths",i],message:"Directional paths require distinct terminals."});
+    if(path.enableBelow?.pinId===path.enableBelow?.returnPinId&&path.enableBelow)ctx.addIssue({code:"custom",path:["inputPaths",i,"enableBelow"],message:"Supply selection needs distinct sense and return contacts."});
+  });
+  if(profile.usbSource?.pinId===profile.usbSource?.returnPinId&&profile.usbSource)ctx.addIssue({code:"custom",path:["usbSource"],message:"USB source requires distinct contacts."});
+  const inputs=new Set<string>();profile.exclusiveInputs?.forEach((group,i)=>group.forEach((id,j)=>{if(inputs.has(id))ctx.addIssue({code:'custom',path:['exclusiveInputs',i,j],message:'Exclusive input contacts must appear once.'});inputs.add(id);}));
 });
 const BatteryPowerProfileSchema = z.object({...common,kind:z.literal("battery"),positivePinId:pinId,negativePinId:pinId,model:BatteryModelSchema}).strict().superRefine((profile,ctx)=>{
   if(profile.positivePinId===profile.negativePinId)ctx.addIssue({code:"custom",path:["negativePinId"],message:"Battery supply and return must be different terminals."});
@@ -167,6 +187,9 @@ export function validatePowerProfileForPins(
   if(value.kind === "system") {
     for(const stage of value.converters) {check(stage.input.pinId,`Converter ${stage.id} input`);check(stage.input.returnPinId,`Converter ${stage.id} input return`);check(stage.output.pinId,`Converter ${stage.id} output`);check(stage.output.returnPinId,`Converter ${stage.id} output return`);}
     for(const connection of value.connections){check(connection.fromPinId,"Internal connection");check(connection.toPinId,"Internal connection");}
+    for(const path of value.inputPaths??[]){check(path.fromPinId,`Input path ${path.id}`);check(path.toPinId,`Input path ${path.id}`);if(path.enableBelow){check(path.enableBelow.pinId,`Input path ${path.id} sense`);check(path.enableBelow.returnPinId,`Input path ${path.id} sense return`);}}
+    if(value.usbSource){check(value.usbSource.pinId,"USB source");check(value.usbSource.returnPinId,"USB return");}
+    for(const group of value.exclusiveInputs??[])for(const id of group)check(id,"Exclusive input group");
     if(value.logic){check(value.logic.supplyPinId,"Logic supply");check(value.logic.returnPinId,"Logic return");}
   }
   if(value.kind === "battery"){check(value.positivePinId,"Battery positive");check(value.negativePinId,"Battery negative");}

@@ -78,7 +78,11 @@ override. Call `get_jumperbench_reference` with `topic: "power"` for the full sc
 on demand. The ordinary render/edit schemas keep discovery compact while using
 the same strict runtime validation, including all-mode port consistency.
 
-Old circuits load without adding profiles. Unsupported `powerProfile.version`
+Existing circuits still load. Parts without a stored override inherit the current
+catalog defaults, including newly added system profiles; their power results may
+therefore change or identify previously hidden unknown draw. Stored explicit
+profiles remain overrides and physical terminal identities are retained.
+Unsupported `powerProfile.version`
 values are rejected. New profile-bearing JSON requires a profile-aware app build;
 older apps may ignore or drop this field. Standalone HTML carries its bundled
 viewer. Application, circuit/storage and firmware versions remain independent.

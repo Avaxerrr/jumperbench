@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary pinout and electrical reference: https://www.analog.com/media/en/technical-documentation/data-sheets/TMP35_36_37.pdf
@@ -17,6 +18,27 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Analog Devices TMP36GT9Z (TO-92) · selected supply scenario",
+  "source": "https://www.analog.com/media/en/technical-documentation/data-sheets/TMP35_36_37.pdf",
+  "conditions": "RevH supply table gives an unloaded50µA ceiling. This conservative50µA scenario is not a measured typical value. The TO-92 has no shutdown contact, so no inaccessible shutdown mode is offered. VOUT loading and temperature-to-voltage behavior are not simulated.",
+  "port": {
+    "id": "supply",
+    "pinId": "VS",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 2.7,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "unloaded-upper-bound",
+      "label": "Unloaded supply · 50µA bound scenario",
+      "typicalMa": 0.05,
+      "peakMa": 0.05
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Analog Devices TMP36GT9Z (TO-92)",
     "subtitle": "Analog temperature output · TO-92 · 10mV/°C",

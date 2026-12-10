@@ -12,13 +12,16 @@ interface Props {
   onDraftChange?: (profile: PowerProfile | undefined, valid: boolean) => void;
 }
 
-function NumberField({ label, value, min = 0, onChange }: { label: string; value: number; min?: number; onChange: (value: number) => void }) {
+function NumberField({ label, value, min = 0, onChange }: { label: string; value: number | undefined; min?: number; onChange: (value: number) => void }) {
   return <label class="jb-field"><span class="jb-label">{label}</span><input type="number" class="jb-input" aria-label={label}
     required min={min} step="any" value={Number.isFinite(value) ? String(value) : ""}
     onInput={e => onChange(e.currentTarget.value.trim() ? Number(e.currentTarget.value) : Number.NaN)} /></label>;
 }
 interface AdvancedDraft { text: string; valueKey: string | undefined; error: string }
-function AdvancedJsonField({ label, value, hint, required = false, draftId, cache, errorContext, onChange, onValidity }: { label: string; value: unknown; hint: string; required?: boolean; draftId: string; cache: Map<string, AdvancedDraft>; errorContext?: string; onChange: (value: unknown) => void; onValidity: (message: string) => void }) {
+function OptionalNumberField({label,value,onChange}:{label:string;value?:number;onChange:(value:number|undefined)=>void}) {
+  return <label class="jb-field"><span class="jb-label">{label}</span><input class="jb-input" type="number" min="0.000001" step="any" aria-label={label} placeholder="Unspecified" value={value??""} onInput={event=>onChange(event.currentTarget.value.trim()?Number(event.currentTarget.value):undefined)} /></label>;
+}
+function AdvancedJsonField({ label, value, hint, required = false, array = false, draftId, cache, errorContext, onChange, onValidity }: { label: string; value: unknown; hint: string; required?: boolean; array?: boolean; draftId: string; cache: Map<string, AdvancedDraft>; errorContext?: string; onChange: (value: unknown) => void; onValidity: (message: string) => void }) {
   const key = JSON.stringify(value);
   const currentDraft = () => { const prior = cache.get(draftId); if (prior && prior.valueKey === key) return prior;
     const next = { text: value === undefined ? "" : JSON.stringify(value, null, 2), valueKey: key, error: "" }; cache.set(draftId, next); return next; };
@@ -31,7 +34,7 @@ function AdvancedJsonField({ label, value, hint, required = false, draftId, cach
     <textarea class="jb-input jb-power-model-json" aria-label={label} rows={5} value={text} spellcheck={false} onInput={event => {
       const next = event.currentTarget.value;
       if (!next.trim()) { if (required) { storeDraft(next, `${description} is required.`); return; } storeDraft(next, "", undefined); onChange(undefined); return; }
-      try { const parsed: unknown = JSON.parse(next); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { storeDraft(next, `${description}: enter a model object.`); return; } storeDraft(next, "", JSON.stringify(parsed)); onChange(parsed); }
+      try { const parsed: unknown = JSON.parse(next); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)!==array) { storeDraft(next, `${description}: enter a model ${array?"array":"object"}.`); return; } storeDraft(next, "", JSON.stringify(parsed)); onChange(parsed); }
       catch { storeDraft(next, `${description}: enter valid JSON before applying the profile.`); }
     }} />
   </div></details>;
@@ -76,7 +79,7 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
     if (kind === "battery") { update({ version: 1, kind: "battery", evidence: { basis: "configured" }, positivePinId: supply, negativePinId: ground,
       model: { capacityMah: Number.NaN, initialSoc: 1, internalResistanceOhms: Number.NaN, ocvCurve: [{ soc: 0, voltageV: Number.NaN }, { soc: 1, voltageV: Number.NaN }] } }); return; }
     update({ version: 1, kind: "converter", evidence: { basis: "configured" }, input: { pinId: supply, returnPinId: ground, minVoltageV: Number.NaN, maxVoltageV: Number.NaN },
-      output: { pinId: pins.find(p => /OUT/i.test(p.id))?.id ?? pins.find(p => p.id !== supply && p.id !== ground)?.id ?? "", returnPinId: ground, voltageV: Number.NaN, maxCurrentMa: Number.NaN },
+      output: { pinId: pins.find(p => /OUT/i.test(p.id))?.id ?? pins.find(p => p.id !== supply && p.id !== ground)?.id ?? "", returnPinId: ground, voltageV: Number.NaN },
       efficiency: Number.NaN, quiescentMa: 0, dropoutV: 0, outputResistanceOhms: .05, enabled: true });
   };
   const pinField = (label: string, selected: string, change: (id: string) => void) => <label class="jb-field"><span class="jb-label">{label}</span>
@@ -142,7 +145,7 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
       })()}
 
       {draft?.kind === "converter" && <>
-        <label class="jb-field"><span class="jb-label">Conversion topology</span><select class="jb-input" aria-label="Converter topology" value={draft.topology ?? "switching"} onChange={e => update({ ...draft, topology: e.currentTarget.value as "switching" | "linear", efficiency: e.currentTarget.value === "linear" ? 1 : Number.NaN, characteristics: e.currentTarget.value === "linear" ? linearCharacteristics(draft.characteristics) : draft.characteristics })}>
+        <label class="jb-field"><span class="jb-label">Conversion topology</span><select class="jb-input" aria-label="Converter topology" value={draft.topology ?? "switching"} onChange={e => update({ ...draft, topology: e.currentTarget.value as "switching" | "linear", dropoutBehavior:e.currentTarget.value === "linear" ? draft.dropoutBehavior : undefined, efficiency: e.currentTarget.value === "linear" ? 1 : Number.NaN, characteristics: e.currentTarget.value === "linear" ? linearCharacteristics(draft.characteristics) : draft.characteristics })}>
           <option value="switching">Switching DC converter</option><option value="linear">Linear regulator</option>
         </select></label>
         <div class="jb-power-profile-grid">{pinField("Converter input pin", draft.input.pinId, id => update({ ...draft, input: { ...draft.input, pinId: id } }))}{pinField("Converter input return", draft.input.returnPinId, id => update({ ...draft, input: { ...draft.input, returnPinId: id } }))}
@@ -150,10 +153,11 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
           <NumberField label="Converter minimum input (V)" value={draft.input.minVoltageV} onChange={n => update({ ...draft, input: { ...draft.input, minVoltageV: n } })} />
           <NumberField label="Converter maximum input (V)" value={draft.input.maxVoltageV} min={.000001} onChange={n => update({ ...draft, input: { ...draft.input, maxVoltageV: n } })} />
           <NumberField label="Converter output voltage (V)" value={draft.output.voltageV} min={.000001} onChange={n => update({ ...draft, output: { ...draft.output, voltageV: n } })} />
-          <NumberField label="Converter output limit (mA)" value={draft.output.maxCurrentMa} min={.000001} onChange={n => update({ ...draft, output: { ...draft.output, maxCurrentMa: n } })} />
+          <OptionalNumberField label="Converter output limit (mA)" value={draft.output.maxCurrentMa} onChange={n => update({ ...draft, output: { ...draft.output, maxCurrentMa: n } })} />
           {draft.topology !== "linear" && <NumberField label="Conversion efficiency (0–1)" value={draft.efficiency} min={.000001} onChange={n => update({ ...draft, efficiency: n })} />}
           <NumberField label="Additional quiescent current (mA)" value={draft.quiescentMa ?? 0} onChange={n => update({ ...draft, quiescentMa: n })} />
           <NumberField label="Dropout voltage (V)" value={draft.dropoutV ?? 0} onChange={n => update({ ...draft, dropoutV: n })} />
+          {draft.topology === "linear" && <label class="jb-field"><span class="jb-label">Below regulation</span><select class="jb-input" aria-label="Converter dropout behavior" value={draft.dropoutBehavior??"disable"} onChange={e=>update({...draft,dropoutBehavior:e.currentTarget.value as 'disable'|'track-input'})}><option value="disable">Outside model range</option><option value="track-input">Track input minus configured dropout</option></select></label>}
           <NumberField label="Output resistance (Ω)" value={draft.outputResistanceOhms ?? .05} min={.001} onChange={n => update({ ...draft, outputResistanceOhms: n })} /></div>
         <label class="jb-power-profile-check"><input type="checkbox" checked={draft.enabled ?? true} onChange={e => update({ ...draft, enabled: e.currentTarget.checked })} />Converter enabled</label>
         <p class="jb-field-hint">{draft.topology === "linear" ? "Linear regulation uses input current = output current + quiescent current. Voltage drop contributes heat. Choosing linear clears switching-only efficiency curves and ripple parameters; thermal data remains." : "Efficiency excludes the separate quiescent term. If measured overall efficiency already includes it, use zero additional quiescent current."}</p>
@@ -162,6 +166,12 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
       </>}
 
       {draft?.kind === "system" && <>
+        <AdvancedJsonField label="Directional input paths" array value={draft.inputPaths} hint="Optional one-way diode/mux paths: [{id,fromPinId,toPinId,forwardVoltageV,resistanceOhms,enableBelow?:{pinId,returnPinId,voltageV}}]. Use exact schematics; voltage drop and resistance are configured approximations."
+          draftId="input-paths" cache={advancedDrafts.current} onChange={inputPaths=>update({...draft,inputPaths:inputPaths as typeof draft.inputPaths})} onValidity={message=>setAdvancedErrors(errors=>({...errors,'input-paths':message}))} />
+        <AdvancedJsonField label="USB supply fixture" value={draft.usbSource} hint="Optional host USB fixture: {pinId,returnPinId,voltageV,resistanceOhms,maxCurrentMa?}. Existing USB controls select it. A wired USB cable replaces this fixture; it is not a physical board source."
+          draftId="usb-source" cache={advancedDrafts.current} onChange={usbSource=>update({...draft,usbSource:usbSource as typeof draft.usbSource})} onValidity={message=>setAdvancedErrors(errors=>({...errors,'usb-source':message}))} />
+        <AdvancedJsonField label="Exclusive input groups" array value={draft.exclusiveInputs} hint="Optional groups of equivalent power-input contacts, such as [[USB],[5V],[3V3]]. Declared mutually exclusive methods produce a diagnostic when multiple groups receive external feeds."
+          draftId="exclusive-inputs" cache={advancedDrafts.current} onChange={exclusiveInputs=>update({...draft,exclusiveInputs:exclusiveInputs as typeof draft.exclusiveInputs})} onValidity={message=>setAdvancedErrors(errors=>({...errors,'exclusive-inputs':message}))} />
         <details class="jb-power-profile-evidence"><summary>Internal copper paths ({draft.connections?.length ?? 0})</summary><div class="jb-power-profile-content">
           <p class="jb-field-hint">Declare actual internal connections such as USB-to-5V or repeated ground headers. These paths carry current; they are not aliases.</p>
           {(draft.connections ?? []).map((connection, index) => <fieldset class="jb-power-profile-load" key={index}><legend>Internal path {index + 1}</legend>
@@ -178,16 +188,17 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
             const prefix = `Stage ${index + 1}`;
             const change = (next: typeof converter) => update({ ...draft, converters: (draft.converters ?? []).map(c => c.id === converter.id ? next : c) });
             return <fieldset key={converter.id} class="jb-power-profile-load"><legend>{prefix} · {converter.id}</legend>
-              <label class="jb-field"><span class="jb-label">Conversion topology</span><select class="jb-input" aria-label={`${prefix} topology`} value={converter.topology ?? "switching"} onChange={e => change({ ...converter, topology: e.currentTarget.value as "switching" | "linear", efficiency: e.currentTarget.value === "linear" ? 1 : Number.NaN, characteristics: e.currentTarget.value === "linear" ? linearCharacteristics(converter.characteristics) : converter.characteristics })}><option value="switching">Switching DC converter</option><option value="linear">Linear regulator</option></select></label>
+              <label class="jb-field"><span class="jb-label">Conversion topology</span><select class="jb-input" aria-label={`${prefix} topology`} value={converter.topology ?? "switching"} onChange={e => change({ ...converter, topology: e.currentTarget.value as "switching" | "linear", dropoutBehavior:e.currentTarget.value === "linear" ? converter.dropoutBehavior : undefined, efficiency: e.currentTarget.value === "linear" ? 1 : Number.NaN, characteristics: e.currentTarget.value === "linear" ? linearCharacteristics(converter.characteristics) : converter.characteristics })}><option value="switching">Switching DC converter</option><option value="linear">Linear regulator</option></select></label>
               <div class="jb-power-profile-grid">{pinField(`${prefix} input pin`, converter.input.pinId, pinId => change({ ...converter, input: { ...converter.input, pinId } }))}{pinField(`${prefix} input return`, converter.input.returnPinId, returnPinId => change({ ...converter, input: { ...converter.input, returnPinId } }))}
                 {pinField(`${prefix} output pin`, converter.output.pinId, pinId => change({ ...converter, output: { ...converter.output, pinId } }))}{pinField(`${prefix} output return`, converter.output.returnPinId, returnPinId => change({ ...converter, output: { ...converter.output, returnPinId } }))}
                 <NumberField label={`${prefix} minimum input (V)`} value={converter.input.minVoltageV} onChange={minVoltageV => change({ ...converter, input: { ...converter.input, minVoltageV } })} />
                 <NumberField label={`${prefix} maximum input (V)`} value={converter.input.maxVoltageV} onChange={maxVoltageV => change({ ...converter, input: { ...converter.input, maxVoltageV } })} />
                 <NumberField label={`${prefix} output voltage (V)`} value={converter.output.voltageV} onChange={voltageV => change({ ...converter, output: { ...converter.output, voltageV } })} />
-                <NumberField label={`${prefix} output limit (mA)`} value={converter.output.maxCurrentMa} onChange={maxCurrentMa => change({ ...converter, output: { ...converter.output, maxCurrentMa } })} />
+                <OptionalNumberField label={`${prefix} output limit (mA)`} value={converter.output.maxCurrentMa} onChange={maxCurrentMa => change({ ...converter, output: { ...converter.output, maxCurrentMa } })} />
                 {converter.topology !== "linear" && <NumberField label={`${prefix} efficiency (0–1)`} value={converter.efficiency} onChange={efficiency => change({ ...converter, efficiency })} />}
                 <NumberField label={`${prefix} quiescent current (mA)`} value={converter.quiescentMa ?? 0} onChange={quiescentMa => change({ ...converter, quiescentMa })} />
                 <NumberField label={`${prefix} dropout (V)`} value={converter.dropoutV ?? 0} onChange={dropoutV => change({ ...converter, dropoutV })} />
+                {converter.topology === "linear" && <label class="jb-field"><span class="jb-label">Below regulation</span><select class="jb-input" aria-label={`${prefix} dropout behavior`} value={converter.dropoutBehavior??"disable"} onChange={e=>change({...converter,dropoutBehavior:e.currentTarget.value as 'disable'|'track-input'})}><option value="disable">Outside model range</option><option value="track-input">Track input minus configured dropout</option></select></label>}
                 <NumberField label={`${prefix} output resistance (Ω)`} value={converter.outputResistanceOhms ?? .05} min={.001} onChange={outputResistanceOhms => change({ ...converter, outputResistanceOhms })} /></div>
               <label class="jb-power-profile-check"><input type="checkbox" checked={converter.enabled ?? true} onChange={e => change({ ...converter, enabled: e.currentTarget.checked })} />{prefix} enabled</label>
               {converter.topology === "linear" && <p class="jb-field-hint">Linear input current equals output current plus quiescent current; the voltage drop contributes heat. Choosing linear clears switching-only curves and ripple parameters; thermal data remains.</p>}
@@ -197,7 +208,7 @@ export function PowerProfileEditor({ value, pins, defaultVoltageV = 3.3, stock, 
             </fieldset>;
           })}
           <button type="button" class="jb-btn jb-btn-sm" onClick={() => update({ ...draft, converters: [...(draft.converters ?? []), { id: nextId("converter", (draft.converters ?? []).map(c => c.id)),
-            input: { pinId: supply, returnPinId: ground, minVoltageV: Number.NaN, maxVoltageV: Number.NaN }, output: { pinId: "", returnPinId: ground, voltageV: Number.NaN, maxCurrentMa: Number.NaN },
+            input: { pinId: supply, returnPinId: ground, minVoltageV: Number.NaN, maxVoltageV: Number.NaN }, output: { pinId: "", returnPinId: ground, voltageV: Number.NaN },
             efficiency: Number.NaN, quiescentMa: 0, dropoutV: 0, outputResistanceOhms: .05, enabled: true }] })}>Add regulated output</button>
         </div></details>
         <details class="jb-power-profile-evidence"><summary>Manual GPIO supply</summary><div class="jb-power-profile-content">

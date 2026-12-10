@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary pinout and electrical reference: https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf
@@ -17,6 +18,33 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Analog Devices DS18B20+ (TO-92) · selected supply scenario",
+  "source": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf",
+  "conditions": "Rev6 DC table: active1mA typical/1.5mA maximum at5V; standby750nA typical/1000nA maximum under the stated temperature conditions. At3.3V the active constant-current figure is indicative. Externally powered TO-92 only; parasite supply, DQ pull-up demand and automatic conversion timing are not modeled.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "conversion",
+      "label": "conversion",
+      "typicalMa": 1,
+      "peakMa": 1.5
+    },
+    {
+      "id": "standby",
+      "label": "standby",
+      "typicalMa": 0.00075,
+      "peakMa": 0.001
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Analog Devices DS18B20+ (TO-92)",
     "subtitle": "1-Wire temperature · TO-92 · external power",

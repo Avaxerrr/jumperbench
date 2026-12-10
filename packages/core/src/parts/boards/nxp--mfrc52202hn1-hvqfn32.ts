@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -14,6 +15,58 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "MFRC52202HN1 (HVQFN-32) · explicit incomplete supply scope",
+  "source": "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf",
+  "conditions": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail.",
+  "ports": [
+    {
+      "id": "PVDD",
+      "pinId": "PVDD",
+      "returnPinId": "PVSS",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 1.6,
+      "maxVoltageV": 3.6,
+      "reason": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail."
+    },
+    {
+      "id": "DVDD",
+      "pinId": "DVDD",
+      "returnPinId": "DVSS",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.5,
+      "maxVoltageV": 3.6,
+      "reason": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail."
+    },
+    {
+      "id": "SVDD",
+      "pinId": "SVDD",
+      "returnPinId": "DVSS",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 1.6,
+      "maxVoltageV": 3.6,
+      "reason": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail."
+    },
+    {
+      "id": "TVDD",
+      "pinId": "TVDD",
+      "returnPinId": "TVSS10",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.5,
+      "maxVoltageV": 3.6,
+      "reason": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail."
+    },
+    {
+      "id": "AVDD",
+      "pinId": "AVDD",
+      "returnPinId": "AVSS",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.5,
+      "maxVoltageV": 3.6,
+      "reason": "PVDD, DVDD, SVDD, TVDD and AVDD are independent domains. RF state, antenna impedance and I/O loading alter their currents. A combined figure is not arbitrarily charged to every rail."
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "MFRC52202HN1 (HVQFN-32)",

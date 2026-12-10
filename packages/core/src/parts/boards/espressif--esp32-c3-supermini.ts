@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 // C3 boot Table 3-3: https://documentation.espressif.com/esp32-c3_datasheet_en.pdf
@@ -83,3 +84,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"usbCopper": true,
+  "source": "https://documentation.espressif.com/esp32-c3_datasheet_en.pdf",
+  "regulatorName": "Configured generic5V-to3V3 LDO assumption",
+  "usbDropV": 0,
+  "unverifiedAssembly": true,
+  "conditions": "Generic SuperMini carriers vary. Source identifies the chip only. USB-to5V path and linear3V3 conversion are editable assumptions with unspecified capacity; isolation may differ or be absent on the physical board.",
+  "regulator": "linear"
+});

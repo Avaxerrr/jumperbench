@@ -86,7 +86,18 @@ describe.each(entries)("$model catalog", entry => {
     const diagram = normalized(entry.id);
     expect(entry.electrical).toBeUndefined();
     expect(entry.hardware).toBeUndefined();
-    expect(computePowerBudget(diagram).unknownLoads?.map(load => load.boardId)).toEqual(["p"]);
+    const profile=diagram.boards[0]!.powerProfile;
+    expect(profile).toMatchObject({kind:"system",evidence:{basis:"estimate",source:entry.datasheetUrl}});
+    if(profile?.kind!=="system")throw new Error("Missing explicit assembly scope");
+    const selected=profile.modes.find(mode=>mode.id===profile.selectedMode)!;
+    if(selected.loads.some(load=>load.model.type==="unknown"))expect(computePowerBudget(diagram).unknownLoads?.map(load=>load.boardId)).toEqual(["p"]);
+    else{
+      expect(selected).toMatchObject({id:"usb-hello-serial-typical",loads:[{pinId:"VSYS",model:{type:"constant-current",typicalMa:12.427,peakMa:12.427}}]});
+      expect(profile.evidence?.conditions).toContain("not maximum ratings");
+    }
+    const unknown=structuredClone(profile);unknown.selectedMode="uncharacterized-workload";
+    const uncharacterized=normalizeWiringSpec({title:"Firmware demand unknown",boards:[{id:"p",template:entry.id,powerProfile:unknown}]});
+    expect(computePowerBudget(uncharacterized).unknownLoads?.map(load=>load.boardId)).toEqual(["p"]);
     expect(entry.definition?.power?.usb).toBe(true);
   });
 });

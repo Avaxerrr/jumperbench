@@ -248,6 +248,42 @@ conserve idealized rail/GPIO power and are labeled estimated. An unknown baselin
 or supplied unmodeled component invalidates a complete watt result. Do not infer
 reliable zero input watts from a partial solve.
 
+## Board-specific input paths
+
+System profiles may declare `inputPaths`: one-way piecewise-linear paths with
+`id`, `fromPinId`, `toPinId`, `forwardVoltageV` and `resistanceOhms`. An optional
+`enableBelow: {pinId, returnPinId, voltageV}` describes a nominal supply-selector
+threshold. These paths are not copper bonds. Real reverse leakage, switching
+timing, comparator hysteresis, tolerance and surge behavior require characterized
+data and are not inferred. Raw USB VBUS ties use bidirectional `connections`.
+
+An optional `usbSource` supplies an explicit host fixture through its declared
+`pinId`, `returnPinId`, `voltageV` and `resistanceOhms`; `maxCurrentMa` is optional.
+A wired USB cable replaces the fixture. A wired barrel input or an external rail
+feed, including a disabled supply or open switch in its intended feed, suppresses
+the automatic fixture. The user may explicitly select the host USB fixture when
+no physical USB cable is attached. It is not a voltage source inside the hardware.
+
+`exclusiveInputs` groups equivalent contacts into manufacturer-declared mutually
+exclusive supply methods. Multiple externally fed groups produce a diagnostic;
+power reached through the board's own internal paths does not count twice.
+
+Converter `output.maxCurrentMa` may be omitted when the available current is
+unknown. Missing capacity is not an unlimited rating. A linear converter may opt
+into `dropoutBehavior: "track-input"`: below regulation its output setpoint follows
+`max(0, min(Vset, Vin − dropoutV))`, with an applicability warning. This is a bounded
+DC approximation, not a measured dropout curve. The default remains outside-range
+operation. `allowExternalSupply: true` permits documented alternate supply to an
+inactive converter's output, for example an approved external 3V3 board input.
+Active reverse-current operation still produces a backfeed diagnostic.
+
+Multiple distinctly named loads may share supply and return contacts. This allows
+documented chip demand alongside unknown carrier overhead without double counting
+or pretending that an unspecified LED, bridge or regulator consumes zero current.
+
+See the [Espressif](espressif-board-power.md), [MCU/SBC](mcu-sbc-board-power.md) and
+[peripheral](peripheral-power-models.md) inventories for exact assembly scope.
+
 ## Validation scope
 
 Automated reference circuits compare model behavior with independent electrical

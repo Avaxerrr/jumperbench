@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -8,7 +9,7 @@ import { pin, tag } from "../../database/types.js";
 // https://device.report/m/78a40710607e12ea2c0374d621cd2e7a4be3e145542de3c1a8b1fb73c87185ed
 const id = "xunlong/orange-pi-5-plus";
 const revision = "RK3588 main-header reference / manufacturer manual v1.5.1";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Shenzhen Xunlong Software", model: "Orange Pi 5 Plus", revision, silkscreenModel: "Orange Pi 5 Plus",
     datasheetUrl: "https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_5_Plus",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
@@ -127,3 +128,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_5_Plus",detail:"Orange Pi5Plus: energized header5V supply domain feeds its3V3 distribution through an aggregate90% estimated incremental-load converter. This is a powered-header boundary, not a reconstructed RK3588 PMIC or permission to use output pins as an unprotected main input. Own Linux workload, actual efficiency, source priority, boot/rail sequencing and external current headroom remain unspecified.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

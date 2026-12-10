@@ -43,6 +43,8 @@ describe("Bench PSU channels", () => {
     expect(sim.boardStates.uno!.active).toBe(true);
     expect(sim.boardStates.uno2!.active).toBe(true);
     expect(sim.psuChannels!["psu.USB"]!.currentMa).toBeGreaterThan(45);
+    // Selected UNO scenario is45mA at5V. Its linear input draws the same
+    // current; the barrel diode/LDO dissipates the remaining input power.
     expect(sim.psuChannels!["psu.DC_OUT"]!.currentMa).toBeCloseTo(45, 1);
     expect(sim.psuChannels!["psu.DC_OUT"]!.voltageV).toBe(12);
     expect(sim.pinVoltages["psu.V5"]! - sim.pinVoltages["psu.GND"]!).toBeCloseTo(3.3, 1);

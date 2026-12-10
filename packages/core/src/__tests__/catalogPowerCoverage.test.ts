@@ -48,7 +48,10 @@ describe("catalog power support is explicit without inventing hardware data", ()
     expect(getPartPowerSupport({ template: "pololu/d24v5f5-2843", powerProfile: undefined })).toMatchObject({ status: "estimated", complete: true });
     expect(getPartPowerSupport({ template: "pololu/d24v5f5-2843", powerProfile: null })).toMatchObject({ status: "reference", complete: false });
     expect(getPartPowerSupport({ kind: "custom-no-model" })).toMatchObject({ status: "unknown", complete: false });
-    expect(getPartPowerSupport({ template: "raspberrypi/zero-2-w" })).toMatchObject({ status: "reference", complete: false });
+    const pi=normalizeWiringSpec({title:'Published bare-board average scenario',boards:[{id:'pi',template:'raspberrypi/zero-2-w'}]}).boards[0]!;
+    expect(getPartPowerSupport(pi)).toMatchObject({ status: "estimated", complete: true });
+    if(pi.powerProfile?.kind!=='system')throw new Error('Expected authored SBC supply model');
+    expect(getPartPowerSupport({...pi,powerProfile:{...pi.powerProfile,selectedMode:'uncharacterized-workload'}})).toMatchObject({complete:false,status:'estimated'});
   });
 
   it("keeps generic converter/battery starters explicitly configured instead of assigning product ratings", () => {

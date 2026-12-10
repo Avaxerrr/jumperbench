@@ -12,6 +12,7 @@ const id="keyestudio/ks0140-28byj48-5v";
 const revision="KS0140 documented5V motor · color-lead breakout";
 const leads=[["A","Blue","BLUE"],["B","Pink","PINK"],["C","Yellow","YELLOW"],["D","Orange","ORANGE"]] as const;
 export const board:BoardDatabaseEntry={
+  powerSupport: {scope: "dc", detail: "Implemented four common-to-end nominal50Ω DC windings at25°C, editable through coilOhms. Current depends on the actual energized windings. No rotation, inductance, back-EMF, flyback, heating or driver sequencing is simulated.", sources: ["https://docs.keyestudio.com/projects/KS0140/en/latest/docs/KS0140.html"]},
  id,manufacturer:"Keyestudio",model:"KS0140 28BYJ-48 5V Stepper Motor",revision,sku:"KS0140",silkscreenModel:"28BYJ-48 5V",datasheetUrl:"https://docs.keyestudio.com/projects/KS0140/en/latest/docs/KS0140.html",
  definition:{controller:false,firmwareExport:false,terminals:{fixed:true},controls:{gpio:false,usbPower:false},power:{usb:false,sources:()=>[]}},
  spec:{

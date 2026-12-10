@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary manufacturer/vendor reference: https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf
@@ -18,6 +19,22 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "Aosong DHT22 bare four-lead · explicit incomplete supply scope",
+  "source": "https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf",
+  "conditions": "The cited DHT22 manufacturer document supplies voltage and timing, but not a sufficiently qualified typical/maximum supply-current table. Standby and measurement demand need a sourced revision or actual instrument readings.",
+  "ports": [
+    {
+      "id": "VDD",
+      "pinId": "VDD",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "The cited DHT22 manufacturer document supplies voltage and timing, but not a sufficiently qualified typical/maximum supply-current table. Standby and measurement demand need a sourced revision or actual instrument readings."
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Aosong DHT22 bare four-lead",
     "subtitle": "Temperature + humidity · timed single data wire",

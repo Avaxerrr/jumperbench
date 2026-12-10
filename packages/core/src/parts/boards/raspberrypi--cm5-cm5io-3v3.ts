@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 // Carrier assembly only; main J8 header at stock3.3V VREF.
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -8,7 +9,7 @@ import { pin, tag } from "../../database/types.js";
 // https://pip-assets.raspberrypi.com/categories/1097-raspberry-pi-compute-module-5-io-board/documents/RP-008182-DS-3-cm5io-datasheet.pdf
 const id = "raspberrypi/cm5-cm5io-3v3";
 const revision = "Official carrier J8 / default R5 fitted /3.3V GPIO reference";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Raspberry Pi",
     model: "Compute Module 5 + CM5IO (3.3V)", revision,
     silkscreenModel: "Compute Module 5 + CM5IO (3.3V)",
@@ -121,3 +122,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://datasheets.raspberrypi.com/cm5/cm5io-datasheet.pdf",detail:"CM5 plus officialCM5IO stock3V3 VREF header: the energized5V supply domain feeds module-generated3V3. Incremental external3V3 conversion is an estimated90% aggregate model, not hidden PMIC reconstruction or a safe header-input assertion. Carrier USB-PD/input selection, VREF rework, boot and main-input loss are outside exposed-header scope. Own draw, efficiency and external current headroom need characterization.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

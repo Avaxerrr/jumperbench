@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/_images/esp32-p4x-function-ev-board-isometric_v1.6.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -142,3 +143,10 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {
+  "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html",
+  "regulator": "switching",
+  "regulatorName": "Documented3V3 buck power rail",
+  "conditions": "P4X stock links, physical board power switch ON and USB device supply scenario. ThreeUSB inputs represented by estimated one-way selected paths; no USB host output, PD, internal VDD_HP or firmwareLDO_VO3/4 behavior is inferred. GPIO46\u201348 stay restricted by their existing profile."
+});

@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -9,6 +10,27 @@ export const board: BoardDatabaseEntry = {
     revision: "DSE0006A WSON6 · top view · SLUSBU9I", silkscreenModel: "BQ29700 PROTECTOR", datasheetUrl: "https://www.ti.com/lit/ds/symlink/bq2970.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "BQ29700DSER (WSON-6 battery protector) · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/bq2970.pdf",
+  "conditions": "SLUSBU9I normal BAT supply current is4µA typical/5.5µA maximum at BAT3.8V,V–0V, with stated3–4.2V limits. External protection FETs, fault thresholds/timers,charger current and cell safety are not simulated.",
+  "port": {
+    "id": "supply",
+    "pinId": "BAT",
+    "returnPinId": "VSS",
+    "nominalVoltageV": 3.9,
+    "minVoltageV": 3,
+    "maxVoltageV": 4.2
+  },
+  "modes": [
+    {
+      "id": "normal-typical-scenario",
+      "label": "Normal · 4µA typical scenario",
+      "typicalMa": 0.004,
+      "peakMa": 0.0055
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "BQ29700DSER (WSON-6 battery protector)", subtitle: "Power wiring reference", kind: "module", voltage: "3.7V",

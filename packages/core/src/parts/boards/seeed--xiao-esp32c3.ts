@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://files.seeedstudio.com/wiki/XIAO_WiFi/board-pic.png
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -85,3 +86,11 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+attachEspressifBoardPower(board, {"usbCopper": true,
+  "source": "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/",
+  "regulatorName": "Early-board3V3 LDO; fitted part requires revision verification",
+  "usbDropV": 0,
+  "conditions": "Rev1.0 standard edge-header/USB scope, no battery attached. Current wiki schematic is v1.3 with a different charger/regulator and is not substituted for this older assembly.5V is VBUS; internal regulator path losses and capacity require the fitted assembly. Manufacturer3.8V battery sleep figures do not describe5VUSB assembly consumption.",
+  "regulator": "linear"
+});

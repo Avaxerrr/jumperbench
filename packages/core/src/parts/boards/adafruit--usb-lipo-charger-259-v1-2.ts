@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,41 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "USB LiIon/LiPoly Charger #259 v1.2 · explicit incomplete supply scope",
+  "source": "https://www.adafruit.com/product/259",
+  "conditions": "USB/DC selection, programmed charge current, cell voltage, thermal regulation and status LEDs determine input current. Retained BAT/load copper does not implement CC/CV charging or protection.",
+  "ports": [
+    {
+      "id": "VIN_5V",
+      "pinId": "VIN_5V",
+      "returnPinId": "GND_DC",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "USB/DC selection, programmed charge current, cell voltage, thermal regulation and status LEDs determine input current. Retained BAT/load copper does not implement CC/CV charging or protection."
+    },
+    {
+      "id": "BAT_PAD",
+      "pinId": "BAT_PAD",
+      "returnPinId": "GND_DC",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 0.0,
+      "maxVoltageV": 4.2,
+      "reason": "USB/DC selection, programmed charge current, cell voltage, thermal regulation and status LEDs determine input current. Retained BAT/load copper does not implement CC/CV charging or protection."
+    },
+    {
+      "id": "USB_VBUS",
+      "pinId": "USB_VBUS",
+      "returnPinId": "GND_DC",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "USB/DC selection, programmed charge current, cell voltage, thermal regulation and status LEDs determine input current. Retained BAT/load copper does not implement CC/CV charging or protection."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/259 (product photograph; coarse PCB hue, not a calibrated color).

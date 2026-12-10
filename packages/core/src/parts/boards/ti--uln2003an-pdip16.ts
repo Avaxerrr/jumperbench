@@ -6,6 +6,7 @@ import { pin, tag } from "../../database/types.js";
  * https://www.ti.com/lit/ds/symlink/uln2003a.pdf
  */
 export const board: BoardDatabaseEntry = {
+  powerSupport: {"scope": "reference", "detail": "No independent supply pair. Device conduction, transfer, temperature, switching or surge behavior needs an exact component model; pinout alone is not a verified power calculation.", "sources": ["https://www.ti.com/lit/ds/symlink/uln2003a.pdf"]},
     id: "ti/uln2003an-pdip16",
     silkscreenModel: "ULN2003A",
     manufacturer: "Texas Instruments",

@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -7,7 +8,7 @@ import { pin, tag } from "../../database/types.js";
 // https://www.raspberrypi.com/products/raspberry-pi-5/
 const id = "raspberrypi/5";
 const revision = "Standard 40-pin header / RP1 reference";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Raspberry Pi",
     model: "Raspberry Pi 5", revision,
     silkscreenModel: "Raspberry Pi 5",
@@ -118,3 +119,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#typical-power-requirements",detail:"Raspberry Pi published typical bare-board active input scenario: 800mA at nominal5V. This is not PSU capacity, worst-case current, a measured local assembly or a selected OS workload. Header3V3 incremental load conversion uses a configured90% approximation; external rail capacity remains unspecified. USB-PD/PoE/input connectors not exposed in this header profile are not invented, and this is not authorization to back-feed a header. No OS or GPIO execution is enabled.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],scenarios:[{id:"bare-board-active-typical",label:"Published bare-board active typical",model:{type:"constant-current",typicalMa:800,peakMa:800}}],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

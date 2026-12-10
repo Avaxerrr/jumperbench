@@ -1,3 +1,4 @@
+import { withControllerPowerModel, linearRail, diodePath } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import type { NormalizedBoard } from "../../schema.js";
 import { pin, tag } from "../../database/types.js";
@@ -17,7 +18,7 @@ function railPairs(board: NormalizedBoard): Array<readonly [string, string]> {
     return groups.flatMap(group => group.slice(1).map(pinId => [group[0]!, pinId] as const))
         .filter(([a, b]) => board.pins.some(p => p.id === a) && board.pins.some(p => p.id === b));
 }
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "BeagleBoard.org", model: "BeagleBone Black RevC", revision,
     silkscreenModel: "BEAGLEBONE BLACK RevC", datasheetUrl: "https://docs.beagleboard.org/boards/beaglebone/black/ch07.html",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [], connections: board => railPairs(board) } },
@@ -246,3 +247,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://docs.beagleboard.org/boards/beaglebone/black/ch08.html",detail:"BeagleBone Black RevC powered steady-state header model: VDD5V DC supply feeds SYS5V through the selected TPS65217 path (nominal zero-drop one-way approximation), then TL5209 LDO produces VDD3V3B for P9.3/4. VDD5V and SYS5V remain distinct, with no reverse copper connection. An energized SYS5V boundary can represent the omitted USB supply; physical USB/DC priority, PMIC enabling/sequencing and VDDADC are not emulated. Unknown own SYS5V demand includes assembly quiescent consumption; the LDO only adds incremental external3V3 load.500mA is the TL5209 component capability, not guaranteed spare current; actual source/thermal limits and workload require measurements.",loadPin:"P9_7",ground:"P9_1",nominalV:5,range:[4.75,5.25],commonPowerRails:false,connections:[["P9_3","P9_4"],["P9_5","P9_6"],["P9_7","P9_8"]],paths:[diodePath("selected-dc-to-sys","P9_5","P9_7",0)],converters:[linearRail("tl5209-3v3b","P9_7","P9_3","P9_1",3.3,4.75,5.25,.5,500)]});

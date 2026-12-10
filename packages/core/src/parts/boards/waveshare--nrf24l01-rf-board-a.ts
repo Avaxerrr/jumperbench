@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -14,6 +15,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.waveshare.net/w/upload/0/07/NRF24L01-RF-Board-UserManual.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "NRF24L01 RF Board (A) · explicit incomplete supply scope",
+  "source": "https://www.waveshare.net/w/upload/0/07/NRF24L01-RF-Board-UserManual.pdf",
+  "conditions": "The RF Board A documentation does not establish every populated silicon revision or complete module RX/TX/rate/retry current. Do not substitute nRF24L01+ or PA/LNA figures for this exact assembly.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 1.9,
+      "maxVoltageV": 3.6,
+      "reason": "The RF Board A documentation does not establish every populated silicon revision or complete module RX/TX/rate/retry current. Do not substitute nRF24L01+ or PA/LNA figures for this exact assembly."
+    }
+  ]
+}),
         name: "NRF24L01 RF Board (A)",
         subtitle: "Radio transceiver · Reference only",
         kind: "module",

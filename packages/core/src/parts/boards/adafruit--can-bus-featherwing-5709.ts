@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -12,6 +13,23 @@ export const board: BoardDatabaseEntry = {
     revision: "Published Eagle · stock CS/INT/RST/TERM jumpers", silkscreenModel: "MCP2515 + TJA1051T/3", datasheetUrl: "https://www.adafruit.com/product/5709",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "CAN Bus FeatherWing MCP2515 (#5709) · explicit incomplete supply scope",
+  "source": "https://www.adafruit.com/product/5709",
+  "conditions": "The CAN controller/transceiver, oscillator, LEDs and switchable termination draw depend on exact populated parts and bus activity. Individual unloaded chip figures are not a verified whole-board current.",
+  "ports": [
+    {
+      "id": "VCC_3V3",
+      "pinId": "VCC_3V3",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "The CAN controller/transceiver, oscillator, LEDs and switchable termination draw depend on exact populated parts and bus activity. Individual unloaded chip figures are not a verified whole-board current."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/5709 (product photograph; coarse PCB hue, not a calibrated color).

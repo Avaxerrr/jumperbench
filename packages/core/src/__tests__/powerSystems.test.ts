@@ -78,7 +78,9 @@ describe("composed power systems",()=>{
   const s=simulateDiagram(d,input);expect(s.powerValidity?.valid).toBe(!connected);expect(s.alerts.some(alert=>alert.code==="profile-unknown"&&alert.boardId==="reference")).toBe(connected);
  });
  it("does not report a supplied reference-only SBC as a valid zero-watt system",()=>{
-  const d=normalizeWiringSpec({title:"SBC coverage",boards:[supply,{id:"sbc",template:"raspberrypi/zero-2-w"}],wires:[{from:"s.USB",to:"sbc.P1_2"},{from:"s.GND",to:"sbc.P1_6"}]});
+  // Stock Zero2W now has an explicit published-current scenario. Override its
+  // workload with an uncharacterized reference to retain this coverage check.
+  const d=normalizeWiringSpec({title:"SBC coverage",boards:[supply,{id:"sbc",template:"raspberrypi/zero-2-w",powerProfile:{version:1,kind:"reference",reason:"Uncharacterized workload for this reference-only project"}}],wires:[{from:"s.USB",to:"sbc.P1_2"},{from:"s.GND",to:"sbc.P1_6"}]});
   const s=simulateDiagram(d,input);expect(s.powerValidity?.valid).toBe(false);expect(s.alerts.some(alert=>alert.boardId==="sbc"&&alert.code==="profile-unknown")).toBe(true);
  });
 });

@@ -1,3 +1,4 @@
+import { attachEspressifBoardPower } from "./espressifBoardPower.js";
 // PCB appearance (coarse reference color, not a footprint): https://docs.espressif.com/projects/esp8266-rtos-sdk/en/latest/_images/esp8266-devkitc-functional-overview.jpg
 import { controllerCatalog, type ControllerHeaderPin as H } from "./controllerCatalogProfile.js";
 // Exact official V1 archive schematic 2018-08-10 + PCB 2018-05-28, not NodeMCU/Wemos.
@@ -21,3 +22,14 @@ const headers=(names:string[],c:string): H[]=>names.map((label,i)=>{
 });
 export const board=controllerCatalog({ color: "#242629",id:"espressif/esp8266-devkitc-v1-02d-f",manufacturer:"Espressif",model:"ESP8266-DevKitC",revision:"V1 reference schematic 2018-08-10 · ESP-WROOM-02D",sku:"ESP8266-DevKitC-02D-F",chip:"ESP8266EX · Tensilica L106 · up to 160MHz · ESP-WROOM-02D PCB antenna",memory:"2MB SPI flash in the currently documented module; archival BOM has no flash suffix, so verify fitted module",voltage:"3.3V",inputVoltage:"Micro-USB 5V, EXT_5V or external 3.3V; power options mutually exclusive",usb:"Micro-B via CP2102 UART bridge; not native ESP8266 USB",visual:"controller-micro-usb",source:"https://docs.espressif.com/projects/esp8266-rtos-sdk/en/latest/get-started/get-started-devkitc.html",inputPins:["J2_2","J2_3","J2_13","USB"],
  notes:["Legacy compatibility entry: current ESP-WROOM-02D/02U datasheet v2.3 marks the modules not recommended for new designs and recommends ESP8684-WROOM-02C/02UC. The archived DevKitC BOM identifies the module family without an exact flash suffix; do not assume every historical module replacement has identical flash.","Scope: complete J2/J3 15-position female headers and USB power connector from the V1 reference design. No unverified V2 or NodeMCU silkscreen/ADC mapping is substituted.","The reference archive pairs a schematic dated 2018-08-10 with PCB artwork dated 2018-05-28. The separate online guide also pictures a V2-marked board; this catalog ID intentionally selects the audited V1 archive.","Header ADC is divided by fitted 220k/82k resistors; the internal bare-module TOUT 0–1V limit must not be confused with the external ADC header. Profile uses a conservative 3.3V external planning ceiling.","Dial switch: bit1 OFF/bit2 ON for auto download, bit1 ON/bit2 OFF for flow control; never enable both. GPIO13/15 sharing and boot straps constrain wiring.","GPIO6–GPIO11 belong to module flash and are not header contacts. No flash GPIO, NodeMCU D-number mapping, Wi-Fi emulation or hardware/flashing adapter is implied.","The guide's 800mA LDO rating is not an available safe peripheral budget; no whole-board draw or regulator output-load budget is invented."],headers:{left:headers(j2,"J2"),right:headers(j3,"J3"),bottom:[{id:"USB",label:"USB",role:"usb_power",row:"J1",voltage:"5V",aliases:["USB"]}]}});
+
+attachEspressifBoardPower(board, {"exclusiveHeaderSupply": true,
+  "source": "https://docs.espressif.com/projects/esp8266-rtos-sdk/en/latest/get-started/get-started-devkitc.html",
+  "regulatorName": "Documented800mA5V-to3V3 LDO",
+  "regulatorMaxMa": 800,
+  "main5v": "J2_13",
+  "logic3v3": "J2_2",
+  "ground": "J2_1",
+  "conditions": "Official V1 carrier profile. USB, EXT_5V and external3V3 are mutually exclusive.800mA is the guide total regulator rating; module/bridge/indicator demand and thermal derating remain unknown.",
+  "regulator": "linear"
+});

@@ -22,6 +22,23 @@ const button = (text: string) => [...root.querySelectorAll<HTMLButtonElement>("b
 const click = (e: HTMLElement) => act(() => e.click());
 const draw = (props: Parameters<typeof PowerProfileEditor>[0]) => act(() => render(<PowerProfileEditor {...props} />, root));
 
+it('preserves authored directional/USB/selector paths while editing a system load, and validates canonical pins',()=>{
+  const apply=vi.fn();const p:PowerProfileInput={...profile,kind:'system',converters:[],connections:[],inputPaths:[{id:'usb',fromPinId:'VIO',toPinId:'VCC',forwardVoltageV:.3,resistanceOhms:.1}],usbSource:{pinId:'VIO',returnPinId:'GND',voltageV:5,resistanceOhms:.1},exclusiveInputs:[['VIO'],['VCC']]};
+  draw({pins,value:p,onApply:apply});change('Load 1 typical current (mA)','22');click(button('Apply power profile'));
+  expect(apply.mock.lastCall![0]).toMatchObject({inputPaths:p.inputPaths,usbSource:p.usbSource,exclusiveInputs:p.exclusiveInputs});
+  change('Directional input paths',JSON.stringify([{...p.inputPaths![0],toPinId:'missing'}]));expect(button('Apply power profile').disabled).toBe(true);
+  change('Directional input paths',JSON.stringify(p.inputPaths));expect(button('Apply power profile').disabled).toBe(false);
+  change('Exclusive input groups','[["VIO"],["VIO"]]');expect(button('Apply power profile').disabled).toBe(true);
+});
+
+it('allows an unspecified converter capacity and clearing an entered rating without inventing a limit',()=>{
+  const apply=vi.fn();draw({pins:[{id:'VIN'},{id:'OUT'},{id:'GND',role:'gnd'}],value:{version:1,kind:'converter',input:{pinId:'VIN',returnPinId:'GND',minVoltageV:4,maxVoltageV:12},output:{pinId:'OUT',returnPinId:'GND',voltageV:3.3},topology:'linear',efficiency:1,dropoutBehavior:'track-input'},onApply:apply});
+  expect(field('Converter output limit (mA)').value).toBe('');expect(button('Apply power profile').disabled).toBe(false);
+  change('Converter output limit (mA)','500');click(button('Apply power profile'));expect(apply.mock.lastCall![0].output.maxCurrentMa).toBe(500);
+  change('Converter output limit (mA)','');click(button('Apply power profile'));expect(apply.mock.lastCall![0].output.maxCurrentMa).toBeUndefined();
+  change('Converter topology','switching');change('Conversion efficiency (0–1)','0.9');click(button('Apply power profile'));expect(apply.mock.lastCall![0].dropoutBehavior).toBeUndefined();
+});
+
 it("leaves unprofiled parts at the component default instead of inventing consumption", () => {
   const draft = vi.fn(); draw({ pins, onDraftChange: draft });
   expect(field("Power profile behavior").value).toBe("default");

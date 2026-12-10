@@ -39,7 +39,7 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     });
 
     const budget = computePowerBudget(diagram);
-    const rail33 = budget.rails.find((r) => r.railLabel === "3.3V");
+    const rail33 = budget.rails.find((r) => r.sourceBoardId === "uno" && r.railId === "uno:3v3-ldo");
     expect(rail33).toBeDefined();
     expect(rail33!.limitMa).toBe(50);
     expect(rail33!.loadPeakMa).toBe(65);
@@ -49,11 +49,15 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(issues.some((i) => i.ruleId === "power-budget-limit")).toBe(true);
   });
 
-  it("flags an explicitly configured servo + relay exceeding ESP32-S3 5V USB rail (500 mA limit)", () => {
+  it("flags configured servo + relay demand exceeding an explicitly configured500mA USB source", () => {
+    const profile=structuredClone(normalizeWiringSpec({title:"S3 fixture",boards:[{id:"mcu",template:"espressif/esp32-s3-devkitc-1-n16r8"}]}).boards[0]!.powerProfile!);
+    if(profile.kind!=="system"||!profile.usbSource)throw new Error("Expected authored USB source");
+    profile.usbSource.maxCurrentMa=500;
+    profile.evidence={basis:"configured",conditions:"Synthetic500mA host-current limit; not an ESP32 board output rating"};
     const diagram = normalizeWiringSpec({
       title: "Servo + Relay on USB",
       boards: [
-        { id: "mcu", template: "espressif/esp32-s3-devkitc-1-n16r8" },
+        { id: "mcu", template: "espressif/esp32-s3-devkitc-1-n16r8", powerProfile: profile },
         { id: "servo1", name: "Configured servo fixture", kind: "servo", powerProfile: configuredLoad(5, 200, 600) },
         { id: "relay1", template: "songle/relay-1ch-5v" },
       ],
@@ -207,15 +211,16 @@ describe("Physical Desk Co-Pilot: Power Budget, Bus Conflicts & Firmware Pin Map
     expect(boardHasUsbPower(diagram.boardMap.get("bare")!)).toBe(false);
     expect(boardHasUsbPower(diagram.boardMap.get("relay1")!)).toBe(false);
 
-    // With USB plugged in, ESP32-S3 is an active USB source with its 5V (USB) rail
+    // The explicit USB fixture is the primary source. The regulator is a
+    // dependent stage and unspecified host capacity is not defaulted to500mA.
     const usbOn = computePowerBudget(diagram, { mcuUsbPower: { esp: true } });
-    expect(usbOn.activeSources.some((s) => s.boardId === "esp" && s.kind === "usb")).toBe(true);
-    expect(usbOn.rails.some((r) => r.sourceBoardId === "esp" && r.railLabel === "5V (USB)")).toBe(true);
+    expect(usbOn.activeSources.some((s) => s.boardId === "esp" && s.sourcePinId === "USB")).toBe(true);
+    expect(usbOn.accounting!.sources.some((s) => s.boardId === "esp" && s.primary && s.pinId === "USB")).toBe(true);
 
-    // Unplugging USB removes ESP32-S3 from activeSources and hides its 5V (USB) rail
+    // Unplugging USB removes both its primary source and dependent supply paths.
     const usbOff = computePowerBudget(diagram, { mcuUsbPower: { esp: false } });
     expect(usbOff.activeSources.some((s) => s.boardId === "esp")).toBe(false);
-    expect(usbOff.rails.some((r) => r.sourceBoardId === "esp" && r.railLabel === "5V (USB)")).toBe(false);
+    expect(usbOff.accounting!.sources.some((s) => s.boardId === "esp")).toBe(false);
   });
 
   it("checks a battery rating against an explicitly configured load", () => {

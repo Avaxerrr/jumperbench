@@ -1,0 +1,121 @@
+{
+  "recordedDate": "2026-12-10",
+  "sourceBase": "6ed748e02ec590d2d5b305078c765406be909718",
+  "sourceState": "Validated implementation working tree before final commit",
+  "scope": "Software model, numerical conservation, persistence, protocol, native browser and packaging checks. No physical hardware or separately executed SPICE measurements.",
+  "uiBuild": "35e82be1f9ad",
+  "unitTests": {
+    "files": 125,
+    "tests": 1952,
+    "passed": true
+  },
+  "workspaceTypechecks": true,
+  "productionBuild": true,
+  "demoBuild": true,
+  "demoIsolation": true,
+  "coordinatedVersionCheck": "0.2.0",
+  "catalog": {
+    "entries": 187,
+    "explicitProfiles": 116,
+    "completeUnderAssumptions": 93,
+    "statusCounts": {
+      "modeled": 59,
+      "estimated": 95,
+      "reference": 10,
+      "unknown": 23
+    },
+    "controllerAssemblies": 49,
+    "peripheralRecordsReviewed": 78
+  },
+  "compatibility": {
+    "catalogEntries": 187,
+    "terminalIdentityChanges": 0,
+    "reviewedVinVoltageCorrections": 7
+  },
+  "independentControllerConservation": {
+    "cases": 131,
+    "maxPowerBalanceToleranceMw": 0.5
+  },
+  "l298ConservationTests": 24,
+  "mcpProtocolCases": 20,
+  "stress": {
+    "catalogCases": 197,
+    "graphCases": 72,
+    "renders": 538,
+    "simulationRuns": 1720,
+    "resets": 197,
+    "roundTrips": 269
+  },
+  "complexCircuits": {
+    "cases": 38,
+    "stockCases": 21,
+    "customCases": 17,
+    "renders": 76,
+    "simulationRuns": 250,
+    "roundTrips": 38,
+    "traceChecks": 64,
+    "maxBoards": 145,
+    "maxWires": 290
+  },
+  "referenceProjects": {
+    "referenceQueries": 26,
+    "complexCircuits": 6,
+    "boards": 217,
+    "wires": 504,
+    "exportedHtml": 6,
+    "exportedSvg": 6,
+    "edits": 6,
+    "historyOperations": 12,
+    "atomicRejections": 6,
+    "targetedReads": 6,
+    "restoredCircuits": 6,
+    "savedLibraryParts": 64,
+    "retainedSafetyErrors": 1,
+    "retainedSafetyDiagnostics": 3
+  },
+  "tokenBudgets": {
+    "count": 13,
+    "allPassed": true,
+    "discovery": {
+      "modelToolCount": 7,
+      "appOnlyToolCount": 8,
+      "modelToolDefinitionTokens": {
+        "o200k_base": 5343,
+        "cl100k_base": 5270
+      },
+      "viewerResourceBytes": 2541272
+    }
+  },
+  "browser": {
+    "checks": [
+      "Documented 5V VIN on SHT40 carrier is accepted",
+      "Four exact board USB fixtures power real modeled paths",
+      "Partial assembly unknown draw remains explicit",
+      "S3 supplied GPIO current increases upstream input power",
+      "Native editor validates and persists directional paths plus USB fixture with unspecified maximum",
+      "Optional regulator maximum round trips as unspecified",
+      "PMS selected bound changes actual source power",
+      "s3 external supply replaces disabled USB fixture",
+      "uno external supply replaces disabled USB fixture",
+      "pico external supply replaces disabled USB fixture",
+      "Native focused board headers keep status and USB control readable without overlap",
+      "Desktop catalog height stays stable across categories",
+      "Narrow light catalog fits without horizontal overflow",
+      "No browser runtime exceptions"
+    ],
+    "exceptions": 0
+  },
+  "limitations": {
+    "physicalEvidence": [
+      "No new physical measurements were performed or fabricated.",
+      "Actual assembly/workload draw, conversion efficiency and available external rail current require matched board/firmware/supply/temperature measurements.",
+      "Startup, protection, ripple/thermal/transient responses and supply-switching behavior require appropriate instruments."
+    ],
+    "softwareScope": [
+      "Quasi-static DC models and manually selected modes do not execute firmware/OS or every PMIC state.",
+      "USB-PD/PoE negotiation, charger/BMS behavior, omitted connectors and detailed PMIC sequencing remain outside the represented topology.",
+      "VIN-following I2C pull-up voltages are documented conditions, not automatically reflected into static signal-pin limits.",
+      "Unknown consumption and reference-only device transfer/breakdown models remain visibly incomplete; model coverage is not hardware accuracy."
+    ]
+  }
+}

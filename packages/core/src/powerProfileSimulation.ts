@@ -31,26 +31,30 @@ function stampLoad(ctx: PartSimulationContext, load: PowerLoadProfile) {
 function stampConverter(ctx:PartSimulationContext,p:PowerConverterStage) {
   const key=`converter:${p.id}:`, {state,voltage}=ctx, vin=voltage(p.input.pinId)-voltage(p.input.returnPinId);
   const connected=ctx.supplyConnected(p.input.pinId,p.input.returnPinId);
-  const valid=p.enabled&&connected&&vin>=p.input.minVoltageV&&vin<=p.input.maxVoltageV&&((p.topology!=="linear"&&p.dropoutV===0)||vin>=p.output.voltageV+p.dropoutV);
+  const setpoint=p.topology==="linear"&&p.dropoutBehavior==="track-input"?Math.max(0,Math.min(p.output.voltageV,vin-p.dropoutV)):p.output.voltageV;
+  const valid=p.enabled&&connected&&vin>=p.input.minVoltageV&&vin<=p.input.maxVoltageV&&setpoint>0&&(p.dropoutBehavior==="track-input"||(p.topology!=="linear"&&p.dropoutV===0)||vin>=p.output.voltageV+p.dropoutV);
   const wasActive=state[key+"active"]===true;
   state[key+"connected"]=connected;state[key+"active"]=valid;
   if(!valid){state[key+"inputMa"]=0;state[key+"outputMa"]=0;state[key+"signedOutputMa"]=0;return;}
   const vout=Math.max(0,voltage(p.output.pinId)-voltage(p.output.returnPinId));
   // A newly enabled Thevenin output must settle before its first current estimate.
   // Treating the previous OFF voltage as a loaded output invents Vset/R inrush.
-  const signedOutputMa=wasActive?(p.output.voltageV-vout)/p.outputResistanceOhms*1000:0, iout=Math.max(0,signedOutputMa);
+  const previousSetpoint=Number(state[key+"setpoint"]??setpoint);
+  const signedOutputMa=wasActive?(previousSetpoint-vout)/p.outputResistanceOhms*1000:0, iout=Math.max(0,signedOutputMa);
+  state[key+"setpoint"]=setpoint;
   const efficiency=converterEfficiencyAtCurrent(p.characteristics,iout,p.efficiency);
   const inputMa=converterInputCurrentMa(vin,vout,iout,efficiency.efficiency,p.quiescentMa,p.topology);
-  ctx.source(p.output.pinId,p.output.returnPinId,p.output.voltageV,p.outputResistanceOhms,{primary:false});
+  ctx.source(p.output.pinId,p.output.returnPinId,setpoint,p.outputResistanceOhms,{primary:false});
   ctx.current(p.input.pinId,p.input.returnPinId,inputMa/1000);
   state[key+"inputMa"]=inputMa;state[key+"outputMa"]=iout;state[key+"signedOutputMa"]=signedOutputMa;state[key+"curveValid"]=efficiency.withinRange;
 }
 function readConverter(ctx:PartReadoutContext,p:PowerConverterStage) {
   const {state,board,voltage,alerts}=ctx,key=`converter:${p.id}:`, vin=(voltage(p.input.pinId)??0)-(voltage(p.input.returnPinId)??0), vout=(voltage(p.output.pinId)??0)-(voltage(p.output.returnPinId)??0);
-  const active=state[key+"active"]===true, over=active&&Number(state[key+"outputMa"])>p.output.maxCurrentMa+.01;
-  const invalid=p.enabled&&state[key+"connected"]===true&&!active, backfed=active?Number(state[key+"signedOutputMa"])<-.05:Math.abs(vout)>.05;
+  const active=state[key+"active"]===true, over=active&&p.output.maxCurrentMa!==undefined&&Number(state[key+"outputMa"])>p.output.maxCurrentMa+.01;
+  const invalid=p.enabled&&state[key+"connected"]===true&&!active, backfed=active?Number(state[key+"signedOutputMa"])<-.05:!p.allowExternalSupply&&Math.abs(vout)>.05;
   const warn=(code:"profile-range"|"profile-overload"|"profile-backfeed"|"profile-thermal",message:string)=>alerts.push({severity:"warning",code,boardId:board.id,message:`${board.name} · ${p.id}: ${message}`});
   if(invalid)warn("profile-range",`input ${vin.toFixed(3)}V is outside the declared input/dropout range.`);
+  if(active&&p.topology==="linear"&&p.dropoutBehavior==="track-input"&&vin<p.output.voltageV+p.dropoutV)warn("profile-range","output follows the configured linear-dropout approximation below regulation; actual load/temperature-dependent dropout requires characterization.");
   if(over)warn("profile-overload",`modeled output demand exceeds the declared ${p.output.maxCurrentMa}mA limit. Protection, thermal and transient behavior are not modeled unless explicitly configured.`);
   if(backfed)warn("profile-backfeed","back-fed output is outside this converter model's supported operation; reverse energy flow is not predicted.");
   if(active&&Number(state[key+"outputMa"])>.01&&state[key+"curveValid"]===false)warn("profile-range","output demand is outside the supplied efficiency-curve range; the numeric result uses its nearest endpoint and is provisional.");
@@ -69,6 +73,8 @@ const composedModel:PartSimulationModel={
     for(const p of getPowerProfileConverters(board))pairs.push([p.input.pinId,p.input.returnPinId],[p.output.pinId,p.output.returnPinId]);
     if(profile?.kind==="system"){
       for(const c of profile.connections)pairs.push([c.fromPinId,c.toPinId]);
+      for(const path of profile.inputPaths??[])pairs.push([path.fromPinId,path.toPinId]);
+      if(profile.usbSource)pairs.push([profile.usbSource.pinId,profile.usbSource.returnPinId]);
       if(profile.logic)for(const pin of board.pins)if(isLogicPin(board,pin)&&input.gpioDrive[pin.ref])pairs.push([pin.id,profile.logic.returnPinId],[profile.logic.supplyPinId,profile.logic.returnPinId]);
     }
     return pairs;
@@ -77,6 +83,19 @@ const composedModel:PartSimulationModel={
   stamp(ctx){
     const p=resolvePowerProfile(ctx.board);
     if(p?.kind==="system")for(const c of p.connections)ctx.resistor(c.fromPinId,c.toPinId,c.resistanceOhms);
+    if(p?.kind==="system"){
+      if(p.usbSource&&ctx.implicitUsbSource){const usb=p.usbSource;ctx.source(usb.pinId,usb.returnPinId,usb.voltageV,usb.resistanceOhms,{shortCircuitMa:usb.maxCurrentMa});}
+      for(const path of p.inputPaths??[]){
+        const gate=path.enableBelow;
+        const enabled=!gate||ctx.voltage(gate.pinId)-ctx.voltage(gate.returnPinId)<gate.voltageV;
+        const delta=ctx.voltage(path.fromPinId)-ctx.voltage(path.toPinId);
+        const key=`path:${path.id}:on`,wasOn=ctx.state[key]===true;
+        const on=enabled&&ctx.iteration>0&&(delta>path.forwardVoltageV+1e-8||wasOn&&delta>=path.forwardVoltageV-1e-8);
+        ctx.state[key]=on;
+        if(on)ctx.diode(path.fromPinId,path.toPinId,path.forwardVoltageV,path.resistanceOhms);
+        else ctx.resistor(path.fromPinId,path.toPinId,1e12,false);
+      }
+    }
     for(const stage of getPowerProfileConverters(ctx.board))stampConverter(ctx,stage);
     for(const load of getPowerProfileLoads(ctx.board))stampLoad(ctx,load);
     if(p?.kind==="system"&&p.logic){
@@ -97,6 +116,7 @@ const composedModel:PartSimulationModel={
   },
   readout(ctx){
     const {board,input,state,voltage,alerts}=ctx, p=resolvePowerProfile(board);
+    if(ctx.conflictingPowerInputs?.length)alerts.push({severity:'warning',code:'profile-range',boardId:board.id,message:`${board.name}: mutually exclusive external supply methods are simultaneously fed (${ctx.conflictingPowerInputs.join(', ')}); source-selection/backfeed behavior is outside the declared assembly model.`});
     const loads=getPowerProfileLoads(board), stages=getPowerProfileConverters(board);
     let ownPowerMw=0,currentMa=0,active=false,invalid=false,unknown=false,firstVoltage:number|undefined;
     for(const load of loads){

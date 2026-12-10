@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -9,6 +10,33 @@ export const board: BoardDatabaseEntry = {
     revision: "8-pin plastic DIP · top view, notch up", silkscreenModel: "MAX485", datasheetUrl: "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX1487-MAX491.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "MAX485CPA+ (PDIP-8) · selected supply scenario",
+  "source": "https://www.analog.com/media/en/technical-documentation/data-sheets/max1487-max491.pdf",
+  "conditions": "Rev10 unloaded table at5V±5%: MAX485 DE=0 draws300µA typical/500µA maximum; DE=VCC draws500µA/900µA. MAX485 has no shutdown mode, unlike MAX481/483/487. Termination/output current and DE/RE logic are not simulated; select the scenario manually.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 5,
+    "minVoltageV": 4.75,
+    "maxVoltageV": 5.25
+  },
+  "modes": [
+    {
+      "id": "driver-disabled-unloaded",
+      "label": "driver disabled unloaded",
+      "typicalMa": 0.3,
+      "peakMa": 0.5
+    },
+    {
+      "id": "driver-enabled-unloaded",
+      "label": "driver enabled unloaded",
+      "typicalMa": 0.5,
+      "peakMa": 0.9
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "MAX485CPA+ (PDIP-8)", subtitle: "Interface wiring reference", kind: "module", voltage: "5V",

@@ -24,7 +24,8 @@ describe.each(tables)("$entry.model manufacturer connector view",row=>{
   expect(row.entry.firmware).toBeUndefined();
   expect(row.entry.hardware).toBeUndefined();
   expect(row.entry.electrical).toBeUndefined();
-  expect(getPartCapabilities(b).simulation).toBe(row.entry===matrix?"model":"unsupported");
+  expect(getPartCapabilities(b).simulation).toBe("profile-dc");
+  expect(b.powerProfile).toMatchObject({kind:row.entry===matrix?"system":"load",evidence:{basis:"documented"}});
   expect(row.entry.profile.pins.every(p=>p.gpioOutput===false)).toBe(true);
  });
 });

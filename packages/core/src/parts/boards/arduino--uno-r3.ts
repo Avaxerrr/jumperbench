@@ -1,7 +1,8 @@
+import { withControllerPowerModel, linearRail, diodePath, usbScenario } from "./controllerPowerModels.js";
 // PCB appearance (coarse reference color, not a footprint): https://store.arduino.cc/cdn/shop/files/A000066_03.front_934x700.jpg?v=1727098250
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     firmware: { family: "arduino" },
     id: "arduino/uno-r3",
     manufacturer: "Arduino",
@@ -107,3 +108,12 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {
+ source:"https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf",
+ detail:"UNO R3: VIN→5V linear regulator; USB→5V FET path selected below the nominal VIN/2 versus3.3V comparator threshold; barrel→VIN rectifier;5V→3V3 LDO. Comparator threshold6.6V, diode drop0.7V and stage dropouts are nominal DC approximations, not measured tolerances.45/50mA own5V legacy scenario is explicitly estimated, not an Arduino specification.",
+ loadPin:"5V",ground:"GND",nominalV:5,range:[4.5,5.5],logic:{pin:"5V",voltageV:5},usbSource:usbScenario("USB","GND"),
+ scenarios:[{id:"legacy-active-estimate",label:"Legacy active estimate",model:{type:"constant-current",typicalMa:45,peakMa:50}}],
+ converters:[{...linearRail("vin-5v-ldo","VIN","5V","GND",5,7,12,1.2),allowExternalSupply:true},linearRail("3v3-ldo","5V","3V3","GND",3.3,4.5,5.5,.3,50)],
+ connections:[["IOREF","5V"]],paths:[diodePath("barrel-rectifier","DC_IN","VIN",.7),{...diodePath("usb-select","USB","5V",0),enableBelow:{pinId:"VIN",returnPinId:"GND",voltageV:6.6}}]
+});

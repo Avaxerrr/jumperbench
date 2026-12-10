@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/pinouts
@@ -35,6 +36,46 @@ export const board: BoardDatabaseEntry = {
     },
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Adafruit INA219 STEMMA QT #904 · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/ina219.pdf",
+  "conditions": "INA219 SBOS448G contribution at typical3.3V/25°C: operating0.7mA/1mA maximum, power-down6µA/15µA maximum. The exact0.1Ω shunt and duplicate contacts are retained. Measured bus current remains external current; chip supply is separate. Power LED, bus loading and input-bias contribution remain uncharacterized.",
+  "port": {
+    "id": "supply",
+    "pinId": "VIN",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "continuous-conversion",
+      "label": "continuous conversion",
+      "typicalMa": 0.7,
+      "peakMa": 1
+    },
+    {
+      "id": "power-down",
+      "label": "power down",
+      "typicalMa": 0.006,
+      "peakMa": 0.015
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "assembly-overhead",
+      "pinId": "VIN",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3,
+      "maxVoltageV": 5.5,
+      "reason": "Exact QT schematic has a green power LED and 10kohm branch; actual LED voltage/bus duty are not characterized. Current-monitor input bias varies with bus voltage."
+    }
+  ],
+  "connections": bonds,
+  "resistiveConnections": [{fromPinId:"VIN_PLUS",toPinId:"VIN_MINUS",resistanceOhms:0.1}]
+}),
     // Appearance: https://www.adafruit.com/product/904 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#202329",
     "name": "Adafruit INA219 STEMMA QT #904",

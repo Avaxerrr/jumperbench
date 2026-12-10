@@ -44,8 +44,9 @@ describe.each(tables)("$entry.model exact IC reference", ({ entry, pins }) => {
     expect(entry.electrical?.typicalMa).toBeUndefined();
     expect(entry.electrical?.peakMa).toBeUndefined();
     expect(entry.definition?.firmwarePassThrough).toBeUndefined();
-    expect(getPartCapabilities(board).simulation).toBe("unsupported");
-    expect(getPartSimulation(board)).toBeUndefined();
+    expect(getPartCapabilities(board).simulation).toBe("profile-dc");
+    expect(board.powerProfile).toMatchObject({kind:"load",evidence:{basis:"estimate"}});
+    expect(getPartSimulation(board)).toBeDefined();
     expect(entry.profile.notes.join(" ")).toContain("Reference only:");
   });
 });

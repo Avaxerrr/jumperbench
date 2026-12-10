@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -32,6 +33,23 @@ export const board: BoardDatabaseEntry = {
         stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
     },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "SparkFun MAX-M10S GNSS (GPS-18037) · explicit incomplete supply scope",
+  "source": "https://docs.sparkfun.com/SparkFun_u-blox_MAX-M10S/hardware_overview/",
+  "conditions": "The exact GNSS breakout adds a backup cell, antenna bias and indicator paths. Receiver VCC/VIO tracking data alone is not the whole assembled board draw or backup-transfer behavior.",
+  "ports": [
+    {
+      "id": "3V3",
+      "pinId": "3V3",
+      "returnPinId": "GND_J5_1",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "The exact GNSS breakout adds a backup cell, antenna bias and indicator paths. Receiver VCC/VIO tracking data alone is not the whole assembled board draw or backup-transfer behavior."
+    }
+  ],
+  "connections": bonds
+}),
         // Appearance: https://www.sparkfun.com/sparkfun-gnss-receiver-breakout-max-m10s-qwiic.html (selected product photograph; coarse PCB hue only).
         color: "#B91C1C",
         name: "SparkFun MAX-M10S GNSS (GPS-18037)",

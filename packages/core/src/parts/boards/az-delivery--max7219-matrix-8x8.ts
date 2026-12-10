@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,23 @@ export const board: BoardDatabaseEntry = {
     revision: "Manufacturer 2020 pinout · 50×32mm pictured module", silkscreenModel: "MAX7219", datasheetUrl: "https://www.az-delivery.de/en/products/64er-led-matrix-display",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "MAX7219 8Ã—8 Red Matrix Module (10-contact) · explicit incomplete supply scope",
+  "source": "https://www.az-delivery.de/en/products/64er-led-matrix-display",
+  "conditions": "Matrix current depends on LED pattern, brightness, ISET and scan limit. The5V distribution path is retained; a fixed chip-idle number is not the assembled display draw.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "Matrix current depends on LED pattern, brightness, ISET and scan limit. The5V distribution path is retained; a fixed chip-idle number is not the assembled display draw."
+    }
+  ],
+  "connections": bonds
+}),
         name: "MAX7219 8×8 Red Matrix Module (10-contact)", subtitle: "Carrier wiring reference", kind: "module", voltage: "5V",
         pins: {
             left: [

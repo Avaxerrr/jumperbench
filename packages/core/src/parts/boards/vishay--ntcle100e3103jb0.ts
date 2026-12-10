@@ -2,6 +2,7 @@ import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary manufacturer/vendor reference: https://www.vishay.com/docs/29049/ntcle100.pdf
 export const board: BoardDatabaseEntry = {
+  powerSupport: {scope: "dc", detail: "Implemented nominal 10000Ω two-lead resistance at25°C. This is a fixed DC reference condition, not ambient-temperature sensing, a calibrated thermistor curve, tolerance or self-heating simulation.", sources: ["https://www.vishay.com/docs/29049/ntcle100.pdf"]},
   "id": "vishay/ntcle100e3103jb0",
   "manufacturer": "Vishay BCcomponents",
   "model": "NTCLE100E3103JB0",

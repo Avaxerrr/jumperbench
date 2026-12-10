@@ -9,6 +9,7 @@ import { getPartCableReturn, resolvePartPowerSource } from "./power.js";
 export function findSupplyVoltageMismatches(diagram: NormalizedDiagram, input: SimulationInputState, proposed?: readonly [string, string]) {
   const graph = buildPowerGraph(diagram, input);
   const references = buildSourceReferences(diagram, input, proposed);
+  const existingReferences=proposed?buildSourceReferences(diagram,input):references;
   if (proposed) graph.connect(proposed[0], proposed[1], "__proposed__");
   const mismatches: Array<{ key: string; message: string; boardIds: string[]; wireIds: string[] }> = [];
   const seen = new Set<string>();
@@ -24,9 +25,14 @@ export function findSupplyVoltageMismatches(diagram: NormalizedDiagram, input: S
       // A header rail can overvolt a signal on the same controller too.
       if (target.ref === source.ref) continue;
       const targetBoard = diagram.boardMap.get(target.boardId)!;
-      const range = target.voltage ?? (isPowerRole(target.role) && target.role !== "gnd" ? targetBoard.voltage : null);
+      const targetOutput=resolvePartPowerSource(targetBoard,target.id);
+      const range = targetOutput?{min:targetOutput.voltageV,max:targetOutput.voltageV,raw:`${targetOutput.voltageV}V declared output`}:target.voltage ?? (isPowerRole(target.role) && target.role !== "gnd" ? targetBoard.voltage : null);
       const sourceReturn = getPartCableReturn(board, source.id), targetReturn = getPartCableReturn(targetBoard, target.id);
-      const offset = sourceReturn && targetReturn ? references.difference(sourceReturn.ref, targetReturn.ref) : null;
+      // Tying two unlike regulated outputs must not invent a return offset that
+      // makes their voltage disagreement disappear. Only established reference
+      // connections can justify a series/offset interpretation of a new wire.
+      const offsets=targetOutput?existingReferences:references;
+      const offset = sourceReturn && targetReturn ? offsets.difference(sourceReturn.ref, targetReturn.ref) : null;
       const voltageV = output.voltageV + (offset ?? 0);
       const epsilon = Math.max(1, Math.abs(voltageV)) * 1e-7;
       if (!range || voltageV >= range.min - epsilon && voltageV <= range.max + epsilon) continue;

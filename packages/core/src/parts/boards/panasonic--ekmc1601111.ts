@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary manufacturer/vendor reference: https://industrial.panasonic.com/cdbs/www-data/pdf/EWA0000/bltn_eng_ekmc160611_ast-ind-247327.pdf
@@ -19,6 +20,27 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Panasonic EKMC1601111 · selected supply scenario",
+  "source": "https://na.industrial.panasonic.com/products/sensors/motion-displacement-sensors/series/149463/model/149603",
+  "conditions": "The exact EKMC1601111 product specification gives170µA standby. Equal peak is an indicative scenario, not a manufacturer maximum. The100µA output capability during detection is not supply consumption. Warmup, detection and external output loading need separate characterization.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 6
+  },
+  "modes": [
+    {
+      "id": "standby-typical-scenario",
+      "label": "Standby · 170µA typical scenario",
+      "typicalMa": 0.17,
+      "peakMa": 0.17
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Panasonic EKMC1601111",
     "subtitle": "PIR motion · sourcing output · legacy catalog",

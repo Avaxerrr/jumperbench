@@ -33,8 +33,9 @@ describe.each(tables)("$entry.model reference", row => {
     expect(row.entry.electrical?.typicalMa).toBeUndefined();
     expect(row.entry.electrical?.peakMa).toBeUndefined();
     expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
-    expect(getPartCapabilities(board).simulation).toBe("unsupported");
-    expect(getPartSimulation(board)).toBeUndefined();
+    expect(getPartCapabilities(board).simulation).toBe("profile-dc");
+    expect(board.powerProfile).toMatchObject({kind:"load"});
+    expect(getPartSimulation(board)).toBeDefined();
     expect(row.entry.profile.notes.join(" ")).toContain("Reference only:");
   });
 });

@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,33 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x20", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "PCF8574N (PDIP-16) · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/pcf8574.pdf",
+  "conditions": "SCPS068K section5.5: unloaded100kHz40µA typical/100µA maximum; standby2.5µA/10µA. Typical conditions5V/25°C; constant-current use at other voltages is approximate. Inputs are held at rails, IO=0. Port pull-up/sink currents and I2C state execution are outside this baseline.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 5,
+    "minVoltageV": 2.5,
+    "maxVoltageV": 6
+  },
+  "modes": [
+    {
+      "id": "i2c-100khz-unloaded",
+      "label": "i2c 100khz unloaded",
+      "typicalMa": 0.04,
+      "peakMa": 0.1
+    },
+    {
+      "id": "standby-unloaded",
+      "label": "standby unloaded",
+      "typicalMa": 0.0025,
+      "peakMa": 0.01
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "PCF8574N (PDIP-16)",

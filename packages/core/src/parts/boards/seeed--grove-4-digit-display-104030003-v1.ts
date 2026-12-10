@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -12,6 +13,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "Grove 4-Digit Display 104030003 v1.0 · explicit incomplete supply scope",
+  "source": "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+  "conditions": "TM1637 display demand depends on segment pattern, brightness and multiplexing. The exact assembled display needs revision-qualified current data or measurements at the selected settings.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 5.5,
+      "reason": "TM1637 display demand depends on segment pattern, brightness and multiplexing. The exact assembled display needs revision-qualified current data or measurements at the selected settings."
+    }
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://files.seeedstudio.com/wiki/Grove_4_Digit_Display/image/500px-Grove_-_4_digit_display_s.jpg (v1.0 product photograph; coarse PCB hue only).

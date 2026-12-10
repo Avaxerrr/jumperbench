@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,32 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     electrical: { defaultI2cAddress: "0x68" },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "DS3231 Precision RTC Breakout (#3013) · explicit incomplete supply scope",
+  "source": "https://www.adafruit.com/product/3013",
+  "conditions": "Main VIN and backup BAT selection depends on RTC power control, oscillator and temperature-conversion state. The exact board pull-ups, cell and transition behavior need characterization; main and backup currents are not blindly summed.",
+  "ports": [
+    {
+      "id": "VIN",
+      "pinId": "VIN",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.3,
+      "maxVoltageV": 5.5,
+      "reason": "Main VIN and backup BAT selection depends on RTC power control, oscillator and temperature-conversion state. The exact board pull-ups, cell and transition behavior need characterization; main and backup currents are not blindly summed."
+    },
+    {
+      "id": "BAT",
+      "pinId": "BAT",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 2.3,
+      "maxVoltageV": 5.5,
+      "reason": "Main VIN and backup BAT selection depends on RTC power control, oscillator and temperature-conversion state. The exact board pull-ups, cell and transition behavior need characterization; main and backup currents are not blindly summed."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/3013 (product photograph; coarse PCB hue, not a calibrated color).

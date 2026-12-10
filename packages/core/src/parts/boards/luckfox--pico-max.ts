@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail, diodePath } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 // Official exact Pro/Max header and carrier schematic; selected Max uses RV1106G3.
@@ -7,7 +8,7 @@ import { pin, tag } from "../../database/types.js";
 // https://raw.githubusercontent.com/LuckfoxTECH/Luckfox-Pico-docs/main/Hardware/Schematic/Luckfox-Pico-Pro-Max.pdf
 const id = "luckfox/pico-max-rv1106g3";
 const revision = "Official Pro/Max carrier header / RV1106G3 Max assembly";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Luckfox", model: "Luckfox Pico Max (RV1106G3)", revision,
     silkscreenModel: "PICO MAX", datasheetUrl: "https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
@@ -125,3 +126,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://raw.githubusercontent.com/LuckfoxTECH/Luckfox-Pico-docs/main/Hardware/Schematic/Luckfox-Pico-Max.pdf",detail:"Luckfox exact header scope: VBUS→VSYS Schottky path and VSYS→3V3 regulated distribution. Unlike Raspberry Pi Pico no1.8V input capability is inferred; the configured valid5V-domain window is4.5–5.5V. Own Linux/SoC/storage/peripheral current and conversion efficiency need measurements. VBUS and VSYS are directional, not copper-tied;3V3_EN/boot sequencing and GPIO execution remain outside scope.",loadPin:"P1_39",ground:"P1_38",nominalV:5,range:[4.5,5.5],converters:[switchingRail("system-3v3","P1_39","P1_36","P1_38",3.3,4.5,5.5)],paths:[diodePath("vbus-vsys-isolation","P1_40","P1_39")]});

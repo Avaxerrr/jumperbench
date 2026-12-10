@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -13,6 +14,32 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },
     simulation: { connections: () => bonds, continuity: () => bonds, stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "BSS138 4-Channel Level Converter #757 · explicit incomplete supply scope",
+  "source": "https://www.adafruit.com/product/757",
+  "conditions": "The eight pull-up branches draw current according to both bus voltages and LOW-state duty. The common-ground connection is preserved; FET transfer and pull-up currents are not synthesized.",
+  "ports": [
+    {
+      "id": "LV",
+      "pinId": "LV",
+      "returnPinId": "GND_L",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 1.8,
+      "maxVoltageV": 5.0,
+      "reason": "The eight pull-up branches draw current according to both bus voltages and LOW-state duty. The common-ground connection is preserved; FET transfer and pull-up currents are not synthesized."
+    },
+    {
+      "id": "HV",
+      "pinId": "HV",
+      "returnPinId": "GND_L",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 1.8,
+      "maxVoltageV": 10.0,
+      "reason": "The eight pull-up branches draw current according to both bus voltages and LOW-state duty. The common-ground connection is preserved; FET transfer and pull-up currents are not synthesized."
+    }
+  ],
+  "connections": bonds
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/757 (product photograph; coarse PCB hue, not a calibrated color).

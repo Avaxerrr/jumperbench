@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary manufacturer/vendor reference: https://www.allegromicro.com/~/media/Files/Datasheets/A3141-2-3-4-Datasheet.ashx?la=en
@@ -17,6 +18,27 @@ export const board: BoardDatabaseEntry = {
     "firmwareExport": false
   },
   "spec": {
+    powerProfile: peripheralCurrentProfile({
+  "label": "Allegro MicroSystems A3144EUA · selected supply scenario",
+  "source": "https://www.allegromicro.com/~/media/Files/Datasheets/A3141-2-3-4-Datasheet.ashx?la=en",
+  "conditions": "The legacy A3141–44 table gives output-OFF supply4.4mA typical/9mA maximum at8V. Constant-current use at the selected5V is indicative. Magnetic switching and external open-collector pull-up current are not modeled. Verify the identity of the discontinued part and its actual operating point.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 5,
+    "minVoltageV": 4.5,
+    "maxVoltageV": 24
+  },
+  "modes": [
+    {
+      "id": "output-off-indicative",
+      "label": "Output OFF · indicative supply",
+      "typicalMa": 4.4,
+      "peakMa": 9
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
     "name": "Allegro MicroSystems A3144EUA",
     "subtitle": "Legacy Hall switch · 5V supply · open collector",

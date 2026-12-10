@@ -1,3 +1,4 @@
+import { ap2112Peripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 
 // Primary electrical/pin reference: https://learn.adafruit.com/adxl345-digital-accelerometer/pinouts
@@ -30,6 +31,35 @@ export const board: BoardDatabaseEntry = {
     stamp: ({ resistor }) => { for (const [a, b] of bonds) resistor(a, b, 0.01); },
   },
   "spec": {
+    powerProfile: ap2112Peripheral({
+  "label": "ADXL345 QT · LDO and indicative sensor modes",
+  "source": "https://raw.githubusercontent.com/adafruit/Adafruit_ADXL345_PCB/0d863e1e75eeb2bbb8324bbc15c622388ea3f0de/ADXL345%20STEMMA%20QT.sch",
+  "chipSource": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf",
+  "outputPinId": "3VO",
+  "chipMinVoltageV": 2,
+  "conditions": "Exact QT regulator path is represented separately from assembly overhead. ADXL345 RevG Tables7/8 at VS2.5V/VDDIO1.8V/25°C: normal100Hz140µA, low-power100Hz50µA and standby0.1µA typical. Use at the board3.3V rail is explicitly an indicative current approximation; equal peak is not a maximum rating.",
+  "modes": [
+    {
+      "id": "normal-100hz-typical",
+      "label": "Normal100Hz · indicative chip current",
+      "typicalMa": 0.14,
+      "peakMa": 0.14
+    },
+    {
+      "id": "lowpower-100hz-typical",
+      "label": "Low-power100Hz · indicative chip current",
+      "typicalMa": 0.05,
+      "peakMa": 0.05
+    },
+    {
+      "id": "standby-typical",
+      "label": "Standby · indicative chip current",
+      "typicalMa": 0.0001,
+      "peakMa": 0.0001
+    }
+  ],
+  "connections": bonds
+}),
     // Appearance: https://www.adafruit.com/product/1231 (product photograph; coarse PCB hue, not a calibrated color).
     color: "#202329",
     "name": "Adafruit ADXL345 STEMMA QT #1231",
@@ -44,8 +74,8 @@ export const board: BoardDatabaseEntry = {
           "label": "VIN",
           "role": "power_vcc",
           "row": "JP1.1",
-          "note": "3.3V baseline supply input; real regulator input can be 3–5V. SCL/SDA pull-ups reference VIN.",
-          "voltage": "3.3V"
+          "note": "Supply INPUT, documented 3–5V board range. SCL/SDA pull-ups reference VIN; use a compatible host or external level translation.",
+          "voltage": "3V-5V"
         },
         {
           "id": "3VO",
@@ -144,14 +174,15 @@ export const board: BoardDatabaseEntry = {
     "revision": "STEMMA QT 6+4-PTH layout · 3.3V profile",
     "mcu": "ADXL345 STEMMA QT peripheral; no user-programmable MCU",
     "logicVoltage": "Selected3.3V logic profile; inspect direct and shifted terminals",
-    "inputVoltage": "Selected3.3V supply baseline; actual breakout voltage range is documented in notes",
+    "inputVoltage": "VIN 3–5V input; 3Vo is the separate regulated 3.3V output",
     "memory": "Peripheral configuration only; no user MCU memory",
     "usb": "I2C 0x53 /SPI sharedterminals; no USB",
     "gpioMaxCurrent": "No host GPIO load budget or total supply-current estimate asserted",
     "strappingPins": [],
     "notes": [
+      "The attached power profile adds a documented regulator path and selected chip-current contribution; full assembly/bus demand remains incomplete. It does not synthesize sensor data or execute register commands.",
       "Exact product 1231 STEMMA QT revision: bottom JP1 has six pads; top JP2 has four pads including an extra GND. Both rows are shown left-to-right from the component side.",
-      "Actual VIN supports 3-5V and sets the host-side SCL/SDA pull-ups. This profile selects 3.3V. SDO, CS and interrupt terminals connect directly to the 3.3V sensor domain.",
+      "VIN supports 3–5V and sets the host-side SCL/SDA pull-ups. The static signal-pin limits retain a conservative 3.3V host baseline and do not follow VIN dynamically: at 5V VIN, use a compatible host or external level translation. SDO, CS and interrupt terminals connect directly to the 3.3V sensor domain.",
       "Three-axis accelerometer only; no gyroscope or magnetometer. Range selection, event setup, calibration and drivers remain host responsibilities.",
       "The passive model joins only the two physical ground pads. No acceleration, motion, SPI/I2C transactions or interrupt events are generated.",
       "Generic schematic artwork with fixed connector identities. No firmware execution, physical hardware adapter or fabricated sensor reading is included."
@@ -168,7 +199,7 @@ export const board: BoardDatabaseEntry = {
           }
         ],
         "gpioOutput": false,
-        "maxVoltage": "3.3V"
+        "maxVoltage": "5V"
       },
       {
         "keys": [

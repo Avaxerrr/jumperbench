@@ -34,8 +34,10 @@ describe.each(tables)("$entry.model manufacturer interface", row => {
   expect(row.entry.electrical?.typicalMa).toBeUndefined();
   expect(row.entry.electrical?.peakMa).toBeUndefined();
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
-  expect(getPartCapabilities(board).simulation).toBe(row.entry === bss ? "model" : "unsupported");
-  if (row.entry !== bss) expect(getPartSimulation(board)).toBeUndefined();
+  expect(getPartCapabilities(board).simulation).toBe(row.entry===uart?"unsupported":"profile-dc");
+  if(row.entry!==uart)expect(board.powerProfile).toMatchObject({kind:row.entry===bss?"system":"load"});
+  if(row.entry===uart)expect(getPartSimulation(board)).toBeUndefined();
+  else expect(getPartSimulation(board)).toBeDefined();
   expect(row.entry.profile.notes.join(" ")).toContain("Reference only");
  });
 });

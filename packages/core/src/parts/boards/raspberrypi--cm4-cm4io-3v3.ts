@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 // Carrier assembly only; main J8 header at stock3.3V VREF.
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
@@ -8,7 +9,7 @@ import { pin, tag } from "../../database/types.js";
 // https://www.raspberrypi.com/documentation/computers/compute-module.html
 const id = "raspberrypi/cm4-cm4io-3v3";
 const revision = "Official carrier J8 / default R5 fitted /3.3V GPIO reference";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Raspberry Pi",
     model: "Compute Module 4 + CM4IO (3.3V)", revision,
     silkscreenModel: "Compute Module 4 + CM4IO (3.3V)",
@@ -121,3 +122,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://www.raspberrypi.com/documentation/computers/compute-module.html",detail:"CM4 plus officialCM4IO default3V3 header: energized5V header-domain boundary feeds the module generated3V3 output. Incremental external3V3 conversion uses an explicit90% aggregate assumption; no hidden12V carrier regulator or jumper is invented. This boundary model is not permission to back-power J8 and does not count omitted main-input converter loss. Own module/carrier workload, actual efficiency and current headroom remain unknown.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

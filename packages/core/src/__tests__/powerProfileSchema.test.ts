@@ -61,11 +61,12 @@ describe("serializable electrical power profile contract", () => {
       { ...profile, evidence: { basis: "documented", source: " " } }, { ...profile, selectedMode: "missing" }]) expect(PowerProfileSchema.safeParse(value).success).toBe(false);
   });
 
-  it("rejects duplicate modes, duplicate load ports and self-return loops", () => {
+  it("rejects duplicate modes/load IDs and self-return loops, while allowing parallel loads", () => {
     const p = structuredClone(profile); if (p.kind !== "load") throw Error("fixture");
     expect(PowerProfileSchema.safeParse({ ...p, modes: [p.modes[0], p.modes[0]] }).success).toBe(false);
     const mode = p.modes[0]!;
-    expect(PowerProfileSchema.safeParse({ ...p, modes: [{ ...mode, loads: [mode.loads[0], { ...mode.loads[0], id: "second" }] }] }).success).toBe(false);
+    expect(PowerProfileSchema.safeParse({ ...p, modes: [{ ...mode, loads: [mode.loads[0], { ...mode.loads[0], id: "second" }] }] }).success).toBe(true);
+    expect(PowerProfileSchema.safeParse({ ...p, modes: [{ ...mode, loads: [mode.loads[0], mode.loads[0]] }] }).success).toBe(false);
     expect(PowerProfileSchema.safeParse({ ...p, modes: [{ ...mode, loads: [{ ...mode.loads[0], returnPinId: "VCC" }] }] }).success).toBe(false);
   });
 

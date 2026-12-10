@@ -4,7 +4,7 @@ import { getPartBonds, getPartDefinition, getPartSimulation, hasPartControl, isP
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
-import { buildPowerAvailability } from "./powerAccounting.js";
+import { buildPowerAvailability, usesProfileUsbSource, conflictingProfilePowerInputs } from "./powerAccounting.js";
 import { getPowerProfileConverters } from "./powerProfiles.js";
 import { wireResistanceOhms } from "./powerPhysics.js";
 import { getUnmodeledPoweredLoads } from "./powerCoverage.js";
@@ -687,6 +687,8 @@ export function simulateDiagram(
   const mcuUsbSources: FloatingSourceBranch[] = [];
   const modelSources: FloatingSourceBranch[] = [];
   const supplyAvailability = diagram.boards.some(board => board.powerProfile) ? buildPowerAvailability(diagram, input) : null;
+  const profileUsbSources=new Map(diagram.boards.map(board=>[board.id,usesProfileUsbSource(diagram,board,input)]));
+  const profileInputConflicts=new Map(diagram.boards.map(board=>[board.id,conflictingProfilePowerInputs(diagram,board,input,supplyAvailability?.sources)]));
   // Keep each regulated output/return pair on the solved Thevenin constraint.
   // Independently damping these stiff nodes invents a huge startup branch current
   // (Vset - partially blended Vout)/R and can falsely collapse a valid converter.
@@ -774,6 +776,7 @@ export function simulateDiagram(
           return found;
         };
         model.stamp({ board, input, state: modelState(board.id), iteration: iter,
+          implicitUsbSource: profileUsbSources.get(board.id),
           voltage: id => V[index(id)]!,
           findPin: (pattern, fallback) => findPinByPattern(board, pattern, fallback),
           numberProp: (key, fallback) => readNumericProp(board, key, fallback),
@@ -1096,6 +1099,7 @@ export function simulateDiagram(
         sourceCurrentMa: id => sourceCurrentByPin.get(board.id + "." + id) ?? 0,
         sourceSignedCurrentMa: id=>sourceSignedCurrentByPin.get(board.id+"."+id)??0,
         driven: id => drivenNodes.has(nodeIndexByRef.get(board.id + "." + id) ?? -1),
+        conflictingPowerInputs:profileInputConflicts.get(board.id),
         findPin: (pattern, fallback) => findPinByPattern(board, pattern, fallback),
         numberProp: (key, fallback) => readNumericProp(board, key, fallback),
         stringProp: (key, fallback) => readStringProp(board, key, fallback),

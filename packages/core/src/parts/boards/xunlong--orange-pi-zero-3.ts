@@ -1,3 +1,4 @@
+import { withControllerPowerModel, switchingRail } from "./controllerPowerModels.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -10,7 +11,7 @@ import { pin, tag } from "../../database/types.js";
 // https://deepbluembedded.com/wp-content/uploads/2026/11/orange-pi-zero-3-schematic-3-h618-soc-gpio.webp
 const id = "xunlong/orange-pi-zero-3";
 const revision = "Allwinner H618 / v1.2 schematic, 4GB assembly";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     id, manufacturer: "Shenzhen Xunlong Software", model: "Orange Pi Zero 3", revision, silkscreenModel: "Orange Pi Zero 3",
     datasheetUrl: "https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_Zero_3",
     definition: { controller: true, firmwareExport: false, terminals: { fixed: true }, controls: { gpio: false, usbPower: false }, power: { usb: false, sources: () => [] } },
@@ -100,3 +101,5 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {source:"https://www.orangepi.org/orangepiwiki/index.php/Orange_Pi_Zero_3",detail:"Orange Pi Zero3 v1.2 H618: header5V supply domain feeds the documented3V3 output through an aggregate DC conversion model.90% incremental efficiency is configured, not a manufacturer curve or hidden PMIC implementation. Own Linux workload remains unknown; PSU recommendations are not consumption. Main-input protection, source priority, boot/rail sequencing and external current headroom need separate characterization.",loadPin:"P1_2",ground:"P1_6",nominalV:5,range:[4.75,5.25],converters:[switchingRail("header-3v3-incremental","P1_2","P1_1","P1_6",3.3,4.75,5.25)]});

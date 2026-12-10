@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -15,6 +16,39 @@ export const board: BoardDatabaseEntry = {
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     electrical: { defaultI2cAddress: "0x70", i2cAddrHint: "Assumes all address pins LOW; see profile. Address straps are not evaluated by static checks." },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "TCA9548APW (TSSOP-24) · selected supply scenario",
+  "source": "https://www.ti.com/lit/ds/symlink/tca9548a.pdf",
+  "conditions": "SCPS207H section5.5,3.6V row:400kHz20µA/35µA;100kHz6µA/15µA; standby0.1µA/2µA through85°C. Typical conditions nominal3.3V/25°C. Unloaded baseline only; channel selection, pass-gate transfer and pull-up currents are not executed.",
+  "port": {
+    "id": "supply",
+    "pinId": "VCC",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 3.6
+  },
+  "modes": [
+    {
+      "id": "i2c-400khz-unloaded",
+      "label": "i2c 400khz unloaded",
+      "typicalMa": 0.02,
+      "peakMa": 0.035
+    },
+    {
+      "id": "i2c-100khz-unloaded",
+      "label": "i2c 100khz unloaded",
+      "typicalMa": 0.006,
+      "peakMa": 0.015
+    },
+    {
+      "id": "standby-unloaded",
+      "label": "standby unloaded",
+      "typicalMa": 0.0001,
+      "peakMa": 0.002
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "ic-package",
         name: "TCA9548APW (TSSOP-24)",

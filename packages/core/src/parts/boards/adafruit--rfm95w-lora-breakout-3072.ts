@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -17,6 +18,56 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.adafruit.com/product/3072",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "RFM95W carrier · selected RF module contribution",
+  "source": "https://www.hoperf.com/uploads/RFM95W-V2.0_1695351437.pdf",
+  "conditions": "HopeRF RFM95W Table9 higher-band LoRa/LnaBoostoff module RX10.3mA at125kHz,11.1mA at250kHz and12.6mA at500kHz; PA_BOOST17dBm TX90mA with the specified impedance transformation. Typical-only selected module scenarios, not measured full carrier draw or maximum peaks. Equalpeak copies the selected typical scenario. Linear regulator input carries the module current plus separately unknown carrier overhead; firmware/RF link is not executed.",
+  "port": {
+    "id": "supply",
+    "pinId": "VIN",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3.2,
+    "maxVoltageV": 6
+  },
+  "modes": [
+    {
+      "id": "rx-125khz-typical",
+      "label": "RX125kHz · indicative module current",
+      "typicalMa": 10.3,
+      "peakMa": 10.3
+    },
+    {
+      "id": "rx-250khz-typical",
+      "label": "RX250kHz · indicative module current",
+      "typicalMa": 11.1,
+      "peakMa": 11.1
+    },
+    {
+      "id": "rx-500khz-typical",
+      "label": "RX500kHz · indicative module current",
+      "typicalMa": 12.6,
+      "peakMa": 12.6
+    },
+    {
+      "id": "tx-17dbm-typical",
+      "label": "TX17dBm · indicative PA_BOOST condition",
+      "typicalMa": 90,
+      "peakMa": 90
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "assembly-overhead",
+      "pinId": "VIN",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.2,
+      "maxVoltageV": 6,
+      "reason": "Regulator quiescent/dropout, LED, signal loading and populated carrier tolerances are not independently characterized. Radio pulses/antenna mismatch are not inferred from a typical current table."
+    }
+  ]
+}),
         visual: "module-overview",
 
     // Appearance: https://www.adafruit.com/product/3072 (product photograph; coarse PCB hue, not a calibrated color).

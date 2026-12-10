@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -11,6 +12,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "WS2812B-V5/W (5050) · explicit incomplete supply scope",
+  "source": "https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf",
+  "conditions": "Current must use this exact V5/W revision and selected RGB/PWM state. Legacy60mA-per-pixel rules do not establish reset/idle/channel demand for this silicon; obtain qualified data or measure it.",
+  "ports": [
+    {
+      "id": "VDD",
+      "pinId": "VDD",
+      "returnPinId": "VSS",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "Current must use this exact V5/W revision and selected RGB/PWM state. Legacy60mA-per-pixel rules do not establish reset/idle/channel demand for this silicon; obtain qualified data or measure it."
+    }
+  ]
+}),
         // Package terminal overview only; no carrier PCB or component placement is implied.
         visual: "package-reference",
         name: "WS2812B-V5/W (5050)", subtitle: "Display wiring reference", kind: "module", voltage: "5V",

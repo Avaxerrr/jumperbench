@@ -32,7 +32,8 @@ describe.each(tables)("$entry.model physical connector reference", row => {
   expect(row.entry.definition?.firmwarePassThrough).toBeUndefined();
   expect(row.entry.electrical?.typicalMa).toBeUndefined();
   expect(row.entry.electrical?.peakMa).toBeUndefined();
-  expect(getPartCapabilities(board).simulation).toBe(row.entry === buck ? "profile-dc" : "model");
+  expect(getPartCapabilities(board).simulation).toBe("profile-dc");
+  if(row.entry!==buck)expect(board.powerProfile).toMatchObject({kind:"system",evidence:{basis:row.entry===pwm?"estimate":"documented"}});
   if (row.entry === buck) expect(board.powerProfile).toMatchObject({ kind: "converter", evidence: { basis: "estimate" } });
   expect(row.entry.profile.pins.every(p => p.gpioOutput === false)).toBe(true);
  });

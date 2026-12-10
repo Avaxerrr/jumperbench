@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -14,6 +15,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://sparkfun.com/datasheets/BreakoutBoards/microSD-Breakout-v14.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "microSD Transflash Breakout (BOB-00544 v1.4) · explicit incomplete supply scope",
+  "source": "https://sparkfun.com/datasheets/BreakoutBoards/microSD-Breakout-v14.pdf",
+  "conditions": "The inserted card receives power directly. Card identity, capacity, operation and current bursts are unspecified; a passive connector does not predict card consumption.",
+  "ports": [
+    {
+      "id": "VCC",
+      "pinId": "VCC",
+      "returnPinId": "GND",
+      "nominalVoltageV": 3.3,
+      "minVoltageV": 3.3,
+      "maxVoltageV": 3.3,
+      "reason": "The inserted card receives power directly. Card identity, capacity, operation and current bursts are unspecified; a passive connector does not predict card consumption."
+    }
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://www.sparkfun.com/sparkfun-microsd-transflash-breakout.html (selected product photograph; coarse PCB hue only).

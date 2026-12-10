@@ -1,3 +1,4 @@
+import { uncharacterizedPeripheral } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin } from "../../database/types.js";
 
@@ -10,6 +11,22 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://newhavendisplay.com/content/specs/NHD-0216K1Z-FL-YBW.pdf",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false } },
     spec: {
+    powerProfile: uncharacterizedPeripheral({
+  "label": "1602 Parallel LCD (logical 16-pin) · explicit incomplete supply scope",
+  "source": "https://newhavendisplay.com/content/specs/NHD-0216K1Z-FL-YBW.pdf",
+  "conditions": "The logical1602 interface does not identify an exact LCD assembly or backlight resistor. Logic and backlight demand need separate characterization; controller-chip current is not the whole display load.",
+  "ports": [
+    {
+      "id": "VDD",
+      "pinId": "VDD",
+      "returnPinId": "VSS",
+      "nominalVoltageV": 5,
+      "minVoltageV": 5.0,
+      "maxVoltageV": 5.0,
+      "reason": "The logical1602 interface does not identify an exact LCD assembly or backlight resistor. Logic and backlight demand need separate characterization; controller-chip current is not the whole display load."
+    }
+  ]
+}),
         // Neutral assembly/interface terminal overview; not a carrier PCB or physical footprint.
         visual: "package-reference",
         name: "1602 Parallel LCD (logical 16-pin)", subtitle: "Display wiring reference", kind: "module", voltage: "5V",

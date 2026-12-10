@@ -1,7 +1,8 @@
+import { withControllerPowerModel, switchingRail, diodePath, usbScenario } from "./controllerPowerModels.js";
 // PCB appearance (coarse reference color, not a footprint): https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
-export const board: BoardDatabaseEntry = {
+const baseBoard: BoardDatabaseEntry = {
     firmware: { family: "rp2040" },
     id: "raspberrypi/pico",
     manufacturer: "Raspberry Pi",
@@ -129,3 +130,10 @@ export const board: BoardDatabaseEntry = {
         ],
     },
 };
+
+export const board = withControllerPowerModel(baseBoard, {
+ source:"https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
+ detail:"Exact Pico assembly powerchain: USB↔VBUS copper, D1 Schottky VBUS→VSYS and RT6150 buck-boost VSYS→3V3. VSYS1.8–5.5V; VBUS nominal5V. Diode0.3V and90% conversion are configured DC approximations, not measured curves.300mA external3V3 recommendation depends on MCU load and VSYS; no guaranteed whole-stage spare-current limit is inferred.3V3_EN/RUN electrical control, internal core converter, boot/radio state and voltage-dependent own consumption need characterized models.",
+ loadPin:"3V3",ground:"GND",nominalV:3.3,range:[3,3.6],logic:{pin:"3V3",voltageV:3.3},usbSource:usbScenario("USB","GND"),scenarios:[{id:"legacy-current-estimate",label:"Legacy3V3 current estimate",model:{type:"constant-current",typicalMa:25,peakMa:90}}],
+ converters:[switchingRail("rt6150-buck-boost","VSYS","3V3","GND",3.3,1.8,5.5)],connections:[["USB","VBUS"]],paths:[diodePath("vbus-d1-vsys","VBUS","VSYS")]
+});

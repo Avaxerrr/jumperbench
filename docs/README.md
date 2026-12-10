@@ -15,6 +15,11 @@ records maintained in this repository.
 | [Electrical power profiles](electrical-power-profiles.md) | Custom/stock supply-load profiles, DC model assumptions, converter accounting, provenance and validation limits. |
 | [Power scenarios and validation](power-scenarios-and-validation.md) | Combined board models, wire resistance, battery/thermal scenarios, analytical ripple and recorded-measurement comparison. |
 | [Catalog power coverage](catalog-power-coverage.md) | Every catalog entry's electrical support, configured scenarios, manufacturer references and remaining unknowns. |
+| [Espressif carrier power models](espressif-board-power.md) | Exact USB/header routing, regulator topology, supply restrictions and assembly measurements still needed. |
+| [Other MCU and SBC power models](mcu-sbc-board-power.md) | Arduino, Pico, XIAO, Nucleo and Linux-board supply assumptions and hardware characterization requirements. |
+| [Peripheral power models](peripheral-power-models.md) | Sensor, interface, display and driver operating scenarios, auxiliary unknowns and primary sources. |
+| [Breakout VIN and signal domains](peripheral-vin-domains.md) | Regulated 3–5V sensor inputs, separate 3Vo outputs, VIN-dependent bus pull-ups and stock jumper conditions. |
+| [Passive DC models](passive-dc-models.md) | Configured resistance, diode and winding models, their applicability and the transfer behavior still unsupported. |
 | [Connections and groups](canvas-connections-and-groups.md) | Component/group connection views, membership, movement, scoped arrangement, bulk disconnect and undo. |
 | [Workspace and AI collaboration](workspace-and-collaboration.md) | Project files, shared saves, targeted MCP tools, concurrent edits and reconnecting after an update. |
 | [Firmware environments and projects](firmware-environments-and-projects.md) | Supported board environments, stock projects and physical runtime controls. |

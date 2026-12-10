@@ -1,3 +1,4 @@
+import { peripheralCurrentProfile } from "./peripheralPowerProfiles.js";
 import type { BoardDatabaseEntry } from "../../database/types.js";
 import { pin, tag } from "../../database/types.js";
 
@@ -17,6 +18,56 @@ export const board: BoardDatabaseEntry = {
     datasheetUrl: "https://www.pololu.com/product/1182",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false },  },
     spec: {
+    powerProfile: peripheralCurrentProfile({
+  "label": "A4988 carrier · logic contribution and unknown motor supply",
+  "source": "https://www.allegromicro.com/~/Media/Files/Datasheets/A4988-Datasheet.ashx",
+  "conditions": "A4988 electrical table at25°C/VBB35V: logic maximum8mA below50kHz PWM,5mA with outputs off,10µA sleep. These are conservative logic draw ceilings, not typical board currents. VREF trim and motor chopper/coil current remain unknown on VMOT. Both carrier grounds share copper; mode selection does not drive STEP or SLEEP.",
+  "port": {
+    "id": "supply",
+    "pinId": "VDD",
+    "returnPinId": "GND",
+    "nominalVoltageV": 3.3,
+    "minVoltageV": 3,
+    "maxVoltageV": 5.5
+  },
+  "modes": [
+    {
+      "id": "clocked-logic-upper-bound",
+      "label": "Logic below50kHz · 8mA ceiling",
+      "typicalMa": 8,
+      "peakMa": 8
+    },
+    {
+      "id": "outputs-off-logic-upper-bound",
+      "label": "Outputs off · 5mA logic ceiling",
+      "typicalMa": 5,
+      "peakMa": 5
+    },
+    {
+      "id": "sleep-logic-upper-bound",
+      "label": "Sleep · 10µA logic ceiling",
+      "typicalMa": 0.01,
+      "peakMa": 0.01
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "motor-and-bridge",
+      "pinId": "VMOT",
+      "returnPinId": "GND_M",
+      "nominalVoltageV": 12,
+      "minVoltageV": 8,
+      "maxVoltageV": 35,
+      "reason": "VMOT includes driver quiescent demand and external coil energy under the configured current-limit, decay and step sequence. No motor-power value or automatic chopper state is invented."
+    }
+  ],
+  "connections": [
+    [
+      "GND",
+      "GND_M"
+    ]
+  ]
+}),
         visual: "module-overview",
 
         // Appearance: https://www.pololu.com/product/1182 (selected product photograph; coarse PCB hue only).
