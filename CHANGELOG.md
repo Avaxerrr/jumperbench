@@ -4,6 +4,28 @@ Application release versions are separate from circuit schemas, saved-data
 formats and device firmware. An unreleased entry describes a prepared release
 batch; it does not mean packages or a Git tag have been published.
 
+## [0.2.1] - Unreleased
+
+### Fixed
+
+- ESP32-S3 GPIO17 and GPIO18 now retain their UART aliases without assuming a
+  firmware direction. An unassigned GPIO gets an informational note. Known
+  TX-to-TX and RX-to-RX connections still warn. Wiring notes can be reopened.
+- UART assignments survive label edits, catalog-based pin edits, save and
+  reload, JSON export, and undo and redo. Use Edit terminal or the optional
+  per-board `uartRoles` map to set the direction.
+- Wire previews, pin deletion and wiring edits resolve aliases consistently.
+  Adding the same connection under another name no longer duplicates it.
+- Removing a wire, pin or board preserves the IDs of surviving wires, even
+  when imported IDs repeat or collide with generated ones. Disconnect and
+  cut actions use the same unique IDs as the viewer.
+
+### Compatibility
+
+Existing circuits need no migration. Explicit pin roles remain in effect.
+Use a 0.2.1 or newer viewer to retain `uartRoles` when editing. Circuit,
+storage and firmware versions are unchanged.
+
 ## [0.2.0] - Unreleased
 
 ### Added

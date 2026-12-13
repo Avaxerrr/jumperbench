@@ -25,14 +25,14 @@ import {
   WireSpecSchema,
   WiringSpecSchema,
   addBoardToSpec,
-  addWireToSpec,
+  addWiresToSpec,
   computeDiagram,
   searchComponentTemplates,
   getPartCapabilities,
   listBoardDatabaseEntries,
   normalizeWiringSpec,
   parsePinRef,
-  resolveBoardPin,
+  resolvePinRef,
   removeBoardsFromSpec,
   removeWiresFromSpec,
   renderDiagramSvg,
@@ -584,24 +584,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         const currentNormalized = normalizeWiringSpec(nextSpec);
         const wireIdsToRemove = new Set<string>();
 
-        const canonicalPair = (a: string, b: string) => {
-          const resolveRef = (raw: string) => {
-            const parsed = parsePinRef(raw);
-            const board = currentNormalized.boardMap.get(parsed.boardId);
-            return (board && resolveBoardPin(board, parsed.pinId, currentNormalized.pinMap)?.ref) ?? `${parsed.boardId}.${parsed.pinId}`;
-          };
-          const ra = resolveRef(a);
-          const rb = resolveRef(b);
-          return ra < rb ? `${ra}<->${rb}` : `${rb}<->${ra}`;
-        };
-
+        const knownIds = new Set(currentNormalized.wires.map(w => w.id));
         for (const selector of removeWires) {
           if (typeof selector === "string") {
-            wireIdsToRemove.add(selector);
+            if (knownIds.has(selector)) wireIdsToRemove.add(selector);
           } else {
-            const targetPair = canonicalPair(selector.from, selector.to);
+            const from = resolvePinRef(currentNormalized, selector.from)?.ref;
+            const to = resolvePinRef(currentNormalized, selector.to)?.ref;
             for (const w of currentNormalized.wires) {
-              if (canonicalPair(w.fromRef, w.toRef) === targetPair) {
+              if ((w.fromRef === from && w.toRef === to) || (w.fromRef === to && w.toRef === from)) {
                 wireIdsToRemove.add(w.id);
               }
             }
@@ -615,16 +606,12 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       }
 
       if (addWires && addWires.length > 0) {
-        let addedCount = 0;
-        for (const wire of addWires) {
-          const res = addWireToSpec(nextSpec, wire);
-          if (res.added) {
-            nextSpec = res.spec;
-            addedCount++;
-          }
-        }
-        if (addedCount > 0) {
-          appliedChanges.push(`added ${addedCount} wire(s)`);
+        try {
+          const result = addWiresToSpec(nextSpec, addWires);
+          nextSpec = result.spec;
+          if (result.addedIds.length) appliedChanges.push(`added ${result.addedIds.length} wire(s)`);
+        } catch (error) {
+          return failedEdit(error);
         }
       }
 

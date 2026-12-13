@@ -4,6 +4,7 @@ import type {
   BoardSizeMode,
   BoardSpec,
   BoardVisual,
+  NormalizedWire,
   PinInput,
   PinRole,
   PinSide,
@@ -13,7 +14,7 @@ import type {
 import { getAllComponentTemplates, getDefaultPinsForKind } from "./components.js";
 import { formatValueFromProps, getComponentPropertyPatch, resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
-import { inferPinRole, isUartRole, normalizeWiringSpec, parsePinRef } from "./schema.js";
+import { inferPinRole, isUartRole, normalizeWiringSpec, resolvePinRef } from "./schema.js";
 import { canFlipBoardPins, canSwapComponentPolarity } from "./componentSettings.js";
 
 function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
@@ -140,6 +141,25 @@ export function swapComponentPolarityInSpec(spec: WiringSpecInput, boardId: stri
   return next;
 }
 
+/** Resolve IDs and aliases before removing anything that could change them. */
+function filterWires(spec: WiringSpecInput, keep: (wire: NormalizedWire, index: number) => boolean): WiringSpecInput {
+  const next = cloneSpec(spec);
+  if (!next.wires?.length) return next;
+  const { wires } = normalizeWiringSpec(spec);
+  let shifted = false;
+  next.wires = next.wires.filter((raw, index) => {
+    const wire = wires[index]!;
+    if (!keep(wire, index)) {
+      shifted = true;
+      return false;
+    }
+    // A later edit in the same transaction must still target the original ID.
+    if (shifted && raw.id !== wire.id) raw.id = wire.id;
+    return true;
+  });
+  return next;
+}
+
 export function removeBoardFromSpec(
   spec: WiringSpecInput,
   boardId: string,
@@ -153,20 +173,11 @@ export function removeBoardsFromSpec(
 ): WiringSpecInput {
   const toRemove = new Set(boardIds);
   if (toRemove.size === 0) return spec;
-  const next = cloneSpec(spec);
+  const next = filterWires(spec, w => !toRemove.has(w.fromBoardId) && !toRemove.has(w.toBoardId));
   next.boards = next.boards.filter((b) => !toRemove.has(b.id));
   if (next.canvasGroups) next.canvasGroups = next.canvasGroups
     .map(group => ({ ...group, boardIds: group.boardIds.filter(id => !toRemove.has(id)) }))
     .filter(group => group.boardIds.length > 0);
-  next.wires = (next.wires ?? []).filter((w) => {
-    try {
-      const f = parsePinRef(w.from);
-      const t = parsePinRef(w.to);
-      return !toRemove.has(f.boardId) && !toRemove.has(t.boardId);
-    } catch {
-      return true;
-    }
-  });
   return next;
 }
 
@@ -442,7 +453,8 @@ export function removePinFromSpec(
   boardId: string,
   pinId: string,
 ): WiringSpecInput {
-  const next = cloneSpec(spec);
+  const targetRef = `${boardId}.${pinId}`;
+  const next = filterWires(spec, w => w.fromRef !== targetRef && w.toRef !== targetRef);
   const board = next.boards.find((b) => b.id === boardId);
   if (!board) return spec;
   const pins = ensureBoardPins(board);
@@ -455,79 +467,61 @@ export function removePinFromSpec(
   }
 
   clearUartRole(board, pinId);
-  const targetRef = `${boardId}.${pinId}`;
-  next.wires = (next.wires ?? []).filter((w) => {
-    try {
-      const f = parsePinRef(w.from);
-      const t = parsePinRef(w.to);
-      return `${f.boardId}.${f.pinId}` !== targetRef && `${t.boardId}.${t.pinId}` !== targetRef;
-    } catch {
-      return true;
-    }
-  });
   return next;
 }
 
 export function addWireToSpec(
   spec: WiringSpecInput,
-  wire: Omit<WireSpec, "id"> & { id?: string },
+  wire: WireSpec,
 ): { spec: WiringSpecInput; added: boolean; wireId?: string } {
-  if (wire.from === wire.to) {
-    return { spec, added: false };
-  }
+  const result = addWiresToSpec(spec, [wire]);
+  const wireId = result.addedIds[0];
+  return wireId ? { spec: result.spec, added: true, wireId } : { spec, added: false };
+}
+
+/** Compare canonical endpoints while preserving the user's original pin spelling. */
+export function addWiresToSpec(spec: WiringSpecInput, additions: readonly WireSpec[]) {
+  const diagram = normalizeWiringSpec(spec);
+  const pair = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
+  const connected = new Set(diagram.wires.map(w => pair(w.fromRef, w.toRef)));
+  const usedIds = new Set(diagram.wires.map(w => w.id));
+  const addedIds: string[] = [];
   const next = cloneSpec(spec);
   const wires = next.wires ?? [];
+  for (const wire of additions) {
+    const from = resolvePinRef(diagram, wire.from)?.ref ?? wire.from;
+    const to = resolvePinRef(diagram, wire.to)?.ref ?? wire.to;
+    const key = pair(from, to);
+    if (from === to || connected.has(key)) continue;
 
-  // Prevent exact duplicate connection between the same two pins
-  const alreadyExists = wires.some(
-    (w) =>
-      (w.from === wire.from && w.to === wire.to) ||
-      (w.from === wire.to && w.to === wire.from),
-  );
-  if (alreadyExists) {
-    return { spec, added: false };
+    let n = wires.length + 1;
+    let id = wire.id ?? `w${n}`;
+    while (usedIds.has(id)) id = `w${++n}`;
+    connected.add(key);
+    usedIds.add(id);
+    addedIds.push(id);
+    wires.push({ ...wire, id });
   }
-
-  const usedIds = new Set(wires.map((w, i) => w.id ?? `w${i + 1}`));
-  let wireId = wire.id ?? `w${wires.length + 1}`;
-  let n = wires.length + 1;
-  while (usedIds.has(wireId)) {
-    n++;
-    wireId = `w${n}`;
-  }
-
-  wires.push({ ...wire, id: wireId });
   next.wires = wires;
-  return { spec: next, added: true, wireId };
+  return { spec: addedIds.length ? next : spec, addedIds };
 }
 
 export function removeWireFromSpec(
   spec: WiringSpecInput,
   wireIndexOrId: string | number,
 ): WiringSpecInput {
-  const next = cloneSpec(spec);
-  const wires = next.wires ?? [];
-  if (typeof wireIndexOrId === "number") {
-    wires.splice(wireIndexOrId, 1);
-  } else {
-    next.wires = wires.filter((w, idx) => (w.id ?? `w${idx + 1}`) !== wireIndexOrId);
-  }
-  return next;
+  return typeof wireIndexOrId === "number"
+    ? filterWires(spec, (_, index) => index !== wireIndexOrId)
+    : removeWiresFromSpec(spec, [wireIndexOrId]);
 }
 
-/**
- * Removes multiple wires by ID in a single atomic spec update (e.g. Blender-style Ctrl+RMB knife slice).
- */
+/** Removes multiple wires by ID in a single atomic spec update. */
 export function removeWiresFromSpec(
   spec: WiringSpecInput,
   wireIds: readonly string[],
 ): WiringSpecInput {
   const drop = new Set(wireIds);
-  if (drop.size === 0) return spec;
-  const next = cloneSpec(spec);
-  const wires = next.wires ?? [];
-  next.wires = wires.filter((w, idx) => !drop.has(w.id ?? `w${idx + 1}`));
-  return next;
+  return drop.size ? filterWires(spec, wire => !drop.has(wire.id)) : spec;
 }
 
 function orient2d(

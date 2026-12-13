@@ -439,6 +439,15 @@ export function parsePinRef(ref: string): { boardId: string; pinId: string } {
   };
 }
 
+/** Resolve a user-entered reference using the same precedence as imported wires. */
+export function resolvePinRef(diagram: NormalizedDiagram, ref: string): NormalizedPin | undefined {
+  const exact = diagram.pinMap.get(ref);
+  if (exact) return exact;
+  const { boardId, pinId } = parsePinRef(ref);
+  const board = diagram.boardMap.get(boardId);
+  return board && resolveBoardPin(board, pinId, diagram.pinMap);
+}
+
 function stableHash(input: string): string {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -691,10 +700,10 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
     wireKeyCounts.set(baseKey, count + 1);
     const stableKey = count === 0 ? baseKey : `${baseKey}#${count + 1}`;
 
-    let id = rawWire.id ?? `w${index + 1}`;
-    if (usedWireIds.has(id)) {
-      id = `${id}_${index + 1}`;
-    }
+    const baseId = rawWire.id ?? `w${index + 1}`;
+    let id = baseId;
+    let suffix = index + 1;
+    while (usedWireIds.has(id)) id = `${baseId}_${suffix++}`;
     usedWireIds.add(id);
 
     const isPower =

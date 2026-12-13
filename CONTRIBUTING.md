@@ -157,7 +157,7 @@ Prepare one coordinated version per release batch. Add the release's entry to
 [CHANGELOG.md](CHANGELOG.md), then run the stable-version preparation command:
 
 ```bash
-npm run release:prepare -- 0.2.0
+npm run release:prepare -- 0.2.1
 npm run version:check
 ```
 

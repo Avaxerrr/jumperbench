@@ -186,6 +186,11 @@ them all on that board.
 }
 ```
 
+Use a unique wire `id` when possible. The viewer assigns IDs to unnamed wires
+and disambiguates repeated IDs. Removing wires or parts preserves surviving
+wire IDs. Wire edits resolve pin aliases and match either endpoint order.
+Adding an existing connection again leaves it unchanged.
+
 If `color` is omitted, JumperBench automatically chooses a high-contrast semantic color from the connected pins.
 
 - **Semantic Presets:** `5v`, `3v3`, `vin`, `vcc`, `gnd`, `sda`, `scl`, `mosi`, `miso`, `sck`, `cs`, `tx`, `rx`, `pwm`, `adc`, `gpio`

@@ -11,7 +11,7 @@ import { capacitorOvervoltageRule } from "./parts/capacitor/safety.js";
 import { mosfetGateThresholdRule } from "./parts/mosfet/safety.js";
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire, VoltageRange } from "./schema.js";
-import { isPowerRole, isUartRole } from "./schema.js";
+import { isPowerRole, isUartRole, resolvePinRef } from "./schema.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { lookupPinProfile } from "./boardProfiles.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -1077,6 +1077,8 @@ export function evaluateProposedWire(
   fromRef: string,
   toRef: string,
 ): ProposedWireEvaluation {
+  fromRef = resolvePinRef(diagram, fromRef)?.ref ?? fromRef;
+  toRef = resolvePinRef(diagram, toRef)?.ref ?? toRef;
   if (fromRef === toRef) {
     return {
       status: "block",
