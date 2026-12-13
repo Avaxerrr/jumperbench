@@ -2,7 +2,7 @@ import { useDialogKeyboard } from "./useDialogKeyboard.js";
 import { useState } from "preact/hooks";
 import { handleLocalFormKeyDown, submitLocalForm } from "./localForm.js";
 import type { NormalizedBoard, NormalizedPin, PinRole, PinSide } from "@jumperbench/core";
-import { PIN_ROLE_OPTIONS, inferPinRole } from "@jumperbench/core";
+import { PIN_ROLE_OPTIONS, inferPinRole, isUartRole } from "@jumperbench/core";
 import { IconChevronLeft, IconTrash, IconX } from "./Icons.js";
 import { ThemedSelect } from "./FormControls.js";
 
@@ -35,7 +35,7 @@ export function PinEditorModal({
   const dialog = useDialogKeyboard(onClose, 'input[type="text"]');
   const [label, setLabel] = useState(pin.label);
   const [role, setRole] = useState<PinRole>(pin.role);
-  const [autoRole, setAutoRole] = useState(true);
+  const [autoRole, setAutoRole] = useState(!isUartRole(pin.role));
   const [voltage, setVoltage] = useState(pin.voltage?.raw ?? "");
   const [row, setRow] = useState(pin.row ?? "");
   const [side, setSide] = useState<PinSide>(pin.side);

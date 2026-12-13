@@ -1,4 +1,4 @@
-import { isPartGpioPin } from "@jumperbench/core";
+import { isPartGpioPin, uartRoleLabel } from "@jumperbench/core";
 import type {
   ComputedDiagram,
   NormalizedPin,
@@ -70,6 +70,7 @@ export function CanvasTooltip({
 
           <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)", marginTop: "3px" }}>
             Terminal: {hoveredPin.ref}
+            {uartRoleLabel(hoveredPin.role) && ` · ${uartRoleLabel(hoveredPin.role)}`}
           </div>
 
           {pinProfile && pinProfile.tags.length > 0 ? (
@@ -121,6 +122,9 @@ export function CanvasTooltip({
             </div>
           )}
 
+          {proposedWireEval?.status === "ok" && proposedWireEval.message && (
+            <div class="jb-tooltip-verdict">{proposedWireEval.message}</div>
+          )}
           {proposedWireEval && proposedWireEval.status !== "ok" && (
             <div
               class={`jb-tooltip-verdict ${

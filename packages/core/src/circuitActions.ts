@@ -10,10 +10,10 @@ import type {
   WireSpec,
   WiringSpecInput,
 } from "./schema.js";
-import { getDefaultPinsForKind } from "./components.js";
+import { getAllComponentTemplates, getDefaultPinsForKind } from "./components.js";
 import { formatValueFromProps, getComponentPropertyPatch, resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
-import { normalizeWiringSpec, parsePinRef } from "./schema.js";
+import { inferPinRole, isUartRole, normalizeWiringSpec, parsePinRef } from "./schema.js";
 import { canFlipBoardPins, canSwapComponentPolarity } from "./componentSettings.js";
 
 function cloneSpec(spec: WiringSpecInput): WiringSpecInput {
@@ -186,6 +186,7 @@ export function updateBoardInSpec(
     value?: string;
     props?: Record<string, string | number | boolean>;
     powerProfile?: BoardSpec["powerProfile"];
+    uartRoles?: BoardSpec["uartRoles"];
     behaviorProgram?: BoardSpec["behaviorProgram"] | null;
     polarized?: boolean;
     color?: string;
@@ -203,6 +204,10 @@ export function updateBoardInSpec(
   }
 
   if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
+  if (patch.uartRoles !== undefined) {
+    if (Object.keys(patch.uartRoles).length) target.uartRoles = { ...patch.uartRoles };
+    else delete target.uartRoles;
+  }
   if (patch.iconId !== undefined) target.iconId = patch.iconId ?? undefined;
   if (Object.prototype.hasOwnProperty.call(patch, "powerProfile")) {
     if (patch.powerProfile === undefined) delete target.powerProfile;
@@ -257,9 +262,11 @@ export function updateBoardInSpec(
 
 function ensureBoardPins(board: BoardSpec): NonNullable<BoardSpec["pins"]> {
   if (!board.pins) {
-    const def =
-      getBoardDatabaseEntry(board.template)?.spec.pins ??
-      getDefaultPinsForKind(board.kind ?? "module");
+    const preset = board.catalogId && !board.template
+      ? getAllComponentTemplates().find(item => item.templateId === board.catalogId)?.spec
+      : undefined;
+    const def = getBoardDatabaseEntry(board.template ?? preset?.template)?.spec.pins ??
+      preset?.pins ?? getDefaultPinsForKind(board.kind ?? preset?.kind ?? "module");
     board.pins = def ? (JSON.parse(JSON.stringify(def)) as NonNullable<BoardSpec["pins"]>) : {};
   }
   return board.pins;
@@ -299,6 +306,12 @@ export function addPinToBoardInSpec(
   return next;
 }
 
+function clearUartRole(board: BoardSpec, pinId: string): void {
+  if (!board.uartRoles) return;
+  delete board.uartRoles[pinId];
+  if (!Object.keys(board.uartRoles).length) delete board.uartRoles;
+}
+
 export function updatePinInSpec(
   spec: WiringSpecInput,
   boardId: string,
@@ -316,6 +329,7 @@ export function updatePinInSpec(
   const next = cloneSpec(spec);
   const board = next.boards.find((b) => b.id === boardId);
   if (!board) return spec;
+  const inherited = !board.pins;
   const pins = ensureBoardPins(board);
 
   const sides: PinSide[] = ["left", "right", "top", "bottom"];
@@ -326,8 +340,28 @@ export function updatePinInSpec(
     if (idx < 0) continue;
 
     const updated = toPinObject(list[idx]!);
+    const baseRole = updated.role ?? inferPinRole(updated.label ?? updated.id, updated.aliases);
+    if (patch.role !== undefined) {
+      if (baseRole === "gpio" && isUartRole(patch.role)) {
+        board.uartRoles = { ...board.uartRoles, [pinId]: patch.role };
+      } else {
+        clearUartRole(board, pinId);
+        updated.role = patch.role;
+      }
+    }
+    // A direction-only edit keeps the manufacturer's pin list inherited.
+    if (inherited && baseRole === "gpio" && patch.role && (isUartRole(patch.role) || patch.role === "gpio") &&
+        (patch.label === undefined || patch.label === (updated.label ?? updated.id)) &&
+        (patch.voltage === undefined || patch.voltage === (updated.voltage ?? "")) &&
+        (patch.note === undefined || patch.note === (updated.note ?? "")) &&
+        (patch.row === undefined || patch.row === (updated.row ?? "")) &&
+        (patch.unused === undefined || patch.unused === Boolean(updated.unused)) &&
+        (patch.side === undefined || patch.side === side)) {
+      delete board.pins;
+      return next;
+    }
+    if (board.uartRoles && Object.hasOwn(board.uartRoles, pinId)) updated.role = "gpio";
     if (patch.label !== undefined && patch.label.trim()) updated.label = patch.label.trim();
-    if (patch.role !== undefined) updated.role = patch.role;
     if (patch.voltage !== undefined) updated.voltage = patch.voltage.trim() || undefined;
     if (patch.row !== undefined) updated.row = patch.row.trim() || undefined;
     if (patch.unused !== undefined) updated.unused = patch.unused || undefined;
@@ -420,6 +454,7 @@ export function removePinFromSpec(
     pins[side] = list.filter((p) => (typeof p === "string" ? p !== pinId : p.id !== pinId));
   }
 
+  clearUartRole(board, pinId);
   const targetRef = `${boardId}.${pinId}`;
   next.wires = (next.wires ?? []).filter((w) => {
     try {

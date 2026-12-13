@@ -7,7 +7,7 @@ import type {
   PinCapabilityCategory,
   PinSide,
 } from "@jumperbench/core";
-import { lookupPinProfile, PIN_CAPABILITY_META } from "@jumperbench/core";
+import { lookupPinProfile, PIN_CAPABILITY_META, uartRoleLabel } from "@jumperbench/core";
 import { IconAlertTriangle, PartKindIcon, COMPONENT_DETAIL_ICON_SIZE, IconInfo, IconSearch, IconX } from "./Icons.js";
 
 interface BoardInfoModalProps {
@@ -54,6 +54,7 @@ export function BoardInfoModal({
   for (const p of profile.pins) {
     for (const t of p.tags) usedCats.add(t.category);
   }
+  if (board.pins.some(pin => uartRoleLabel(pin.role))) usedCats.add("uart");
   const legendItems = LEGEND_ORDER.filter((c) => usedCats.has(c));
 
   const queryLower = pinQuery.trim().toLowerCase();
@@ -62,13 +63,14 @@ export function BoardInfoModal({
     const entry = lookupPinProfile(board, pin);
     if (selectedCat) {
       const hasCat = entry?.tags.some((t) => t.category === selectedCat) ?? false;
-      if (!hasCat) return false;
+      if (!hasCat && !(selectedCat === "uart" && uartRoleLabel(pin.role))) return false;
     }
     if (queryLower) {
       const haystack = [
         pin.id,
         pin.label,
-          pin.row ?? "",
+        uartRoleLabel(pin.role),
+        pin.row ?? "",
         ...pin.aliases,
         pin.note ?? "",
         ...(entry?.tags.map((t) => t.label) ?? []),
@@ -325,7 +327,7 @@ export function BoardInfoModal({
                         return (
                           <div key={pin.id} class="jb-pinout-row">
                             <div class="jb-pinout-pinname">
-                              <span>{pin.label}</span>
+                              <span>{pin.label}{uartRoleLabel(pin.role) && ` · ${uartRoleLabel(pin.role)}`}</span>
                               {pin.row && <span style={{ fontSize: "10px", fontWeight: 500, color: "var(--jb-text-subtle)" }}>Position: {pin.row}</span>}
                               {pin.aliases.length > 0 && (
                                 <span

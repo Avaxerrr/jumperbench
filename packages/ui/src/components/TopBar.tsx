@@ -11,6 +11,7 @@ import {
   IconDownload,
   IconFileCode,
   IconImage,
+  IconInfo,
   IconLocate,
   IconLayers,
   IconLogoMark,
@@ -231,6 +232,19 @@ export function TopBar({
           >
             <IconAlertTriangle size={12} />
             <span>{warnCount}</span>
+          </button>
+        )}
+
+        {lens !== "build" && !errorCount && !warnCount && computed.issues.length > 0 && (
+          <button
+            type="button"
+            class="jb-pill jb-pill-info"
+            onClick={onToggleSafety}
+            title="Toggle wiring notes"
+            aria-label="Toggle wiring notes"
+          >
+            <IconInfo size={12} />
+            <span>{computed.issues.length}</span>
           </button>
         )}
       </div>

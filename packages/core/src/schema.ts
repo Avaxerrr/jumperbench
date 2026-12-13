@@ -88,6 +88,10 @@ export const PinRoleSchema = z.enum([
 ]);
 export type PinRole = z.infer<typeof PinRoleSchema>;
 
+export function isUartRole(role: PinRole): role is "uart_tx" | "uart_rx" {
+  return role === "uart_tx" || role === "uart_rx";
+}
+
 export const PinObjectSchema = z.object({
   id: z.string().min(1, "Pin id is required"),
   label: z.string().min(1).optional(),
@@ -153,6 +157,8 @@ export const BoardSpecSchema = z.object({
   position: BoardPositionHintSchema.optional().default("auto"),
   /** Optional for standard discrete parts (resistor, led, capacitor, diode, battery, etc.) */
   pins: BoardPinsSchema.optional(),
+  uartRoles: z.record(z.string().min(1), z.enum(["uart_rx", "uart_tx"])).optional()
+    .describe("Firmware UART directions by canonical GPIO pin ID on this board. Replaces the map, {} clears it."),
 });
 export type BoardSpec = z.input<typeof BoardSpecSchema>;
 
@@ -231,7 +237,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
       ? pins.map((p) => ({
           id: p.id,
           label: p.label,
-          role: p.role,
+          role: board.uartRoles && Object.hasOwn(board.uartRoles, p.id) ? "gpio" as const : p.role,
           voltage: p.voltage?.raw,
           row: p.row,
           unused: p.unused || undefined,
@@ -243,6 +249,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
   return {
     template: board.template,
     catalogId: board.catalogId,
+    uartRoles: board.uartRoles && { ...board.uartRoles },
     iconId: board.iconId,
     name: board.name,
     subtitle: board.subtitle,
@@ -290,6 +297,7 @@ export interface NormalizedPin {
 
 export interface NormalizedBoard {
   id: string;
+  uartRoles?: BoardSpec["uartRoles"];
   iconId?: string;
   catalogId?: string;
   template?: string;
@@ -387,7 +395,7 @@ export function inferPinRole(label: string, aliases: string[] = []): PinRole {
   if (/\b(RX|RXD|UART_RX|RX0|RX1|RX2)\b/.test(joined)) return "uart_rx";
   if (/\b(ADC|AIN|A[0-9]|A1[0-5]|ANALOG)\b/.test(joined)) return "analog";
   if (/\b(PWM)\b/.test(joined)) return "pwm";
-  if (/\b(GPIO|IO\d+|D\d+|P\d+|GP\d+|RST|RESET|DC|BL|LED|INT|IRQ|EN)\b/.test(joined)) {
+  if (/\b(GPIO\d*|IO\d+|D\d+|P\d+|GP\d+|RST|RESET|DC|BL|LED|INT|IRQ|EN)\b/.test(joined)) {
     return "gpio";
   }
   return "other";
@@ -566,7 +574,18 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       });
     }
 
+    // Assign only generic GPIOs. A typo or an attempt to repurpose a supply
+    // must never silently suppress a safety check.
+    for (const [id, role] of Object.entries(rawBoard.uartRoles ?? {})) {
+      const pin = pinMap.get(`${rawBoard.id}.${id}`);
+      if (!pin || pin.boardId !== rawBoard.id || pin.role !== "gpio") {
+        throw new Error(`Invalid UART assignment for ${rawBoard.id}.${id}. Use the exact ID of a GPIO pin.`);
+      }
+      pin.role = role;
+    }
+
     const normalizedBoard: NormalizedBoard = {
+      uartRoles: rawBoard.uartRoles,
       id: rawBoard.id,
       catalogId: rawBoard.catalogId,
       iconId: rawBoard.iconId,

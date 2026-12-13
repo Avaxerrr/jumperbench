@@ -293,6 +293,13 @@
   cursor: pointer;
 }
 
+.jb-pill-info {
+  color: var(--jb-accent);
+  background: var(--jb-accent-soft);
+  border-color: transparent;
+  cursor: pointer;
+}
+
 .jb-pill-warn {
   background: var(--jb-warn-bg);
   color: var(--jb-warn-text);

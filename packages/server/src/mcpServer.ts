@@ -433,6 +433,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   const BoardPatchSchema = z.object({
     id: z.string().min(1, "Board id is required"),
     iconId: BoardSpecSchema.shape.iconId.nullable().optional(),
+    uartRoles: BoardSpecSchema.shape.uartRoles,
     name: z.string().min(1).optional(),
     subtitle: z.string().optional(),
     kind: BoardKindSchema.optional(),

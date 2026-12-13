@@ -23,6 +23,7 @@ import {
   getComponentKindOptions,
   inferLedForwardVoltage,
   inferPinRole,
+  uartRoleLabel,
   isFramelessComponentKind,
   resolveBoardSilhouette,
   resolveComponentProps,
@@ -786,7 +787,7 @@ export function PartInspectorPanel({
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {p.label}
+                          {p.label}{uartRoleLabel(p.role) && ` · ${uartRoleLabel(p.role)}`}
                         </span>
                       </span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: "2px", flexShrink: 0 }}>

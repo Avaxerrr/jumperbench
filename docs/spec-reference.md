@@ -138,9 +138,37 @@ Pins on each side (`left`, `right`, `top`, `bottom`) accept either a **string sh
 ```
 
 Valid `role` values:
-`power_5v`, `power_3v3`, `power_vin`, `power_vcc`, `gnd`, `i2c_sda`, `i2c_scl`, `spi_mosi`, `spi_miso`, `spi_sck`, `spi_cs`, `uart_tx`, `uart_rx`, `pwm`, `adc`, `gpio`, `reset`, `enable`, `signal`, `nc`.
+`power_5v`, `power_3v3`, `power_vin`, `power_vcc`, `usb_power`, `barrel_power`, `gnd`, `i2c_sda`, `i2c_scl`, `spi_mosi`, `spi_miso`, `spi_sck`, `spi_cs`, `uart_tx`, `uart_rx`, `analog`, `pwm`, `gpio`, `other`.
 
-If `role` is omitted, JumperBench automatically infers it from the pin `id`/`label`.
+If `role` is omitted, JumperBench infers it from the label (or pin ID when the
+label is absent) and aliases. An explicit role takes precedence.
+
+### UART on a configurable GPIO
+
+In Workbench, right-click the pin and choose **Edit terminal**. Under
+**Category / Role**, choose **UART RX** or **UART TX** to match your
+firmware, then **Save Pin**. Choose **GPIO / Digital** to clear the assignment.
+A receive-only connection needs no return wire.
+
+For example, if firmware receives on GPIO17, keep the stock board and set the
+direction on that instance in the circuit JSON.
+
+```json
+{
+  "id": "esp",
+  "template": "espressif/esp32-s3-devkitc-1-n16r8",
+  "uartRoles": { "GPIO17": "uart_rx" }
+}
+```
+
+Use the exact pin ID of a `gpio` terminal. The ESP32-S3 template keeps
+`U1TXD` and `U1RXD` as aliases for GPIO17 and GPIO18. Their alternate functions
+do not establish the firmware direction. Explicit roles in saved pin lists
+still apply. JumperBench checks the declared direction without reading firmware.
+
+In `edit_wiring_diagram`, use `updateBoards` with the board ID and its complete
+`uartRoles` map. Omitting the field preserves assignments. An empty map clears
+them all on that board.
 
 ---
 
@@ -173,7 +201,8 @@ If `color` is omitted, JumperBench automatically chooses a high-contrast semanti
 | `direct-power-short` | Error | Positive power rail (`5V`/`3V3`/`VIN`/`VCC`) wired directly to `GND`. |
 | `overvoltage-mismatch` | Error | `5V` supply/logic driving a `3.3V`-only pin/board without a level-shifter/divider note. |
 | `missing-common-ground` | Warning | Signal wires connecting two boards that don't share a common `GND` reference. |
-| `uart-crossover` | Warning | `TX → TX` or `RX → RX` wired straight instead of crossed (`TX → RX`). |
+| `uart-crossover` | Warning | Both endpoints are TX or both are RX. |
+| `uart-unassigned` | Info | A UART endpoint connects to a GPIO with no assigned direction. |
 | `i2c-swap` | Warning | `SDA → SCL` accidental crossover. |
 | `wired-unused-pin` | Warning | Wire connected to a pin marked `unused: true` or `NC`. |
 | `led-missing-resistor` | Error / Warning | LED connected straight to a power rail or MCU GPIO without a series resistor. |
@@ -215,7 +244,7 @@ Open the app with `render_wiring_diagram`, then read the intended diagram with `
 | `expectedRevision` | `integer` | Required. Revision returned by the latest read. Outdated revisions are rejected without modifying the circuit. |
 | `title` / `description` | `string` | Optionally rename the diagram or update its description. |
 | `addBoards` | `BoardSpec[]` | Add new boards or discrete parts (`id` optional; `pins` optional for standard parts). |
-| `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`) by `id`. |
+| `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`, `uartRoles`) by `id`. |
 | `removeBoards` | `string[]` | Remove board IDs (automatically cleans up attached wires). |
 | `canvasGroups` | `CanvasGroup[]` | Replace the complete set of visual frames; `[]` ungroups all components without deleting them. |
 | `addWires` | `WireSpec[]` | Connect new wires (`from`, `to`, optional `color`, `groups`, `label`, `note`). |

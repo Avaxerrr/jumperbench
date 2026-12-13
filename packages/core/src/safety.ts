@@ -11,7 +11,7 @@ import { capacitorOvervoltageRule } from "./parts/capacitor/safety.js";
 import { mosfetGateThresholdRule } from "./parts/mosfet/safety.js";
 import { getPsuChannel, isBenchPsu, PSU_CHANNELS } from "./powerSupply.js";
 import type { NormalizedBoard, NormalizedDiagram, NormalizedPin, NormalizedWire, VoltageRange } from "./schema.js";
-import { isPowerRole } from "./schema.js";
+import { isPowerRole, isUartRole } from "./schema.js";
 import { resolveComponentProps } from "./componentSpecs.js";
 import { lookupPinProfile } from "./boardProfiles.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
@@ -165,6 +165,27 @@ const overvoltageMismatchRule: SafetyRule = {
   },
 };
 
+function uartConflict(from: NormalizedPin, to: NormalizedPin) {
+  if (!isUartRole(from.role) || from.role !== to.role) return null;
+  const direction = from.role === "uart_tx" ? "TX" : "RX";
+  return {
+    ruleId: "uart-crossover",
+    title: "UART TX/RX Usually Crosses Over",
+    message: `${from.ref} and ${to.ref} are both ${direction}. Standard UART connects TX to RX. Check the assigned roles and board markings.`,
+  };
+}
+
+function unassignedUart(from: NormalizedPin, to: NormalizedPin) {
+  const [gpio, uart] = from.role === "gpio" ? [from, to] : [to, from];
+  if (gpio.role !== "gpio" || !isUartRole(uart.role) || gpio.unused || uart.unused) return null;
+  const expected = uart.role === "uart_tx" ? "RX" : "TX";
+  return {
+    ruleId: "uart-unassigned",
+    title: "UART direction unassigned",
+    message: `${gpio.ref} has no UART role. If firmware uses it as ${expected} for ${uart.ref}, choose UART ${expected} in Edit Pin or set ${gpio.boardId}.uartRoles.${gpio.id} to uart_${expected.toLowerCase()}.`,
+  };
+}
+
 /** Rule 3: UART TX->TX or RX->RX instead of crossover TX->RX. */
 const uartCrossoverRule: SafetyRule = {
   id: "uart-crossover",
@@ -173,20 +194,34 @@ const uartCrossoverRule: SafetyRule = {
     for (const wire of diagram.wires) {
       const from = diagram.pinMap.get(wire.fromRef)!;
       const to = diagram.pinMap.get(wire.toRef)!;
-      if (
-        (from.role === "uart_tx" && to.role === "uart_tx") ||
-        (from.role === "uart_rx" && to.role === "uart_rx")
-      ) {
+      const conflict = uartConflict(from, to);
+      if (conflict) {
         issues.push({
           id: `uart-same-${wire.id}`,
-          ruleId: this.id,
+          ...conflict,
           severity: "warning",
-          title: "UART TX/RX Usually Crosses Over",
-          message: `Wire "${wire.fromRef} → ${wire.toRef}" connects ${from.label} to ${to.label}. Standard UART connects TX → RX and RX → TX (unless silkscreen is already swapped).`,
           wireIds: [wire.id],
           boardIds: [wire.fromBoardId, wire.toBoardId],
         });
       }
+    }
+    return issues;
+  },
+};
+
+const uartUnassignedRule: SafetyRule = {
+  id: "uart-unassigned",
+  evaluate(diagram) {
+    const issues: SafetyIssue[] = [];
+    for (const wire of diagram.wires) {
+      const notice = unassignedUart(diagram.pinMap.get(wire.fromRef)!, diagram.pinMap.get(wire.toRef)!);
+      if (notice) issues.push({
+        id: `uart-unassigned-${wire.id}`,
+        ...notice,
+        severity: "info",
+        wireIds: [wire.id],
+        boardIds: [wire.fromBoardId, wire.toBoardId],
+      });
     }
     return issues;
   },
@@ -973,6 +1008,7 @@ export const BUILTIN_SAFETY_RULES: readonly SafetyRule[] = [
   i2cAddressConflictRule,
   spiCsConflictRule,
   uartCrossoverRule,
+  uartUnassignedRule,
   i2cSwapRule,
   missingCommonGroundRule,
   wiredUnusedPinRule,
@@ -1204,17 +1240,8 @@ export function evaluateProposedWire(
   }
 
   // 6. Warn: UART TX -> TX or RX -> RX
-  if (
-    (from.role === "uart_tx" && to.role === "uart_tx") ||
-    (from.role === "uart_rx" && to.role === "uart_rx")
-  ) {
-    return {
-      status: "warn",
-      ruleId: "uart-crossover",
-      title: "UART TX/RX Usually Crosses Over",
-      message: `Connects ${from.label} to ${to.label}. Standard UART connects TX → RX and RX → TX.`,
-    };
-  }
+  const conflict = uartConflict(from, to);
+  if (conflict) return { status: "warn", ...conflict };
 
   // 7. Warn: I2C SDA -> SCL swap
   if (
@@ -1241,5 +1268,6 @@ export function evaluateProposedWire(
   }
 
   if(unknownDomain)return{status:'warn',ruleId:'signal-domain-voltage',title:'Signal domain voltage unknown',message:unknownDomain.message};
-  return { status: "ok" };
+  const notice = unassignedUart(from, to);
+  return notice ? { status: "ok", ...notice } : { status: "ok" };
 }

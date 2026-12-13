@@ -1,4 +1,8 @@
 import type { PinRole } from "../schema.js";
+export function uartRoleLabel(role: PinRole): string {
+    return role === "uart_rx" ? "UART RX" : role === "uart_tx" ? "UART TX" : "";
+}
+
 export interface PinRoleOption {
     value: PinRole;
     label: string;
