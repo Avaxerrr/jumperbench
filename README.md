@@ -2,20 +2,56 @@
 
 # JumperBench
 
-An interactive electronics workbench for hobbyists and their AI assistants. Plan circuits together, inspect wiring and code, assemble hardware, and use supported physical boards through the same workspace. Manual interaction works without AI requests.
+JumperBench is an interactive electronics workbench for hobbyists and their AI assistants. Wire a circuit, arrange components on a perfboard in 3D, and check whether the assembly fits inside a case. You can also inspect code and work with supported physical boards. Manual controls work without AI requests.
 
 **[Try the browser demo →](https://avaxerrr.github.io/jumperbench/)** Explore a greenhouse control station with 22 stock parts, climate sensing, servo ventilation and an alarm circuit. No installation needed. [Demo features and limits](docs/browser-demo.md).
 
 ![JumperBench workbench showing an Arduino LED and button circuit](assets/screenshots/jumperbench-workbench.jpg)
 
-The screenshot shows the shared interface in the local companion view. MCP hosts embed the same interface; panel controls and available space depend on the host.
+**[Run locally](#run-locally)** · **[Try the 3D example](#inspect-a-board-in-3d)** · **[Connect an AI assistant](#connect-an-ai-assistant)** · **[Read the guides](docs/README.md)**
+
+## Inspect a board in 3D
+
+How much room is there above the controller when the lid closes? Open **3D**
+to move and rotate parts, measure distances in millimetres and check the
+clearance on each side of the board. Your wiring and build progress stay intact.
+
+![Isometric view of the Arduino example on an 80 mm square perfboard with a transparent case and 3.4 mm of clearance above the assembly](assets/screenshots/jumperbench-3d.jpg)
+
+### Try the example
+
+1. [Run the Arduino LED and button circuit locally](#run-locally) and open **3D → Layout**.
+2. In **Board → Load layout**, select [`docs/examples/uno-layout.json`](docs/examples/uno-layout.json) from the checkout.
+3. Open **Enclosure**. The example leaves **3.4 mm** above the assembly. Change the inside height from **26 mm** to **22 mm** to see which part crosses the lid.
+
+The [browser layout](docs/perfboard-3d.md) works without Python. Use **Export GLB**
+to continue in Blender. The example uses an estimated controller shape and
+excludes the external USB cable. Measure your hardware and allow room for
+connectors, wires and solder before committing to a case size.
+
+### Design a printable enclosure with an AI assistant
+
+[Connect an AI assistant](#connect-an-ai-assistant) and follow the
+[local CAD setup](docs/agent-cad.md#local-setup) to enable solid modeling
+with CadQuery. In **3D → CAD → Files**, **Share browser layout** replaces
+the shared layout with your current placements. Your assistant can then
+use `manage_cad_assembly` to work from those dimensions.
+
+> Design a two-piece case around this board. Flag any dimensions you still
+> need from me, check access to the USB port and show me a preview with the lid off.
+
+Review the solids in **Model**, inspect warnings in **Checks** and use
+**Print** to review layers and [printer settings](docs/cad-manufacturing.md#choose-a-printer-profile).
+Download eligible parts as STEP, STL or 3MF from **Files**. Printer profiles
+estimate fit and print behavior while keeping the model dimensions unchanged.
+For native toolpath checks, [configure PrusaSlicer](docs/cad-manufacturing.md)
+with `JUMPERBENCH_SLICER`. Verify scale and tolerances in your slicer before printing.
 
 ## What works today
 
 - **Circuit design:** board/component catalog, physical artwork, pin information, manual wiring, automatic routing, guided assembly and parts lists.
 - **AI collaboration:** compact declarative specs, targeted reads/edits, revision checks and shared circuit undo/redo through MCP.
 - **Component editing** lets you or your assistant rotate parts, duplicate a wired selection and copy between circuits. The inspector can restore a stock pin layout while keeping connections on the same terminal IDs.
-- **3D perfboard and enclosure design** lets you position parts in millimetres, check clearances and review printable models with an AI assistant.
 - **Layout choices:** hover over the grid icon (**Arrange parts**) in the canvas toolbar for a grid/box, horizontal row, vertical column or connected auto-layout. Click or use the keyboard to open it too. Arrangement moves all parts and reroutes attached wires without changing pin assignments. The result is fitted into view automatically.
 - **Canvas organization:** named groups, component/group connection views, scoped arrangement, contextual disconnect actions and a wire-cutting tool with previews and undo.
 - **Code and files:** optional linked-folder browser, lightweight syntax-highlighted editor and formatted Markdown preview. Use the code icon beside the bottom new-tab button.
@@ -40,26 +76,7 @@ node packages/server/dist/cli.js serve examples/simple-uno-led-button.json --por
 
 Open the printed URL. Add `--workspace /absolute/path/to/project` to expose project files. Firmware operations additionally require Python and a one-time private tool installation; installing bundled images does not require a C++ compiler.
 
-## Inspect a board in 3D
-
-Open a circuit and select **3D → Layout**. Set the board size and hole spacing,
-then use **Parts** to check each component's dimensions and mounting height.
-Use the orthographic top and side views to check alignment, or orbit in
-perspective to inspect the assembly. The [browser layout](docs/perfboard-3d.md)
-works without Python.
-
-For solid models, follow the [local CAD setup](docs/agent-cad.md#local-setup)
-to install the Python 3.12 environment with CadQuery and set
-`JUMPERBENCH_CAD_PYTHON` before starting the server. In **CAD → Files**, use
-**Share browser layout** to give the agent your placements. Ask it to model
-an enclosure with `manage_cad_assembly`, check connector access and publish
-a preview. Review the results in **Checks** and **Print** before exporting.
-
-[Printer profiles](docs/cad-manufacturing.md#choose-a-printer-profile) estimate
-fit and print behavior while preserving the model's dimensions. Set
-`JUMPERBENCH_SLICER` to the optional PrusaSlicer executable for native toolpath
-checks. Verify estimated component sizes against your own hardware and confirm
-the final scale in your slicer.
+For release checks, click the **JumperBench version** beside the GitHub link in the right sidebar. The [update guide](docs/software-updates.md#check-and-install) covers daily checks, managed installs and rollback.
 
 ## Connect an AI assistant
 
@@ -103,6 +120,10 @@ See [firmware environments and projects](docs/firmware-environments-and-projects
 ## Documentation
 
 - [Documentation index](docs/README.md)
+- [3D layout, measurements and Blender export](docs/perfboard-3d.md)
+- [Agent CAD](docs/agent-cad.md) · [Component references](docs/cad-references.md) · [Mechanical modeling](docs/cad-modeling.md)
+- [Printer profiles, layer review and optional PrusaSlicer setup](docs/cad-manufacturing.md)
+- [Installation and software updates](docs/software-updates.md)
 - [Canvas controls and shortcuts](docs/canvas-controls.md)
 - [Connections and canvas groups](docs/canvas-connections-and-groups.md)
 - [MCP token efficiency and measured overhead](docs/token-efficiency.md)

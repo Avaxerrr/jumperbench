@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "board": {
+    "width": 80, "depth": 80, "thickness": 1.6,
+    "pitch": 2.54, "columns": 31, "rows": 31,
+    "caseWidth": 86, "caseDepth": 86, "caseHeight": 26, "standoff": 3
+  },
+  "edits": {
+    "usb5v": { "excluded": true },
+    "uno": { "x": -10.16, "y": 0, "width": 54, "depth": 69, "height": 15, "lift": 3 },
+    "r_pwr": { "x": 27.94, "y": 17.78 },
+    "led_pwr": { "x": 27.94, "y": 25.4 },
+    "r_gpio": { "x": 27.94, "y": -2.54 },
+    "led_gpio": { "x": 27.94, "y": 5.08 },
+    "btn": { "x": 27.94, "y": -22.86 }
+  }
+}

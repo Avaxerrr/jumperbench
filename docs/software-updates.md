@@ -55,7 +55,8 @@ manual switch to receive managed updates.
 ## Check and install
 
 Click the **JumperBench version** button beside the GitHub link at the bottom
-of the right sidebar. In **Software updates**, choose **Check for updates**
+of the right sidebar. A blue dot marks an available release or a pending
+restart. In **Software updates**, choose **Check for updates**
 to check GitHub for the latest stable release.
 The UI build menu at the top handles local viewer refresh and reconnection.
 Managed installs check automatically when a viewer is open and the last successful check is

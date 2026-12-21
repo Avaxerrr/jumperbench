@@ -23,8 +23,10 @@ On macOS and Linux, use `python3.12 -m venv .local-artifacts/cadenv` and the
 in the process launching the server. With no override, the worker tries
 `python` on Windows or `python3` elsewhere.
 
-Run the built local MCP server or live viewer with that environment. An MCP
-host must load this checkout's `packages/server/dist/cli.js` to discover the tool.
+Run the local MCP server or live viewer with that environment. For a source
+checkout, [configure your MCP host](../README.md#connect-an-ai-assistant)
+to run `packages/server/dist/cli.js`. For a [packaged installation](software-updates.md#connect-an-mcp-host),
+use the installed launcher and the package's `cad/requirements.txt`.
 Two processes sharing `JUMPERBENCH_DATA_DIR` see the same saved assemblies.
 Use a separate data directory for experiments. The static demo and standalone
 HTML retain the [browser layout](perfboard-3d.md). Solid modeling needs the
