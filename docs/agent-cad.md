@@ -30,6 +30,10 @@ Use a separate data directory for experiments. The static demo and standalone
 HTML retain the [browser layout](perfboard-3d.md). Solid modeling needs the
 local server. Existing layouts, previews and downloads can be read without Python.
 
+For native toolpaths, configure the optional [local slicer](cad-manufacturing.md)
+before starting the server. Linux hosts also need the Gmsh runtime libraries
+listed in the [integration workflow](../.github/workflows/cad.yml).
+
 ## Review an agent's work
 
 Open **3D → CAD** in the local viewer. An agent publishing a preview updates
@@ -43,6 +47,12 @@ to copy shared dimensions and placements before changing them. **Share browser l
 replaces the server layout while retaining custom bodies, constraints and the CAD
 case. Rebuild the preview after changing the layout. A browser layout JSON
 download contains layout settings only.
+
+In **Print review**, expand the notes and check reported errors. Choose a
+part and click the layer image to enlarge it. To inspect a different layer,
+enter a layer number under **Slice settings** and run the review again.
+The viewer rechecks all printable parts and replaces the shared review.
+Download the ZIP for inspection and use **Save backup** for editable CAD data.
 
 ## Agent workflow
 
@@ -64,13 +74,80 @@ including preview and export. On conflict, inspect and reconcile edits before re
 | `render` | Get an agent-readable PNG. Filter by `ids` and choose `view` from iso, top, side or front. |
 | `preview` | Compute and share binary STL meshes and geometry checks with the live viewer. |
 | `export` | Request `formats` from step, stl and 3mf. Select `ids` or export all printable bodies. Generates separate files per body. |
-| `mesh` | Read a current preview or export `token` as base64. The viewer also offers download buttons. |
+| `mesh` | Fetch a preview, export, image or review ZIP by current file token as base64. |
+| `references` | [Look up components, acquire vendor drawings, check dimensions and reconstruct calibrated photos](cad-references.md). |
+| `importStl` | Convert one closed STL in mm supplied as `base64` to a faceted STEP asset. See [Blender exchange and modeling](cad-modeling.md). |
+| `stress` | Analyze a single printable body with a distributed static load. |
+| `slice` | Trial [manufacturing check](cad-manufacturing.md) with optional patch and layer image. |
+| `workflow` | Publish the design, preview, access report and eligible manufacturing files in one revision. |
+| `backup`, `restore` | Save a CAD archive or replace the design and mechanical history from its `base64` contents. |
 
 **Try before saving.** Supply the proposed `patch` to validate, render or
 measure to evaluate it without changing the saved design. Correct warnings or
 missing evidence, then use edit, preview and export. Reuse the same clearance
 and wall targets on each geometry check. Reopening an edited circuit can mark
 previous meshes stale. Review any missing attachments and rebuild.
+
+### Review and corrections
+
+Start with [component evidence](cad-references.md), model the case, then define
+[access probes](cad-modeling.md) for the use and removal of each moving part.
+The following request assumes the case and probes already exist. Use a fresh
+revision and omit any corrections the agent should leave to the designer.
+
+```json
+{
+  "action": "workflow", "diagramId": "my-controller", "expectedRevision": 3,
+  "minWall": 1.2, "clearance": 0.4,
+  "corrections": { "thicken": true, "fitCase": true, "openAccess": true, "maxPasses": 2 },
+  "profile": { "preset": "pla", "engine": "prusa", "nozzle": 0.4, "layerHeight": 0.2 }
+}
+```
+
+The worker can thicken walls and bosses, enlarge the case around reference
+bounds and cut openings for obstructed access corridors. It validates the
+proposals for up to three passes. To add lid slots, include a `vents` object
+such as `{"x":0,"y":-12,"width":3,"length":18,"count":5,"spacing":6}` in
+`corrections`. Slots are applied after those passes. Recheck hole positions,
+ventilation and seating after any change. Components stay where specified.
+
+A completed run publishes the resulting design even when review is blocked.
+Inspect `review.changes`, `review.reasons`, `preview.report.issues` and
+`preview.report.probes`. Use `undo` to reverse a design change. A failed
+worker or revision conflict leaves the prior shared design in place.
+
+- **Blocked** means there are unresolved errors or no eligible output. Parts
+  outside the reported conflicts can still have review files. Use these only
+  for inspection.
+- **Needs review** indicates unresolved warnings or missing checks, including
+  geometric-only slicing. Review the evidence and slicer assumptions.
+- **Checks passed** covers only the specified digital checks. Confirm the
+  hardware measurements, assembly sequence and printer tolerances separately.
+
+The worker compares independent STL measurements with solid volume and bounds
+before slicing. The ZIP contains the design, report, images and each eligible
+part in STEP, STL and 3MF. No machine commands are included. Allow several
+minutes for large workflows. Use `ids` to review selected printable parts.
+
+### Static load example
+
+For a solid with opposite planar ends, choose the fixed and loaded faces by
+their extreme world coordinates. Replace the example modulus, Poisson ratio
+and total force with evidence for the intended material and load.
+
+```json
+{
+  "action": "stress", "diagramId": "my-controller", "ids": ["bar"],
+  "load": { "fixed": "-x", "loaded": "+x", "forceN": [100,0,0],
+            "youngMPa": 1000, "poisson": 0.3, "meshMm": 1 }
+}
+```
+
+The solver uses first-order tetrahedra, fully fixed support, isotropic linear
+elasticity and a distributed force. Compare displacement and von Mises stress
+across progressively smaller mesh sizes. Concentrated peaks can be mesh
+dependent. Layer adhesion, infill, creep, snap-fit deformation and fatigue
+are outside the model.
 
 ### Example enclosure
 
@@ -143,6 +220,12 @@ error cannot be exported. Other parts may still have issues, so review the full
 report. Wall checks cover case dimensions, posts and overall extents. Additional
 face samples can miss thin regions. Check the slicer preview, measure the hardware
 and print a small fit sample before committing to a complete enclosure.
+
+The 32 MiB `.jbcad` backup contains the design, mechanical undo and redo
+history, and STEP assets required by those designs. Restore requires the
+same saved circuit ID, specification and board placements. Restoring replaces
+the CAD history and clears generated files. Run the review again. Keep a
+separate copy of the circuit and the library of reusable references.
 
 The local data directory keeps `cad/<circuit hash>/assembly.json`, STEP assets
 and generated files. Back up this directory with the circuit. A wiring JSON export

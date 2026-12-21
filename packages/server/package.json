@@ -32,7 +32,8 @@
   "files": [
     "dist",
     "firmware",
-    "cad/worker.py",
+    "cad/*.py",
+    "!cad/test_*.py",
     "cad/requirements.txt",
     "assets"
   ],
@@ -57,6 +58,7 @@
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
+    "fflate": "^0.8.4",
     "zod": "^4.6.7"
   }
 }

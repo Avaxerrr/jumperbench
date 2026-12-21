@@ -52,7 +52,7 @@ export function useCadAssembly(api: CadTransport | undefined, diagramId: string,
     setBusy(request.action);
     setError("");
     try {
-      if (request.action === "mesh") {
+      if (request.action === "mesh" || request.action === "backup") {
         const bytes = decodeFile((await api(diagramId, request)).base64);
         const link = document.createElement("a");
         const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
@@ -72,7 +72,12 @@ export function useCadAssembly(api: CadTransport | undefined, diagramId: string,
       setReload(value => value + 1);
     }
   }
-  return { snapshot, busy, error: syncError || error, run,
+  async function image(token: string) {
+    if (!api) throw Error("CAD server unavailable");
+    const value = await api(diagramId, { action: "mesh", token });
+    return "data:image/png;base64," + value.base64;
+  }
+  return { snapshot, busy, error: syncError || error, run, image,
     refresh: () => { setSnapshot(undefined); setError(""); setSyncError(""); setReload(v => v + 1); } };
 }
 

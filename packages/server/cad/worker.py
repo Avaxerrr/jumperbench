@@ -13,6 +13,13 @@ import sys
 
 import cadquery as cq
 
+# The server uses isolated Python (-I). Only add the packaged CAD directory,
+# never the temporary working directory holding generated exports.
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cad_features import BUILDERS
+from cad_motion import check_paths
+
 EPS = 1e-6
 ORIGIN = (0, 0, 0)
 UP = (0, 0, 1)
@@ -28,6 +35,8 @@ def place(shape, spec):
 def primitive(f):
     work = cq.Workplane("XY")
     kind = f["shape"]
+    if kind in BUILDERS:
+        return orient(BUILDERS[kind](f), f)
     if kind == "box":
         work = work.rect(f["width"], f["depth"])
     elif kind == "polygon":
@@ -51,7 +60,10 @@ def primitive(f):
         work = work.edges(edges).fillet(f["fillet"])
     if f.get("chamfer"):
         work = work.edges(edges).chamfer(f["chamfer"])
-    shape = work.val()
+    return orient(work.val(), f)
+
+
+def orient(shape, f):
     axis = f.get("axis", "z")
     if axis == "x":
         shape = shape.rotate(ORIGIN, (0, 1, 0), 90)
@@ -84,6 +96,16 @@ def build_body(body, assets):
     shape = read_step(assets[body["assetId"]]) if body.get("assetId") else None
     for i, f in enumerate(body["features"], 1):
         try:
+            if f["shape"] == "shell":
+                if shape is None or f["op"] != "cut" or len(shape.Solids()) != 1:
+                    raise ValueError("Shell requires a single previous solid")
+                solid = shape.Solids()[0]
+                hollow = cq.Workplane(obj=solid).faces(">Z").shell(-f["thickness"]).val()
+                # Rebuild the solid wrapper so subsequent Boolean operations
+                # classify the interior of the new cup correctly in OCCT.
+                skin, = hollow.Shells()
+                shape = require_solid(cq.Solid.makeSolid(skin))
+                continue
             tool = primitive(f)
             if f["op"] == "add":
                 shape = shape.fuse(tool) if shape is not None else tool
@@ -113,6 +135,34 @@ def build_case(board, case):
     outer = slab(w + 2 * wall, d + 2 * wall, h + floor, bottom - floor, radius)
     base = outer.cut(slab(w, d, h + 1, bottom, max(0, radius - wall)))
     cover = slab(w + 2 * wall, d + 2 * wall, lid, bottom + h, radius)
+    lip = case.get("lip")
+    rim = None
+    if lip:
+        outer_offset = lip["gap"]
+        inner_offset = outer_offset + lip["width"]
+        lip_bottom = bottom + h - lip["height"]
+
+        def inset(offset):
+            return slab(w - 2*offset, d - 2*offset, lip["height"], lip_bottom,
+                        max(0, radius - wall - offset))
+
+        rim = inset(outer_offset).cut(inset(inner_offset))
+    for index, screw in enumerate(case.get("retention", []), 1):
+        x, y, r = screw["x"], screw["y"], screw["radius"]
+        if abs(x) + r > w/2 or abs(y) + r > d/2:
+            raise ValueError(f"Retention boss {index} extends outside case interior")
+        center = x, y, bottom
+        # Cut pilot after union so neighboring wall material cannot fill the bore.
+        base = base.fuse(cq.Solid.makeCylinder(r, h, center))
+        base = base.cut(cq.Solid.makeCylinder(screw["holeRadius"], h, center))
+        cover = cover.cut(cq.Solid.makeCylinder(screw["clearanceRadius"], lid, (x, y, bottom+h)))
+        if rim is not None:
+            # Square relief keeps the ends of the locating lip full-width.
+            # A round relief near the wall can leave a thin crescent at a boss.
+            reach = r + lip["gap"]
+            rim = rim.cut(cq.Solid.makeBox(2*reach, 2*reach, h, (x-reach, y-reach, bottom)))
+    if rim is not None:
+        cover = cover.fuse(rim)
     for index, post in enumerate(case["posts"], 1):
         if abs(post["x"]) + post["radius"] > w/2 or abs(post["y"]) + post["radius"] > d/2:
             raise ValueError(f"Post {index} extends outside the enclosure interior")
@@ -254,6 +304,11 @@ def check(request, shapes, specs, records):
         for key, k in (("wall", "case-base"), ("floor", "case-base"), ("lid", "case-lid")):
             if case[key] < wall:
                 note("error", "thin-wall", [k], f"Case {key} below {wall:g} mm.")
+        if case.get("lip") and case["lip"]["width"] < wall:
+            note("error", "thin-wall", ["case-lid"], f"Locating lip below {wall:g} mm.")
+        for index, boss in enumerate(case.get("retention", []), 1):
+            if boss["radius"] - boss["holeRadius"] + EPS < wall:
+                note("error", "thin-wall", ["case-base"], f"Retention boss {index} below {wall:g} mm.")
         for index, post in enumerate(case["posts"], 1):
             if post["radius"] - post["holeRadius"] + EPS < wall:
                 note("error", "thin-wall", ["case-base"], f"Post {index} wall below {wall:g} mm.")
@@ -452,8 +507,9 @@ def run(request):
         return dict(files=[dict(id="assembly", file="assembly.png")])
     records = {k: dict(id=k, role=specs[k]["role"], **describe(s)) for k, s in shapes.items()}
     issues = check(request, shapes, specs, records)
+    probes = check_paths(request.get("probes", []), shapes, records, issues, orient, bounds, bounds_gap, measure)
     errors = {k for issue in issues if issue["severity"] == "error" for k in issue["ids"]}
-    report = dict(bodies=list(records.values()), issues=issues, valid=not errors, files=[])
+    report = dict(bodies=list(records.values()), issues=issues, valid=not errors, files=[], probes=probes)
     if action == "validate":
         return report
     if action == "preview":

@@ -2,17 +2,21 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
-  cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
+  cadProbeSchema, cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
   normalizeWiringSpec, resolveCadAssembly, worldCadAnchors, type CadDesign,
 } from "@jumperbench/core";
 import type { DiagramSnapshot, DiagramStateStore } from "./store.js";
 import { artifactPath, atomicWrite, readStep, runCad, sha, type CadFile } from "./cadWorker.js";
 
+import { backupCad, importStl, readCadBackup } from "./cadTransfer.js";
+import { correctionsSchema, loadSchema, printerSchema, reviewCad, sliceCad, type Review } from "./cadWorkflow.js";
+import { cadReferences, cadReferencesSchema } from "./cadReferences.js";
+
 const key = z.string().min(1).max(256);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const record = z.record(z.string(), z.unknown());
 const actions = ["schema", "inspect", "poll", "edit", "saveLayout", "undo", "redo", "importStep",
-  "preview", "validate", "measure", "render", "export", "mesh"] as const;
+  "preview", "validate", "measure", "render", "export", "mesh", "backup", "restore", "references", "importStl", "stress", "workflow", "slice"] as const;
 export const cadRequest = z.strictObject({
   action: z.enum(actions), diagramId: key, expectedRevision: z.int().nonnegative().optional(),
   patch: record.optional(), layout: record.optional(), token: digest.optional(),
@@ -20,6 +24,8 @@ export const cadRequest = z.strictObject({
   formats: z.array(z.enum(["step", "stl", "3mf"])).min(1).max(3).optional(),
   minWall: z.number().min(0).max(100).optional(), clearance: z.number().min(0).max(100).optional(),
   view: z.enum(["iso", "top", "side", "front"]).optional(),
+  reference: record.optional(), load: record.optional(), corrections: record.optional(),
+  profile: record.optional(), layer: z.int().min(1).max(5000).optional(),
   path: z.string().max(1024).optional(), base64: z.string().max(45 * 1024 * 1024).optional(),
 });
 type Request = z.infer<typeof cadRequest>;
@@ -28,7 +34,7 @@ const patchSchema = z.strictObject({
   edits: z.record(key, record.nullable()).optional(),
   upsert: z.array(cadBodySchema).max(128).optional(),
   remove: z.array(key).max(128).optional(),
-  enclosure: cadCaseSchema.nullable().optional(),
+  enclosure: cadCaseSchema.nullable().optional(), probes: z.array(cadProbeSchema).max(48).optional(),
 });
 
 function reference() {
@@ -42,6 +48,10 @@ function reference() {
         features: [{ op: "add", shape: "cylinder", radius: 4, height: 3 },
           { op: "cut", shape: "cylinder", radius: 1.7, height: 5, z: -1 }] },
     ] } },
+    library: cadReferencesSchema(), profile: z.toJSONSchema(printerSchema), corrections: z.toJSONSchema(correctionsSchema),
+    workflow: "Run workflow with expectedRevision and optional patch to publish review, slice, image tokens and zip. Named corrections are opt-in. Use slice for one-off layer previews, profile.engine prusa for toolpaths. Manufacturing warnings and estimated inputs need human review. backup returns portable CAD data, restore replaces CAD history from base64 backup. importStl accepts closed millimetre STL as base64 from Blender.",
+    load: z.toJSONSchema(loadSchema),
+    stress: "Specify one body id via ids and load with fixed and loaded extreme faces, XYZ force in N, element size meshMm, modulus youngMPa and Poisson ratio. Linear-elastic screening only.",
     design: z.toJSONSchema(cadDesignSchema), patch: z.toJSONSchema(patchSchema),
   };
 }
@@ -55,6 +65,7 @@ interface Record3D {
   future: CadDesign[];
   preview?: { meshes: CadFile[]; report: Record<string, unknown> };
   exports?: CadFile[];
+  review?: Review;
 }
 const circuitKey = (snap: DiagramSnapshot) => sha(JSON.stringify([snap.spec, snap.savedState?.boardPositions]));
 const computed = (snap: DiagramSnapshot) => computeDiagram(normalizeWiringSpec(snap.spec),
@@ -81,7 +92,7 @@ function describe(snap: DiagramSnapshot, state: Record3D, poll = false) {
     hasPreview: !!state.preview && !stale, canUndo: !!state.past.length, canRedo: !!state.future.length };
   if (poll) return summary;
   const details = { ...summary, design: state.design, preview: stale ? undefined : state.preview,
-    exports: stale ? undefined : state.exports };
+    review: stale ? undefined : state.review, exports: stale ? undefined : state.exports };
   try {
     const { bodies } = resolveCadAssembly(computed(snap), state.design);
     return { ...details, components: bodies.map(body => ({
@@ -116,7 +127,7 @@ function edited(previous: CadDesign, snap: DiagramSnapshot, input: unknown): Cad
   for (const id of patch.remove ?? []) if (!bodies.delete(id)) throw Error("Unknown custom body: " + id);
   for (const body of patch.upsert ?? []) bodies.set(body.id, body);
   const enclosure = patch.enclosure === undefined ? previous.enclosure : patch.enclosure ?? undefined;
-  return cadDesignSchema.parse({ layout, bodies: [...bodies.values()], enclosure });
+  return cadDesignSchema.parse({ layout, bodies: [...bodies.values()], enclosure, probes: patch.probes ?? previous.probes });
 }
 
 async function assetsFor(root: string, design: CadDesign) {
@@ -146,20 +157,24 @@ export class CadAssemblyService {
     if (!snap) throw Error("Open a saved circuit before editing its assembly.");
     const state = await load(root, snap);
     if (action === "inspect" || action === "poll") return describe(snap, state, action === "poll");
+    if (action === "references") return cadReferences(this.store, diagramId, req.reference);
+    if (action === "backup") return backupCad(root, diagramId, state);
+    if (action === "importStl") return importStl(root, req.base64);
     if (action === "mesh") {
-      const file = [...(state.preview?.meshes ?? []), ...(state.exports ?? [])].find(f => f.token === req.token);
+      const file = [...(state.preview?.meshes ?? []), ...(state.exports ?? []), ...(state.review?.images ?? []), state.review?.bundle].find(f => f && f.token === req.token);
       if (!file || circuitKey(snap) !== state.circuit) throw Error("Unknown or stale assembly file.");
       const bytes = await fs.readFile(artifactPath(root, file));
       if (sha(bytes) !== file.token) throw Error("Assembly file changed. Rebuild the model.");
       return { ...file, base64: bytes.toString("base64") };
     }
     if (action === "importStep") return this.importStep(root, req);
-    if (req.patch && !["edit", "validate", "measure", "render"].includes(action))
+    if (req.patch && !["edit", "validate", "measure", "render", "slice", "workflow", "stress"].includes(action))
       throw Error("Supply patch to edit or try it with validate, measure or render.");
-    if (!["validate", "measure", "render"].includes(action) || req.expectedRevision !== undefined)
+    if (!["validate", "measure", "render", "slice", "stress"].includes(action) || req.expectedRevision !== undefined)
       checkRevision(req.expectedRevision, state);
 
     const publish = async () => {
+      if (Buffer.byteLength(JSON.stringify(state.design)) > 2 * 1024 * 1024) throw Error("CAD design exceeds 2 MiB.");
       await fs.mkdir(root, { recursive: true });
       return this.store.withLockedSnapshot(diagramId, async current => {
         if (circuitKey(current) !== circuitKey(snap)) throw Error("Circuit changed during CAD operation. Inspect and retry.");
@@ -169,6 +184,18 @@ export class CadAssemblyService {
         await atomicWrite(stateFile(root), JSON.stringify(state));
       });
     };
+    if (action === "restore") {
+      const archive = await readCadBackup(root, req.base64);
+      if (archive.diagramId !== diagramId || archive.circuit !== circuitKey(snap))
+        throw Error("Restore the matching circuit and placements first. This archive belongs to another circuit state.");
+      resolveCadAssembly(computed(snap), archive.journal.design);
+      Object.assign(state, archive.journal);
+      delete state.preview;
+      delete state.review;
+      delete state.exports;
+      await publish();
+      return describe(snap, state);
+    }
     if (action === "edit" || action === "saveLayout" || action === "undo" || action === "redo") {
       const previous = state.design;
       if (action === "undo" || action === "redo") {
@@ -187,6 +214,7 @@ export class CadAssemblyService {
       resolveCadAssembly(computed(snap), state.design);
       await assetsFor(root, state.design);
       delete state.preview;
+      delete state.review;
       delete state.exports;
       await publish();
       return describe(snap, state);
@@ -197,19 +225,49 @@ export class CadAssemblyService {
       throw Error("This circuit changed. Rebuild its preview before exporting.");
     const trial = req.patch !== undefined;
     const design = trial ? edited(state.design, snap, req.patch) : state.design;
-    const assembly = resolveCadAssembly(computed(snap), design);
+    const diagram = computed(snap);
+    const assembly = resolveCadAssembly(diagram, design);
+    const assets = await assetsFor(root, design);
+    if (action === "slice" || action === "workflow") {
+      const opts = { ids: req.ids, clearance: req.clearance, minWall: req.minWall, layer: req.layer,
+        profile: printerSchema.optional().parse(req.profile), corrections: correctionsSchema.optional().parse(req.corrections) };
+      if (action === "slice")
+        return { revision: state.revision, trial, ...await sliceCad(root, { ...assembly, assets }, opts) };
+      const outcome = await reviewCad(root, diagram, design, assets, opts);
+      if (JSON.stringify(state.design) !== JSON.stringify(outcome.design)) {
+        state.past = [...state.past.slice(-9), state.design];
+        state.future = [];
+      }
+      Object.assign(state, outcome);
+      await publish();
+      return describe(snap, state);
+    }
+    if (action === "stress") {
+      if (req.ids?.length !== 1) throw Error("Choose a single body for stress analysis.");
+      const loadCase = loadSchema.parse(req.load);
+      const file = await runCad(root, { ...assembly, assets, action: "export", ids: req.ids, formats: ["step"] });
+      if (!file.files.length) return { geometry: file.report, reason: "Resolve interference first." };
+      const study = await runCad(root, { action: "stress", path: artifactPath(root, file.files[0]!), load: loadCase }, "engineering");
+      return { revision: state.revision, trial, id: req.ids[0], load: loadCase, report: study.report };
+    }
+    const previousReview = action === "preview" && circuitKey(snap) === state.circuit ? state.review : undefined;
+    const minWall = req.minWall ?? previousReview?.minWall;
+    const clearance = req.clearance ?? previousReview?.clearance;
     const { report, files, image } = await runCad(root, {
-      ...assembly, assets: await assetsFor(root, design), action, ids: action === "preview" ? undefined : req.ids,
-      formats: req.formats, minWall: req.minWall, clearance: req.clearance, view: req.view,
+      ...assembly, assets, action, ids: action === "preview" ? undefined : req.ids,
+      formats: req.formats, minWall, clearance, view: req.view,
     });
     if (action === "preview") {
       if (!files.length) throw Error("The CAD worker returned no visible bodies.");
       if (circuitKey(snap) !== state.circuit) delete state.exports;
+      if (!previousReview || previousReview.minWall !== minWall || previousReview.clearance !== clearance ||
+          JSON.stringify(state.preview?.report) !== JSON.stringify(report)) delete state.review;
       state.preview = { meshes: files, report };
       await publish();
       return describe(snap, state);
     }
     if (action === "export" && files.length) {
+      delete state.review;
       state.exports = files;
       await publish();
     }

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
@@ -29,6 +30,55 @@ async function setup() {
 }
 
 describe("saved mechanical assemblies", () => {
+  it("restores CAD history only to the matching circuit and detects damaged backups", async () => {
+    const { call, store, before } = await setup();
+    await call("edit", { expectedRevision: 0, patch: { upsert: [spacer] } });
+    const { base64 } = await call("backup");
+    const damaged = JSON.parse(Buffer.from(String(base64), "base64").toString());
+    damaged.journal.design.bodies[0].x = 1;
+    await expect(call("restore", { expectedRevision: 1, base64: Buffer.from(JSON.stringify(damaged)).toString("base64") }))
+      .rejects.toThrow("integrity");
+    await call("undo", { expectedRevision: 1 });
+    await expect(call("restore", { expectedRevision: 1, base64 })).rejects.toThrow("expectedRevision 2");
+    expect(await call("restore", { expectedRevision: 2, base64 })).toMatchObject({
+      revision: 3, design: { bodies: [spacer] }, canUndo: true, canRedo: false, hasPreview: false,
+    });
+    expect(await store.getSnapshot(diagramId)).toEqual(before);
+    await store.openDiagram({ ...spec, title: "Another state" }, 1);
+    await expect(call("restore", { expectedRevision: 3, base64 })).rejects.toThrow("matching circuit");
+  });
+
+  it("rejects invalid settings before publishing a review", async () => {
+    const { call } = await setup();
+    for (const opts of [{ profile: { nozzle: 0.4, layerHeight: 0.5 } }, { corrections: { maxPasses: 10 } },
+      { layer: 0 }, { profile: { command: "unknown" } }]) {
+      await expect(call("workflow", { expectedRevision: 0, ...opts })).rejects.toThrow();
+    }
+    expect(await call("poll")).toMatchObject({ revision: 0, hasPreview: false });
+  });
+
+  it.skipIf(!process.env.JUMPERBENCH_CAD_PYTHON)("checks access, corrects and slices a case, then invalidates its bundle on undo", async () => {
+    const { call, store, before } = await setup();
+    const enclosure = { wall: 0.8, lid: 1.5, floor: 1.5, cornerRadius: 4, posts: [], openings: [],
+      lip: { width: 1.2, height: 2, gap: 0.3 } };
+    const patch = { enclosure, edits: { cpu: { x: -8, y: 23 } }, probes: [{ id: "USB", kind: "connector",
+      attachedTo: "cpu", anchor: "USB", axis: "y", width: 12, depth: 6, distance: 18, clearance: 0.25 }] };
+    const outcome = await call("workflow", { expectedRevision: 0, patch, profile: { engine: "builtin" }, minWall: 1.2,
+      corrections: { openAccess: true, thicken: true, vents: { x: 0, y: -12, width: 3, length: 18, count: 5, spacing: 6 } } });
+    expect(outcome).toMatchObject({ revision: 1, hasPreview: true, design: { enclosure: { wall: 1.2 } },
+      preview: { report: { probes: [{ clear: true }] } }, review: { status: "review" } });
+    const { bundle, independent } = outcome.review as { bundle: { token: string }; independent: { parts: unknown[] } };
+    expect(independent.parts).toHaveLength(2);
+    const { base64 } = await call("mesh", { token: bundle.token });
+    const files = unzipSync(Buffer.from(String(base64), "base64"));
+    expect(Object.keys(files)).toEqual(expect.arrayContaining(["assembly.png", "report.json", "design.json"]));
+    for (const ext of ["step", "stl", "3mf"]) expect(Object.keys(files).filter(n => n.endsWith("." + ext))).toHaveLength(2);
+    expect((await call("inspect")).review).toEqual(outcome.review);
+    await call("undo", { expectedRevision: 1 });
+    await expect(call("mesh", { token: bundle.token })).rejects.toThrow("stale");
+    expect(await store.getSnapshot(diagramId)).toEqual(before);
+  }, 180_000);
+
   it("executes one writer at a time across store instances without changing electrical state", async () => {
     const { call, dataDir, store, before } = await setup();
     const separate = new CadAssemblyService(new DiagramStateStore(dataDir));

@@ -1,0 +1,72 @@
+name: CAD integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      native_prusa:
+        description: Run the additional PrusaSlicer console test on Linux
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/cad.yml
+      - packages/server/cad/**
+      - packages/server/src/cad*.ts
+      - packages/server/src/__tests__/cad*.ts
+      - packages/server/src/mcpServer.ts
+      - packages/server/src/liveServer.ts
+      - packages/core/src/cad*.ts
+      - packages/core/src/assemblyLayout.ts
+      - packages/core/src/__tests__/cad*.ts
+      - packages/ui/src/assembly/**
+      - package-lock.json
+
+permissions:
+  contents: read
+
+jobs:
+  cad:
+    name: CAD on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/server/cad/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Linux geometry libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglu1-mesa libxrender1 libxft2 libxcursor1 libxinerama1 libxext6 libsm6
+      - name: Install CAD dependencies
+        run: python -m pip install -r packages/server/cad/requirements.txt
+      - name: Check solids, meshes and manufacturing
+        run: python -B -m unittest discover -s packages/server/cad -v
+      - name: Check native PrusaSlicer paths
+        if: runner.os == 'Linux' && inputs.native_prusa
+        run: |
+          sudo apt-get install -y --no-install-recommends prusa-slicer xvfb xauth
+          export JUMPERBENCH_SLICER="$(command -v prusa-slicer)"
+          test -x "$JUMPERBENCH_SLICER"
+          xvfb-run -a python -B -m unittest discover -s packages/server/cad -p test_manufacturing.py -k native_console -v
+      - run: npm ci
+      - run: npm run build
+      - name: Run CAD integration with the Python worker
+        env:
+          JUMPERBENCH_CAD_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: npm test -- packages/core/src/__tests__/cad packages/server/src/__tests__/cad packages/ui/src/assembly

@@ -3,7 +3,24 @@ import { Mesh, MeshStandardMaterial } from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 
 export interface CadFile { id: string; token: string }
+export interface CadReview {
+  status: "checked" | "blocked" | "review";
+  changes: string[];
+  reasons: string[];
+  images: (CadFile & { file: string })[];
+  bundle?: CadFile & { file: string };
+  minWall: number;
+  clearance: number;
+  manufacturing?: {
+    profile: Record<string, unknown>;
+    totals: { materialGrams: number; timeMinutes: number };
+    parts: { id: string; engine: string; orientation: string; layerZ: number;
+      layers: number; layer: number; timeMinutes: number; materialGrams: number; turn90?: boolean }[];
+    issues: { code: string; message: string; ids: string[]; severity: string }[];
+  };
+}
 export interface CadReport {
+  probes?: {id: string; kind: string; clear: boolean; closestGap?: number; reachGap?: number}[];
   bodies?: { id: string; role: string; bounds: { size: number[] }; volume: number; solids: number }[];
   issues?: { severity: string; ids: string[]; code: string; message: string }[];
   valid?: boolean;
@@ -11,6 +28,7 @@ export interface CadReport {
 export interface CadPoll { revision: number; diagramRevision: number; stale: boolean; hasPreview: boolean }
 export interface CadSnapshot extends Omit<CadPoll, "hasPreview"> {
   design: CadDesign;
+  review?: CadReview;
   resolutionError?: string;
   components?: { id: string; label: string; x: number; y: number; z: number; angle: number;
     accuracy: string; source?: string; worldAnchors?: CadAnchor[]; envelope?: unknown }[];
@@ -19,11 +37,15 @@ export interface CadSnapshot extends Omit<CadPoll, "hasPreview"> {
 }
 export type CadRequest =
   | { action: "inspect" | "poll" }
+  | { action: "workflow"; expectedRevision: number; profile: Record<string, unknown>; layer?: number;
+      minWall: number; clearance: number }
+  | { action: "backup" }
+  | { action: "restore"; expectedRevision: number; base64: string }
   | { action: "preview"; expectedRevision: number }
   | { action: "saveLayout"; expectedRevision: number; layout: Layout }
   | { action: "mesh"; token: string };
 export type CadTransport = <R extends CadRequest>(diagramId: string, request: R) =>
-  Promise<R extends { action: "mesh" } ? { base64: string } : R extends { action: "poll" } ? CadPoll : CadSnapshot>;
+  Promise<R extends { action: "mesh" | "backup" } ? { base64: string } : R extends { action: "poll" } ? CadPoll : CadSnapshot>;
 
 export interface CadItem {
   id: string; name: string; reference: boolean; color: string;

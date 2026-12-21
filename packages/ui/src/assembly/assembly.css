@@ -131,6 +131,24 @@
 .jb-cad-detail h3 { margin:0; }
 .jb-cad-detail p { margin:5px 0 0; }
 .jb-cad input[type=checkbox] { accent-color:var(--jb-accent); }
+.jb-print-review {
+  margin-top:14px; padding:12px; border:1px solid var(--jb-border); border-radius:10px;
+  background:var(--jb-surface-alt);
+}
+.jb-print-review h3 { margin:0 0 10px; }
+.jb-print-review [data-status] { font-weight:650; color:var(--jb-accent-text); }
+.jb-print-review [data-status=blocked] { color:var(--jb-danger-text); }
+.jb-print-review details, .jb-cad-access { margin:10px 0; }
+.jb-print-review summary, .jb-cad-access summary { cursor:pointer; font-size:12px; }
+.jb-print-review .jb-measures { margin-top:10px; }
+.jb-print-review p, .jb-cad-access p { margin:6px 0; overflow-wrap:anywhere; }
+.jb-print-totals { display:flex; justify-content:space-between; align-items:baseline; gap:6px; flex-wrap:wrap; }
+.jb-print-totals strong { font:600 15px var(--jb-mono); }
+.jb-print-totals span { color:var(--jb-text-muted); font-size:11px; }
+.jb-assembly .jb-slice-image { display:block; width:100%; padding:0; margin:8px 0; cursor:zoom-in; }
+.jb-slice-image img { display:block; width:100%; border-radius:6px; }
+.jb-assembly .jb-slice-image.enlarged { position:fixed; inset:0; z-index:5; margin:0; background:#0c151fee; cursor:zoom-out; }
+.jb-slice-image.enlarged img { max-height:90vh; width:90vw; margin:auto; object-fit:contain; }
 @media(max-width:740px) {
   .jb-assembly { grid-template-columns:100%; grid-template-rows:46px minmax(0,1.35fr) minmax(0,1fr); }
   .jb-assembly-head { padding:0 6px; gap:2px; }

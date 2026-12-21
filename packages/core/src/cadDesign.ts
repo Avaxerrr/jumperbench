@@ -55,37 +55,89 @@ const profile = z.array(z.tuple([cadCoordinate, cadCoordinate])).min(3).max(256)
   return Math.abs(twiceArea) >= 1e-8;
 }, "Profile must enclose a nonzero area.");
 
+const dimensions = {
+  box: ["width", "depth", "height"],
+  cylinder: ["radius", "height"],
+  polygon: ["points", "height"],
+  loft: ["points", "topPoints", "height"],
+  revolve: ["points"],
+  spline: ["points", "height"],
+  sweep: ["radius", "path"],
+  shell: ["thickness"],
+  thread: ["radius", "pitch", "height"],
+  fastener: ["radius", "height", "headRadius", "headHeight"],
+  hinge: ["radius", "holeRadius", "height", "width", "thickness"],
+  snap: ["width", "depth", "height", "thickness"],
+  gear: ["module", "teeth", "height", "holeRadius"],
+} as const;
+const featureFields = new Set<string>(Object.values(dimensions).flat());
+
 export const cadFeatureSchema = z.strictObject({
   op: z.enum(["add", "cut", "intersect"]),
-  shape: z.enum(["box", "cylinder", "polygon", "loft", "revolve"]),
+  shape: z.enum(Object.keys(dimensions) as [keyof typeof dimensions, ...(keyof typeof dimensions)[]])
+    .describe("Required dimensions in mm. " + Object.entries(dimensions)
+      .map(([name, keys]) => name + " (" + keys.join(", ") + ")").join(", ")
+      + ". Shell cuts the top from one existing solid without any pose. Thread uses major radius."),
   ...offset, ...attachment,
   axis: z.enum(["x", "y", "z"]).optional(),
   width: length.optional(), depth: length.optional(), height: length.optional(), radius: length.optional(),
   points: profile.optional().describe("Closed profile, omit the closing vertex. XY for polygon/loft, radius and Z for a full revolution."),
   topPoints: profile.optional().describe("Loft end profile in XY at local Z=height."),
   fillet: trim.optional(), chamfer: trim.optional(),
+  path: z.array(z.tuple([cadCoordinate, cadCoordinate, cadCoordinate])).min(2).max(64).optional()
+    .describe("Sweep centerline in local XYZ. Straight for two points, smooth interpolating spline otherwise."),
+  thickness: length.optional(), pitch: length.optional(), holeRadius: trim.optional(),
+  headRadius: length.optional(), headHeight: length.optional(),
+  teeth: z.int().min(18).max(80).optional(), module: length.optional(),
 }).superRefine((f, ctx) => {
   const invalid = (message: string) => ctx.addIssue({ code: "custom", message });
   if (f.anchor && !f.attachedTo) invalid("An anchor requires attachedTo.");
   if (f.fillet && f.chamfer) invalid("Choose either fillet or chamfer.");
-  if (f.shape !== "loft" && f.topPoints) invalid("Only loft accepts topPoints.");
-  if (f.shape !== "revolve" && !f.height) invalid("A positive height is required.");
-  if ((f.shape === "loft" || f.shape === "revolve") && (f.fillet !== undefined || f.chamfer !== undefined))
-    invalid("Loft and revolve do not accept fillet or chamfer.");
+  const required: readonly string[] = dimensions[f.shape];
+  const missing = dimensions[f.shape].filter(k => f[k] === undefined);
+  if (missing.length) return invalid(f.shape + " requires " + missing.join(", "));
+  for (const [key, value] of Object.entries(f)) {
+    if (value !== undefined && featureFields.has(key) && !required.includes(key))
+      invalid(f.shape + " does not use " + key);
+  }
+  if (!["box", "cylinder", "polygon"].includes(f.shape) && (f.fillet !== undefined || f.chamfer !== undefined))
+    invalid("Only box, cylinder and polygon support edge treatments.");
   const bevel = f.fillet || f.chamfer || 0;
-  if (f.shape === "box") {
-    if (!f.width || !f.depth || f.radius || f.points) invalid("Box requires width and depth, without radius or points.");
-    else if (2 * bevel >= Math.min(f.width, f.depth)) invalid("Corner treatment is too large for this box.");
-  } else if (f.shape === "cylinder") {
-    if (!f.radius || f.width || f.depth || f.points) invalid("Cylinder requires radius, without width, depth or points.");
-    else if (f.height && bevel >= Math.min(f.radius, f.height / 2)) invalid("Rim treatment is too large for this cylinder.");
-  } else if (!f.points || f.width || f.depth || f.radius) {
-    invalid("Profiles require points, without width, depth or radius.");
-  } else if (f.shape === "loft" && !f.topPoints) {
-    invalid("Loft requires topPoints.");
-  } else if (f.shape === "revolve") {
-    if (f.height !== undefined) invalid("Revolve gets its height from point coordinates.");
-    if (f.points.some(([r]) => r < 0)) invalid("Revolve point radii must be nonnegative.");
+  switch (f.shape) {
+    case "box":
+      if (2 * bevel >= Math.min(f.width!, f.depth!)) invalid("Corner treatment is too large for this box.");
+      break;
+    case "cylinder":
+      if (bevel >= Math.min(f.radius!, f.height! / 2)) invalid("Rim treatment is too large for this cylinder.");
+      break;
+    case "revolve":
+      if (f.points!.some(([r]) => r < 0)) invalid("Revolve point radii must be nonnegative.");
+      break;
+    case "shell":
+      if (f.op !== "cut" || [f.x, f.y, f.z, f.angle, f.axis, f.attachedTo].some(v => v !== undefined))
+        invalid("Shell must cut the current body without a transform.");
+      break;
+    case "sweep":
+      if (f.path!.some((p, i, path) => i && p.every((v, axis) => v === path[i-1]![axis])))
+        invalid("A sweep needs distinct adjacent points.");
+      break;
+    case "thread":
+      if (f.pitch! >= f.radius! || f.height! < 2 * f.pitch! || f.height! > 30 * f.pitch!)
+        invalid("Use a thread pitch below the major radius and a height of 2–30 pitches.");
+      break;
+    case "hinge":
+      if (!f.holeRadius || f.holeRadius >= f.radius! || f.thickness! >= 2 * f.radius!)
+        invalid("Hinge needs a bore and leaf thickness smaller than its barrel diameter.");
+      break;
+    case "snap":
+      if (f.thickness! * 2 >= f.height!) invalid("Snap barb needs more beam height.");
+      break;
+    case "gear":
+      if (f.holeRadius! >= f.module! * (f.teeth! - 2.5) / 2 || f.module! * (f.teeth! + 2) > 5000)
+        invalid("Gear bore must fit the root circle and outside diameter must be at most 5000 mm.");
+      break;
+    case "fastener":
+      if (f.headRadius! * Math.cos(Math.PI / 6) <= f.radius!) invalid("Enlarge hex head to cover shaft.");
   }
 });
 export type CadFeature = z.infer<typeof cadFeatureSchema>;
@@ -107,16 +159,55 @@ export const cadCaseSchema = z.strictObject({
   posts: z.array(z.strictObject({
     x: cadCoordinate, y: cadCoordinate, radius: length, holeRadius: trim,
   }).refine(p => p.holeRadius < p.radius, "Post hole must be smaller than its outer radius.")).max(64),
-  openings: z.array(cadFeatureSchema.refine(f => f.op === "cut", "An opening must be a cut.")).max(128),
+  openings: z.array(cadFeatureSchema.refine(f => f.op === "cut" && f.shape !== "shell", "An opening must be a solid cut.")).max(128),
+  lip: z.strictObject({ width: length, height: length, gap: trim }).optional(),
+  retention: z.array(z.strictObject({
+    x: cadCoordinate, y: cadCoordinate, radius: length, holeRadius: length, clearanceRadius: length,
+  }).refine(b => b.holeRadius < b.clearanceRadius && b.clearanceRadius < b.radius,
+    "Lid clearance radius must be between the pilot hole and boss radii.")).max(32).optional(),
 });
 export type CadCase = z.infer<typeof cadCaseSchema>;
 
+export const cadProbeSchema = z.strictObject({
+  id: objectId,
+  kind: z.enum(["connector", "tool", "sightline", "button", "assembly", "disassembly"]),
+  ...offset, ...attachment,
+  axis: z.enum(["x", "y", "z"]).optional(),
+  distance: cadCoordinate.refine(n => Math.abs(n) >= 0.01, "Use at least 0.01 mm of signed travel.")
+    .describe("Signed travel along axis in mm. Choose a circular radius, a rectangular width/depth pair or movingId."),
+  width: length.optional(), depth: length.optional(), radius: length.optional(),
+  clearance: trim.optional().describe("Minimum distance to bystanders. Defaults to zero and permits touching."),
+  ignore: z.array(objectId).max(128).optional(),
+  movingId: objectId.optional().describe("Move this assembly solid along distance from its installed position."),
+  reachId: objectId.optional().describe("Require the tip or translated solid to reach this body without penetration."),
+  reachTolerance: trim.optional(),
+}).superRefine((p, ctx) => {
+  const invalid = (message: string) => ctx.addIssue({ code: "custom", message });
+  if (p.anchor && !p.attachedTo) invalid("An anchor requires attachedTo.");
+  if (p.reachTolerance !== undefined && !p.reachId) invalid("Specify reachId for reachTolerance.");
+  if (p.reachId && (p.reachId === p.movingId || p.reachId === p.attachedTo || p.ignore?.includes(p.reachId)))
+    invalid("Reach target must be separate from the moving body, attachment and ignored bodies.");
+  if (p.movingId) {
+    if ([p.attachedTo, p.x, p.y, p.z, p.radius, p.width, p.depth].some(v => v !== undefined))
+      invalid("Motion starts at movingId's assembly pose. Specify just axis, angle and travel.");
+  } else if (p.radius ? (p.width || p.depth) : (!p.width || !p.depth)) {
+    invalid("Choose radius, a width/depth pair, or movingId.");
+  }
+});
+export type CadProbe = z.infer<typeof cadProbeSchema>;
+
 export const cadDesignSchema = z.strictObject({
+  probes: z.array(cadProbeSchema).max(48).optional(),
   layout: cadLayoutSchema, bodies: z.array(cadBodySchema).max(128), enclosure: cadCaseSchema.optional(),
-}).superRefine(({ bodies, layout: { board }, enclosure }, ctx) => {
+}).superRefine(({ bodies, layout: { board }, enclosure, probes }, ctx) => {
+  if (probes && new Set(probes.map(p => p.id)).size !== probes.length)
+    ctx.addIssue({ code: "custom", path: ["probes"], message: "Probe IDs must be unique." });
   if (new Set(bodies.map(b => b.id)).size !== bodies.length)
     ctx.addIssue({ code: "custom", path: ["bodies"], message: "CAD body IDs must be unique." });
   if (!enclosure) return;
+  const lip = enclosure.lip;
+  if (lip && (lip.height >= board.caseHeight || 2 * (lip.width + lip.gap) >= Math.min(board.caseWidth, board.caseDepth)))
+    ctx.addIssue({ code: "custom", path: ["enclosure", "lip"], message: "Lip does not fit inside this case." });
   if (enclosure.posts.length && !board.standoff)
     ctx.addIssue({ code: "custom", path: ["enclosure", "posts"], message: "Posts require space under the board." });
   if (enclosure.cornerRadius >= Math.min(board.caseWidth, board.caseDepth) / 2 + enclosure.wall)
@@ -128,6 +219,7 @@ export interface CadAssembly {
   board: BoardSettings;
   bodies: CadResolvedBody[];
   enclosure?: CadCase;
+  probes?: CadProbe[];
 }
 
 type Pose = Pick<CadBody, "x" | "y" | "z" | "angle">;
@@ -173,7 +265,7 @@ const customId = /^[A-Za-z0-9_-]{1,80}$/;
  * local poses and constraints so a parent move also moves descendants and cuts.
  */
 export function resolveCadAssembly(computed: ComputedDiagram, design: CadDesign): CadAssembly {
-  const { layout, bodies, enclosure } = cadDesignSchema.parse(design);
+  const { layout, bodies, enclosure, probes } = cadDesignSchema.parse(design);
   const parts = placeParts(computed, layout);
   const components = new Map(parts.map(p => [p.id, p]));
   const explicit = new Map(bodies.map(b => [b.id, b]));
@@ -222,5 +314,11 @@ export function resolveCadAssembly(computed: ComputedDiagram, design: CadDesign)
         attachedTo ? { ...cut, ...compose(parentPose(attachedTo, anchor), cut) } : cut),
     };
   }
+  if (probes) assembled.probes = probes.map(p => {
+    for (const target of [...(p.ignore ?? []), ...(p.movingId ? [p.movingId] : []), ...(p.reachId ? [p.reachId] : [])])
+      if (!resolved.has(target) && target !== "perfboard" && !(enclosure && reserved.has(target)))
+        throw Error("Missing probe target " + target + " in " + p.id);
+    return p.attachedTo ? { ...p, ...compose(parentPose(p.attachedTo, p.anchor), p) } : p;
+  });
   return assembled;
 }

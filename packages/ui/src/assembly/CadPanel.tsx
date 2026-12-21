@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import type { CadItem } from "./cad.js";
 import type { useCadAssembly, useCadMeshes } from "./useCadAssembly.js";
 import type { Layout } from "./layout.js";
+import { PrintReview, ProjectBackup } from "./PrintReview.js";
 import { IconDownload } from "../components/Icons.js";
 
 interface Props {
@@ -27,6 +28,7 @@ export function CadPanel({ server, preview, items, layout, useLayout, hidden, on
       <p role="status">Loading the CAD assembly…</p>}
   </>;
   const { revision, design, stale } = snapshot;
+  const loadingMeshes = !failed && !!snapshot.preview && !stale && !preview.meshes && !preview.error;
   const report = stale ? undefined : snapshot.preview?.report;
   const issues = report?.issues ?? [];
   const warnings = issues.filter(i => i.severity !== "info");
@@ -70,6 +72,7 @@ export function CadPanel({ server, preview, items, layout, useLayout, hidden, on
       onClick={() => run({ action: "preview", expectedRevision: revision })}>
       {busy === "preview" ? "Building solids…" : snapshot.preview || stale ? "Rebuild preview" : "Build preview"}
     </button>
+    <PrintReview server={server} key={revision} />
     {report && <>
       <h3>Geometry checks <small>{counts("error")} · {counts("warning")}</small></h3>
       {!issues.length && <p>{report.valid ? "No issues reported for these models." : "Review the model before printing."}</p>}
@@ -111,6 +114,7 @@ export function CadPanel({ server, preview, items, layout, useLayout, hidden, on
     </div>}
     {group("Printable parts", printable)}
     {group("Reference components", references)}
+    <ProjectBackup server={server} loadingMeshes={loadingMeshes} key={"backup-" + revision} />
     <h3>Layout exchange</h3>
     <p>Copying a layout transfers the board dimensions and component settings. Shared CAD bodies stay on the server.</p>
     <div class="jb-assembly-files">
@@ -120,7 +124,7 @@ export function CadPanel({ server, preview, items, layout, useLayout, hidden, on
     {confirm === revision && <>
       <p>Replace the shared layout with your browser layout? This clears the preview and exports.</p>
       <div class="jb-assembly-files">
-        <button disabled={!!busy} onClick={() => {
+        <button disabled={!!busy || loadingMeshes} onClick={() => {
           setConfirm(undefined);
           void run({ action: "saveLayout", expectedRevision: revision, layout });
         }}>Replace shared layout</button>

@@ -50,7 +50,9 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
       });
       if (stopped || signal.aborted) throw new Error("MCP bridge stopped");
       if (!hostConnected) throw new Error("MCP host is not connected. Try reconnecting.");
-      return app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+      const options = name === "manage_cad_assembly" && (args.action === "workflow" || args.action === "preview")
+        ? { timeout: args.action === "workflow" ? 420000 : 120000 } : undefined;
+      return app.callServerTool({ name, arguments: args }, options) as Promise<Reply>;
     })();
     if (!name.startsWith("get_") && name !== "list_saved_circuits") return request;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,7 +102,7 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     async cad(diagramId, request) {
       const args = { diagramId, ...request };
       const result = app ? dataOf(await call("manage_cad_assembly", args))
-        : await http("/api/cad", args, request.action === "preview" ? 120000 : 15000);
+        : await http("/api/cad", args, request.action === "workflow" ? 420000 : request.action === "preview" ? 120000 : 15000);
       if (result.error) throw new Error(result.error);
       return result;
     },

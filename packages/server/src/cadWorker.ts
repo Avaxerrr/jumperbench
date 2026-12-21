@@ -4,9 +4,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const script = fileURLToPath(new URL("../cad/worker.py", import.meta.url));
+type WorkerName = "worker" | "manufacturing" | "engineering" | "reconstruct";
 const limit = 32 * 1024 * 1024;
-const binaryExtensions = new Set([".stl", ".step", ".3mf"]);
+const binaryExtensions = new Set([".stl", ".step", ".3mf", ".png", ".zip"]);
 export type CadFile = { id: string; token: string; file: string };
 export const sha = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
 
@@ -40,7 +40,8 @@ export function artifactPath(root: string, file: CadFile) {
 }
 
 let running = 0;
-function invoke(cwd: string, request: object) {
+export function invokeCadWorker(cwd: string, request: object, worker: WorkerName) {
+  const script = fileURLToPath(new URL("../cad/" + worker + ".py", import.meta.url));
   const python = process.env.JUMPERBENCH_CAD_PYTHON || (process.platform === "win32" ? "python" : "python3");
   return new Promise<string>((resolve, reject) => {
     const child = execFile(python, ["-I", "-B", script], {
@@ -59,14 +60,14 @@ function invoke(cwd: string, request: object) {
 
 /** The worker accepts only validated design data. It runs in a new output directory
  * and cannot receive a script, command, environment or output path from the client. */
-export async function runCad(root: string, request: object) {
+export async function runCad(root: string, request: object, worker: WorkerName = "worker") {
   if (running >= 2) throw Error("CAD workers are busy. Retry after the current operation finishes.");
   running++;
   let cwd: string | undefined;
   try {
     await fs.mkdir(root, { recursive: true });
     cwd = await fs.mkdtemp(path.join(root, "job-"));
-    const report: Record<string, unknown> = JSON.parse(await invoke(cwd, request));
+    const report: Record<string, unknown> = JSON.parse(await invokeCadWorker(cwd, request, worker));
     if (report.error) throw Error(String(report.error));
     const files: CadFile[] = [];
     let image: { data: string; mimeType: string } | undefined;

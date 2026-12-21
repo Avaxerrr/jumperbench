@@ -12,6 +12,9 @@ records maintained in this repository.
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
 | [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |
 | [Agent CAD](agent-cad.md) | Mechanical assemblies, STEP references, parametric parts, fit checks and manufacturing files. |
+| [Component references](cad-references.md) | Identify hardware, compare dimensions and reuse STEP or photo references. |
+| [Mechanical modeling](cad-modeling.md) | Shape parts, add closures, check access and exchange meshes with Blender. |
+| [Print review](cad-manufacturing.md) | Check orientation, inspect layers and run local PrusaSlicer. |
 | [3D perfboard](perfboard-3d.md) | Arrange components, measure the assembly, check enclosure clearance and export to Blender. |
 | [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
 | [Electrical power profiles](electrical-power-profiles.md) | Custom/stock supply-load profiles, DC model assumptions, converter accounting, provenance and validation limits. |
