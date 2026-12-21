@@ -31,8 +31,10 @@ import {
 } from "./Icons.js";
 import { PartInspectorPanel } from "./PartInspectorPanel.js";
 import { APP_VERSION } from "../version.js";
+import { SoftwareUpdates, type useSoftwareUpdates } from "./SoftwareUpdates.js";
 
 interface WireChecklistProps {
+  updates?: ReturnType<typeof useSoftwareUpdates>;
   computed: ComputedDiagram;
   orderedWires?: RoutedWire[];
   wireGroups?: BuildWireGroup[];
@@ -98,6 +100,7 @@ interface WireChecklistProps {
 }
 
 export function WireChecklist({
+  updates,
   computed,
   orderedWires,
   wireGroups,
@@ -503,9 +506,8 @@ export function WireChecklist({
         </div>
       )}
 
-      {/* Non-intrusive Developer Attribution Footer */}
       <footer class="jb-sidebar-footer">
-        <span>JumperBench v{APP_VERSION}</span>
+        <span>JumperBench v{updates?.status?.running ?? APP_VERSION}</span>
         <a
           href="https://github.com/Avaxerrr/jumperbench"
           target="_blank"
@@ -516,6 +518,7 @@ export function WireChecklist({
           <IconGithub size={13} />
           <span>Avaxerrr</span>
         </a>
+        {updates && <SoftwareUpdates {...updates} />}
       </footer>
     </aside>
   );

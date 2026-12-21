@@ -22,6 +22,7 @@ import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
 import { ViewerStatus } from "./components/ViewerStatus.js";
+import { useSoftwareUpdates } from "./components/SoftwareUpdates.js";
 import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
 import { CanvasGroupModal } from "./components/CanvasGroupModal.js";
 import { IconCheck } from "./components/Icons.js";
@@ -176,6 +177,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     deleteLibraryItem,
     importLibraryJson,
   } = useDiagramState({ initialSidebarOpen });
+  const updates = useSoftwareUpdates(bridge.software, checklistOpen);
 
   const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
     currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });
@@ -577,6 +579,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
 
         {checklistOpen && (
           <WireChecklist
+            updates={updates}
             computed={computed}
             orderedWires={buildOrderedWires}
             wireGroups={buildGroups}

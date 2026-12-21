@@ -267,6 +267,7 @@
 /* Understated Sidebar Developer Attribution Footer */
 .jb-sidebar-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -277,6 +278,28 @@
   color: var(--jb-text-subtle);
   flex-shrink: 0;
 }
+
+.jb-software {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: min(35vh, 300px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--jb-text);
+  line-height: 1.45;
+}
+.jb-software > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.jb-software-controls { justify-content: space-between; align-items: center; }
+.jb-software .jb-btn { font-size: 11px; padding: 4px 7px; white-space: normal; }
+.jb-software label { display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--jb-text-muted); }
+.jb-software input { margin: 0; accent-color: var(--jb-accent); }
+.jb-software p { margin: 0; }
+.jb-software small { font-size: 10px; color: var(--jb-text-muted); }
+.jb-software summary { cursor: pointer; color: var(--jb-accent); }
+.jb-release-notes { white-space: pre-wrap; max-height: 120px; overflow: auto; padding: 8px; background: var(--jb-surface-alt); }
 
 .jb-dev-link {
   display: inline-flex;
@@ -1341,7 +1364,8 @@
     bottom: 0;
     width: 296px;
     max-width: 85vw;
-    z-index: 25;
+    /* Keep the mobile sidebar above the canvas recovery button. */
+    z-index: 27;
     box-shadow: var(--jb-shadow-lg);
   }
 }

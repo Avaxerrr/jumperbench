@@ -54,17 +54,19 @@ manual switch to receive managed updates.
 
 ## Check and install
 
-Open the version near the top of the workbench. **Check for updates** asks
-the server for the latest published stable GitHub release. Managed installs
-check automatically when a viewer is open and the last successful check is
-at least a day old. Turn off **Check GitHub daily** to check manually.
+Open the right sidebar and find **Check for updates** under the JumperBench
+version and GitHub link. This checks GitHub for the latest stable release.
+The UI build menu at the top handles local viewer refresh and reconnection.
+Managed installs check automatically when a viewer is open and the last successful check is
+at least a day old. Turn off **Check daily** to check manually.
 Automatic checks back off after network errors. The request uses the server's
 internet connection and sends no circuits, files, models or prompts to GitHub.
 Standalone HTML has no server update controls.
 
-Read the notes and choose **Install update** and **Confirm install**, or
+For a managed installation, read the notes and choose **Install update** and **Confirm install**, or
 choose **Remind tomorrow** or **Skip this version**. A manual check can
-show a skipped version again. Save your work, restart the MCP process in
+show a skipped version again. After confirmation, JumperBench downloads
+and verifies the release automatically. Once it's ready, save your work, restart the MCP process in
 your host and reopen the viewer. **Refresh this view** only loads the
 viewer from the running server.
 

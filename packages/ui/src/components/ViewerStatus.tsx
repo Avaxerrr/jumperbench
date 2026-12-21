@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JumperBenchBridge, ViewerRelease, SyncStatus } from "../bridge/types.js";
 import { APP_VERSION, UI_BUILD } from "../version.js";
-import { SoftwareUpdates } from "./SoftwareUpdates.js";
 
 export const loadedViewer = {
   build: UI_BUILD,
@@ -11,7 +10,6 @@ export const loadedViewer = {
 export function ViewerStatus({ bridge, syncStatus }: { bridge: JumperBenchBridge; syncStatus: SyncStatus }) {
   const [release, setRelease] = useState<ViewerRelease | null>(null);
   const [message, setMessage] = useState("");
-  const [badge, setBadge] = useState("");
   const [busy, setBusy] = useState(false);
   const checking = useRef(false);
   const alive = useRef(true);
@@ -39,9 +37,8 @@ export function ViewerStatus({ bridge, syncStatus }: { bridge: JumperBenchBridge
     finally { if (alive.current) setBusy(false); }
   };
   return <details class="jb-viewer-status">
-    <summary title={`Loaded UI build ${loadedViewer.build}`}>UI {loadedViewer.version} · {loadedViewer.build.slice(0, 7)}{badge ? " · " + badge : updated ? " · Refresh available" : ""}</summary>
+    <summary title={`Loaded UI build ${loadedViewer.build}`}>UI {loadedViewer.version} · {loadedViewer.build.slice(0, 7)}{updated ? " · Refresh available" : ""}</summary>
     <div class="jb-viewer-status-popover">
-      {bridge.software && <SoftwareUpdates request={bridge.software} onBadge={setBadge} />}
       <strong>Viewer</strong>
       <p>Loaded: {loadedViewer.version} · <code>{loadedViewer.build}</code></p>
       {release && <p>Server UI: {release.version} · <code>{release.build}</code></p>}
