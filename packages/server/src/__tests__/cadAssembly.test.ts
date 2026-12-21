@@ -5,6 +5,7 @@ import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { printerSettings } from "@jumperbench/core";
 import { CadAssemblyService } from "../cadAssembly.js";
 import { createJumperBenchMcpServer } from "../mcpServer.js";
 import { DiagramStateStore } from "../store.js";
@@ -30,6 +31,76 @@ async function setup() {
 }
 
 describe("saved mechanical assemblies", () => {
+  it("shares named printer profiles across circuits without changing either design", async () => {
+    const { call, store, dataDir, before } = await setup();
+    await store.openDiagram({ ...spec, id: "second" });
+    const another = new CadAssemblyService(new DiagramStateStore(dataDir));
+    const request = (printer: object) => call("profiles", { printer });
+    const other = (printer: object) => another.request({ action: "profiles", diagramId: "second", printer });
+    expect(await request({ op: "list" })).toMatchObject({ version: 0, defaultId: "generic",
+      profiles: expect.arrayContaining([expect.objectContaining({ id: "a1-mini",
+        settings: expect.objectContaining({ bed: [180,180,180] }) })]) });
+    const { selectedId: id } = await request({ op: "duplicate", id: "a1", name: "Office", expectedVersion: 0 });
+    const settings = printerSettings({ bed: [210,215,195], preset: "petg", shrinkage: 0.73 });
+    await other({ op: "save", id, name: "Office PETG", settings, expectedVersion: 1 });
+    await request({ op: "default", id, expectedVersion: 2 });
+    const { file } = await other({ op: "export", id });
+    expect(file).toEqual({ format: "jumperbench-printer-1", name: "Office PETG", settings });
+    await expect(request({ op: "import", file, expectedVersion: 3 })).rejects.toThrow("already in use");
+    const imported = await request({ op: "import", name: "Spare", file, expectedVersion: 3 });
+    expect(imported.selectedId).not.toBe(id);
+    expect(await other({ op: "delete", id, expectedVersion: 4 })).toMatchObject({ defaultId: "generic", version: 5 });
+    expect(await request({ op: "export", id: imported.selectedId })).toMatchObject({ file: { settings } });
+    expect(await call("poll")).toMatchObject({ revision: 0, canUndo: false });
+    expect(await store.getSnapshot(diagramId)).toEqual(before);
+    expect(await another.request({ action: "poll", diagramId: "second" })).toMatchObject({ revision: 0 });
+  });
+
+  it("keeps built-ins immutable, rejects invalid files and serializes concurrent library writes", async () => {
+    const { call, dataDir } = await setup();
+    const second = new CadAssemblyService(new DiagramStateStore(dataDir));
+    const settings = printerSettings();
+    for (const command of [
+      { op: "delete", id: "generic" }, { op: "save", id: "a1", name: "A", settings },
+      { op: "save", name: "Small", settings: { ...settings, bed: [1,2,3] } },
+      { op: "save", name: "Bad layer", settings: { ...settings, layerHeight: 0.6 } },
+      { op: "default", id: "missing" },
+      { op: "import", file: { format: "jumperbench-printer-1", name: "Bad", settings: { ...settings, scale: 2 } } },
+      { op: "import", file: { format: "other", name: "Bad", settings } },
+    ]) await expect(call("profiles", { printer: { ...command, expectedVersion: 0 } })).rejects.toThrow();
+    const printer = { op: "save", name: "Printer", settings, expectedVersion: 0 };
+    const writes = await Promise.allSettled([call("profiles", { printer }),
+      second.request({ action: "profiles", diagramId, printer: { ...printer, name: "Other" } })]);
+    expect(writes.filter(w => w.status === "fulfilled")).toHaveLength(1);
+    expect(await call("profiles", { printer: { op: "list" } })).toMatchObject({ version: 1 });
+    await expect(call("slice", { profileId: "generic", profileVersion: 0 })).rejects.toThrow("changed");
+    await expect(call("slice", { profileId: "generic", profile: {} })).rejects.toThrow("inline");
+    await expect(call("slice", { profileId: "unknown" })).rejects.toThrow("Unknown printer");
+  });
+
+  it.skipIf(!process.env.JUMPERBENCH_CAD_PYTHON)("changes shrinkage and layer estimates while retaining the same exported solid", async () => {
+    const { call } = await setup();
+    const settings = printerSettings({ engine: "builtin", shrinkage: 0, layerHeight: 0.2 });
+    const { selectedId: id } = await call("profiles", { printer: { op: "save", expectedVersion: 0, name: "Test", settings } });
+    await call("profiles", { printer: { op: "default", expectedVersion: 1, id } });
+    const first = await call("workflow", { expectedRevision: 0, patch: { upsert: [spacer] } });
+    expect(first.review).toMatchObject({ printer: { name: "Test", id }, settings });
+    const changed = { ...settings, shrinkage: 2, layerHeight: 0.1 };
+    await call("profiles", { printer: { op: "save", expectedVersion: 2, id, name: "Changed", settings: changed } });
+    expect((await call("inspect")).review).toEqual(first.review);
+    const second = await call("workflow", { expectedRevision: 1, profileId: id, profileVersion: 3 });
+    const stl = (r: typeof first) => (r.exports as {file: string; token: string}[]).find(f => f.file.endsWith(".stl"))!.token;
+    const part = (r: typeof first) => (r.review as { manufacturing: { parts: { predictedSize: number[]; layers: number }[] } }).manufacturing.parts[0]!;
+    expect(stl(second)).toBe(stl(first));
+    expect(second.design).toEqual(first.design);
+    expect(part(second).layers).toBeGreaterThan(part(first).layers);
+    expect(part(second).predictedSize[0]).toBeLessThan(part(first).predictedSize[0]!);
+    expect(second.review).toMatchObject({ printer: { name: "Changed", id }, settings: changed });
+    await call("profiles", { printer: { op: "delete", expectedVersion: 3, id } });
+    expect((await call("inspect")).review).toEqual(second.review);
+    expect(await call("undo", { expectedRevision: 2 })).toMatchObject({ design: { bodies: [] } });
+  }, 150_000);
+
   it("restores CAD history only to the matching circuit and detects damaged backups", async () => {
     const { call, store, before } = await setup();
     await call("edit", { expectedRevision: 0, patch: { upsert: [spacer] } });
@@ -135,6 +206,10 @@ describe("saved mechanical assemblies", () => {
     cleanup.push(() => live.stop());
     const post = (args: object, origin = url) => fetch(url + "/api/cad", { method: "POST",
       headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ diagramId, ...args }) });
+    expect((await run("profiles", { printer: { op: "default", id: "mk4s", expectedVersion: 0 } })).structuredContent)
+      .toMatchObject({ version: 1, defaultId: "mk4s" });
+    expect(await (await post({ action: "profiles", printer: { op: "list" } })).json())
+      .toMatchObject({ version: 1, defaultId: "mk4s" });
     const result = await (await post({ action: "inspect" })).json();
     expect(result.design.bodies).toEqual([spacer]);
     const reads = await Promise.all(Array.from({ length: 24 }, () => post({ action: "poll" })));

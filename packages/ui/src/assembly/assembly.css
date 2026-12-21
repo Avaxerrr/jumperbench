@@ -142,6 +142,16 @@
 .jb-print-review summary, .jb-cad-access summary { cursor:pointer; font-size:12px; }
 .jb-print-review .jb-measures { margin-top:10px; }
 .jb-print-review p, .jb-cad-access p { margin:6px 0; overflow-wrap:anywhere; }
+.jb-printer { border:0; border-bottom:1px solid var(--jb-border); min-width:0; padding:0 0 8px; margin:12px 0; }
+.jb-printer .jb-assembly-files { margin-top:8px; }
+.jb-printer .jb-assembly-files button, .jb-printer .jb-assembly-files label { font-size:11px; padding:6px 7px; }
+.jb-printer-edit { margin:10px 0; border-block:1px solid var(--jb-border); padding-bottom:10px; }
+.jb-printer .jb-printer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.jb-printer .jb-assembly-check { line-height:1.3; margin:0; align-self:end; }
+.jb-printer-run { display:grid; grid-template-columns:72px 1fr; gap:8px; align-items:end; margin-top:8px; }
+.jb-printer .jb-loss-warning { color:var(--jb-accent-text); }
+.jb-printer-dims { display:grid; grid-template-columns:auto 1fr; gap:5px; font-size:11px; margin:10px 0; }
+.jb-printer-dims strong { font-weight:550; text-align:right; }
 .jb-print-totals { display:flex; justify-content:space-between; align-items:baseline; gap:6px; flex-wrap:wrap; }
 .jb-print-totals strong { font:600 15px var(--jb-mono); }
 .jb-print-totals span { color:var(--jb-text-muted); font-size:11px; }

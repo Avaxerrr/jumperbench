@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { z } from "zod";
 import {
   cadDesignSchema, resolveCadAssembly, type CadAssembly, type CadDesign, type CadFeature,
-  type ComputedDiagram,
+  type ComputedDiagram, type PrinterSettings,
 } from "@jumperbench/core";
 import { artifactPath, atomicWrite, runCad, sha, type CadFile } from "./cadWorker.js";
 import { packageCad } from "./cadTransfer.js";
@@ -14,16 +14,6 @@ type RecordBody = { id: string; role: string; volume: number; bounds: Bounds };
 type Geometry = Report & { bodies: RecordBody[]; valid: boolean; issues: Issue[];
   probes?: { id: string; clear: boolean; obstructions: { id: string }[] }[] };
 const axis = z.enum(["+x", "-x", "+y", "-y", "+z", "-z"]);
-const dimension = z.number().min(10).max(2000);
-export const printerSchema = z.strictObject({
-  preset: z.enum(["pla","petg","abs"]), engine: z.enum(["auto","builtin","prusa"]),
-  orientation: z.union([axis, z.literal("auto")]), bed: z.tuple([dimension, dimension, dimension]),
-  nozzle: z.number().min(0.1).max(2), layerHeight: z.number().min(0.03).max(1),
-  filamentDiameter: z.number().min(1).max(4), density: z.number().min(0.1).max(10),
-  shrinkage: z.number().min(0).max(10), tolerance: z.number().min(0).max(10),
-  infill: z.number().min(0).max(100), speed: z.number().min(1).max(500),
-  overhangAngle: z.number().min(0).max(89), supports: z.boolean(), perimeters: z.int().min(1).max(20),
-}).partial().refine(p => (p.layerHeight ?? 0.2) <= (p.nozzle ?? 0.4) * 0.8, "Layer height exceeds 80% of nozzle diameter.");
 export const loadSchema = z.strictObject({
   fixed: axis, loaded: axis, youngMPa: z.number().min(0.001).max(1000000),
   poisson: z.number().min(-0.95).max(0.49), meshMm: z.number().min(0.1).max(1000),
@@ -39,12 +29,13 @@ export const correctionsSchema = z.strictObject({
     .refine(v => v.spacing > v.width && v.length > v.width, "Vent slots must be separated and longer than wide.").optional(),
 });
 export type CadRun = {
-  ids?: string[]; profile?: z.infer<typeof printerSchema>; layer?: number;
+  ids?: string[]; profile: PrinterSettings; printer: {id?: string; name: string}; layer?: number;
   minWall?: number; clearance?: number; corrections?: z.infer<typeof correctionsSchema>;
 };
 export interface Review {
   status: "blocked" | "review" | "checked";
   changes: string[]; reasons: string[]; minWall: number; clearance: number;
+  printer: CadRun["printer"]; settings: PrinterSettings;
   manufacturing?: Report; images: CadFile[]; independent?: Report; bundle?: CadFile;
 }
 
@@ -133,7 +124,7 @@ async function checkMeshes(root: string, files: CadFile[], geometry: Geometry, o
         p.size.some((n,i) => Math.abs(n - body.bounds.size[i]!) > Math.max(0.1, n * 0.005)))
       throw Error("Independent STL size or volume check failed for " + p.id);
   }
-  const result = await runCad(root, { parts, profile: opts.profile ?? {}, layer: opts.layer }, "manufacturing");
+  const result = await runCad(root, { parts, profile: opts.profile, layer: opts.layer }, "manufacturing");
   return { ...result, independent: audit };
 }
 
@@ -144,7 +135,7 @@ export async function sliceCad(root: string, request: CadAssembly & { assets: Re
   if (!result.files.length) return { geometry, valid: false, reason: "Geometry errors blocked slicing." };
   const { report, independent, files } = await checkMeshes(root, result.files, geometry, opts);
   const data = files[0] ? await fs.readFile(artifactPath(root, files[0])) : undefined;
-  return { geometry, manufacturing: report, independent, valid: geometry.valid && report.valid === true,
+  return { geometry, printer: opts.printer, manufacturing: report, independent, valid: geometry.valid && report.valid === true,
     ...(data && { image: { mimeType: "image/png", data: data.toString("base64") } }) };
 }
 
@@ -187,7 +178,8 @@ export async function reviewCad(root: string, diagram: ComputedDiagram, initial:
   if (design.enclosure && !design.enclosure.retention?.length)
     reasons.push("No lid fasteners specified. Confirm closure and assembly.");
   if (design.enclosure && !design.probes?.length) reasons.push("No functional checks specified for the case.");
-  const review: Review = { status: "blocked", reasons, changes, minWall, clearance, images: [] };
+  const review: Review = { status: "blocked", reasons, changes, minWall, clearance, images: [],
+    printer: opts.printer, settings: opts.profile };
   const printables = geometry.bodies.filter(b => b.role === "printable").map(b => b.id);
   const ids = opts.ids ?? printables;
   if (ids.some(id => !printables.includes(id))) throw Error("Select printable body IDs for the manufacturing review.");

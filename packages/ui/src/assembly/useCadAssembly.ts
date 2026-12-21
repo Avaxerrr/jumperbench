@@ -1,3 +1,4 @@
+import type { PrinterCommand } from "@jumperbench/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { decodeFile, readStl, type CadItem, type CadMesh, type CadRequest, type CadSnapshot, type CadTransport } from "./cad.js";
 import type { Model, Part } from "./layout.js";
@@ -46,7 +47,7 @@ export function useCadAssembly(api: CadTransport | undefined, diagramId: string,
     return () => { cancelled = true; clearTimeout(timer); };
   }, [api, diagramId, snapshot, reload]);
 
-  async function run(request: Exclude<CadRequest, { action: "poll" | "inspect" }>, filename?: string) {
+  async function run(request: Exclude<CadRequest, { action: "poll" | "inspect" | "profiles" }>, filename?: string) {
     if (!api || updating.current) return;
     updating.current = true;
     setBusy(request.action);
@@ -72,12 +73,16 @@ export function useCadAssembly(api: CadTransport | undefined, diagramId: string,
       setReload(value => value + 1);
     }
   }
+  async function profiles(printer: PrinterCommand) {
+    if (!api) throw Error("CAD server unavailable");
+    return api(diagramId, { action: "profiles", printer });
+  }
   async function image(token: string) {
     if (!api) throw Error("CAD server unavailable");
     const value = await api(diagramId, { action: "mesh", token });
     return "data:image/png;base64," + value.base64;
   }
-  return { snapshot, busy, error: syncError || error, run, image,
+  return { snapshot, busy, error: syncError || error, run, image, profiles,
     refresh: () => { setSnapshot(undefined); setError(""); setSyncError(""); setReload(v => v + 1); } };
 }
 

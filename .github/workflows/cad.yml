@@ -17,6 +17,7 @@ on:
       - packages/server/src/mcpServer.ts
       - packages/server/src/liveServer.ts
       - packages/core/src/cad*.ts
+      - packages/core/src/printerProfiles.ts
       - packages/core/src/assemblyLayout.ts
       - packages/core/src/__tests__/cad*.ts
       - packages/ui/src/assembly/**

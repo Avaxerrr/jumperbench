@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeDiagram, defaultLayout, normalizeWiringSpec } from "@jumperbench/core";
+import { printerSettings, computeDiagram, defaultLayout, normalizeWiringSpec } from "@jumperbench/core";
 import { AssemblyViewer } from "../AssemblyViewer.js";
 import { readStl, type CadRequest, type CadSnapshot, type CadTransport } from "../cad.js";
 import type { SceneData } from "../viewer.js";
@@ -54,6 +54,31 @@ afterEach(() => {
 });
 
 describe("CAD preview", () => {
+  it("reviews with a versioned printer or explicit settings while keeping CAD edits separate", async () => {
+    const settings = printerSettings();
+    const state = { ...initial, design: { ...initial.design, bodies: [{ role: "printable", id: "lid" }] },
+      preview: { ...initial.preview, report: { bodies: [{ id: "lid", role: "printable", bounds: { size: [301,302,10] } }] } } };
+    const api = vi.fn(async (_id: string, req: CadRequest) => {
+      if (req.action === "profiles") return { version: 4, defaultId: "generic",
+        profiles: [{ id: "generic", name: "Generic FDM", settings, builtin: true }] };
+      if (req.action === "mesh") return { base64: btoa(String.fromCharCode(...triangle())) };
+      return state;
+    });
+    await open(api as CadTransport);
+    expect(root.textContent).toContain("Outside build volume · lid");
+    await click("Run print review");
+    expect(api).toHaveBeenCalledWith("test", { action: "workflow", expectedRevision: 2, profileId: "generic",
+      profileVersion: 4, layer: undefined, minWall: 1, clearance: 0.4 });
+    await click("Edit settings");
+    const material = root.querySelector<HTMLSelectElement>('select[aria-label="Material"]')!;
+    await act(async () => { material.value = "petg"; material.dispatchEvent(new Event("change")); });
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Shrinkage (%)"]')?.value).toBe("0.5");
+    await click("Run print review");
+    expect(api).toHaveBeenCalledWith("test", { action: "workflow", expectedRevision: 2,
+      profile: printerSettings({ preset: "petg" }), layer: undefined, minWall: 1, clearance: 0.4 });
+    expect(api.mock.calls.some(([,r]) => r.action === "saveLayout")).toBe(false);
+  });
+
   it("maps board X/Y/Z millimetres into the viewer and rejects truncated geometry", () => {
     const geometry = readStl(triangle());
     expect(geometry.boundingBox!.min.toArray()).toEqual([1, 3, -5]);
@@ -66,6 +91,7 @@ describe("CAD preview", () => {
     vi.useFakeTimers();
     let state = initial;
     const api = vi.fn(async (_id: string, request: CadRequest) => {
+      if (request.action === "profiles") return { version: 0, defaultId: "generic", profiles: [] };
       if (request.action === "mesh") return { base64: btoa(String.fromCharCode(...triangle())) };
       if (request.action === "poll") return { ...state, hasPreview: !!state.preview };
       return state;
@@ -93,7 +119,7 @@ describe("CAD preview", () => {
   });
 
   it("sends the local layout only after confirmation, targeting the inspected revision", async () => {
-    const api = vi.fn(async (_id: string, req: CadRequest) => ({ ...initial, preview: undefined,
+    const api = vi.fn(async (_id: string, req: CadRequest) => req.action === "profiles" ? { version: 0, defaultId: "generic", profiles: [] } : ({ ...initial, preview: undefined,
       revision: req.action === "saveLayout" ? 3 : 2, hasPreview: false }));
     await open(api as CadTransport);
     await click("CAD");

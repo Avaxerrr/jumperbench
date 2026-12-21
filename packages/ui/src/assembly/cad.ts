@@ -1,4 +1,4 @@
-import type { CadAnchor, CadDesign, Layout } from "@jumperbench/core";
+import type { CadAnchor, CadDesign, Layout, PrinterCommand, PrinterReply, PrinterSettings } from "@jumperbench/core";
 import { Mesh, MeshStandardMaterial } from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 
@@ -11,10 +11,12 @@ export interface CadReview {
   bundle?: CadFile & { file: string };
   minWall: number;
   clearance: number;
+  printer?: { id?: string; name: string };
+  settings?: PrinterSettings;
   manufacturing?: {
-    profile: Record<string, unknown>;
+    profile: PrinterSettings;
     totals: { materialGrams: number; timeMinutes: number };
-    parts: { id: string; engine: string; orientation: string; layerZ: number;
+    parts: { id: string; size: number[]; predictedSize: number[]; fits: boolean; engine: string; orientation: string; layerZ: number;
       layers: number; layer: number; timeMinutes: number; materialGrams: number; turn90?: boolean }[];
     issues: { code: string; message: string; ids: string[]; severity: string }[];
   };
@@ -37,7 +39,8 @@ export interface CadSnapshot extends Omit<CadPoll, "hasPreview"> {
 }
 export type CadRequest =
   | { action: "inspect" | "poll" }
-  | { action: "workflow"; expectedRevision: number; profile: Record<string, unknown>; layer?: number;
+  | { action: "profiles"; printer: PrinterCommand }
+  | { action: "workflow"; expectedRevision: number; profile?: PrinterSettings; profileId?: string; profileVersion?: number; layer?: number;
       minWall: number; clearance: number }
   | { action: "backup" }
   | { action: "restore"; expectedRevision: number; base64: string }
@@ -45,7 +48,7 @@ export type CadRequest =
   | { action: "saveLayout"; expectedRevision: number; layout: Layout }
   | { action: "mesh"; token: string };
 export type CadTransport = <R extends CadRequest>(diagramId: string, request: R) =>
-  Promise<R extends { action: "mesh" | "backup" } ? { base64: string } : R extends { action: "poll" } ? CadPoll : CadSnapshot>;
+  Promise<R extends { action: "profiles" } ? PrinterReply : R extends { action: "mesh" | "backup" } ? { base64: string } : R extends { action: "poll" } ? CadPoll : CadSnapshot>;
 
 export interface CadItem {
   id: string; name: string; reference: boolean; color: string;

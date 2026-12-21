@@ -4,6 +4,78 @@ An agent can inspect an enclosure, compare print orientations and review a
 layer before handing the design to a slicer. The [CAD guide](agent-cad.md)
 covers component references, printable solids and revision handling.
 
+## Choose a printer profile
+
+Open **3D → CAD → Print review**. Before a printable part exists, expand
+**Printer profiles** on the CAD tab. If you haven't chosen a printer, start
+with **Generic FDM**. Pick a profile and use **Edit settings** to change
+the estimates. Changing material resets density and shrinkage to the
+illustrative values below.
+
+| Preset | Nominal width × depth × height (mm) |
+| --- | --- |
+| Generic FDM | 220 × 220 × 250 |
+| [Bambu Lab A1 mini](https://cdn1.bambulab.com/documentation/quick-start-f507128172bdf/Quick%20start%20guide%20-%20A1%20mini-EN.pdf#page=14) | 180 × 180 × 180 |
+| [Bambu Lab A1](https://cdn1.bambulab.com/documentation/quick-start-a75adcb1d5d5e/Quick%20Start%20Guide%20for%20A1.pdf#page=22) | 256 × 256 × 256 |
+| [Original Prusa MK4S](https://www.prusa3d.com/product/original-prusa-mk4s/) | 250 × 210 × 220 |
+
+These presets vary the rectangular build volume only. Other values use
+JumperBench planning defaults. Check the usable area, excluded zones,
+material compatibility, nozzle and settings in your printer's slicer.
+
+- **Duplicate** creates a custom copy. Give each printer and material
+  combination a recognizable name. **Update profile** edits that copy.
+  **Save as new** creates a separate entry with the name you enter.
+- **Set default** selects the starting profile for new reviews across the
+  local server. Existing reviews keep their settings. **Delete** asks for
+  confirmation and resets a deleted default to Generic FDM.
+- **Export** downloads one `.jbprinter.json` file. **Import** validates the
+  settings and adds a separate entry, numbering duplicate names in the viewer.
+  These files contain JumperBench estimates. Keep vendor slicer presets separately.
+- **Run print review** checks the selected settings even if you haven't saved
+  a profile. The viewer estimates size loss and checks the preview bounds
+  as settings change. The full run updates layer images, time, material use,
+  fit and warnings. **Last review settings** retrieves the exact settings
+  used for the saved report, including when its profile was changed or removed.
+
+The profile library lives in `cad/printer-profiles.json` under the local
+server's data directory. It is shared across circuits and separate from
+mechanical history and `.jbcad` files. Changing profiles never rescales the
+CAD model or its exports. Use the printer's slicer to prepare the final job.
+
+## Use profiles with an agent
+
+Call `manage_cad_assembly` with a saved circuit ID.
+
+```json
+{"action":"profiles","diagramId":"my-controller","printer":{"op":"list"}}
+```
+
+The response contains `profiles`, `defaultId` and a library `version`.
+Use that version in `printer.expectedVersion` for writes. The following
+example assumes a fresh library.
+
+```json
+{"action":"profiles","diagramId":"my-controller","printer":{"op":"duplicate","id":"a1-mini","name":"Workshop PLA","expectedVersion":0}}
+```
+
+- Use the returned `selectedId` for subsequent operations. To edit, send
+  `op: "save"` with `id`, `name`, complete `settings` copied from the entry
+  and the latest `expectedVersion`. Omit the ID to create a new profile.
+- Use `op: "default"` or `op: "delete"` with the ID and expected version.
+  Use `op: "export"` with just the ID. To import, send the returned `file`
+  object with `op: "import"`, expected version and an optional unique name.
+  After a conflict, list again and reconcile edits.
+- For a saved profile, supply `profileId` and optionally `profileVersion`
+  on `slice` or `workflow`. The version check prevents applying changes
+  made by another editor since the list was fetched. Omitting both
+  `profileId` and `profile` uses the library default. Inline `profile`
+  settings start from generic defaults and bypass the saved library.
+
+```json
+{"action":"slice","diagramId":"my-controller","ids":["case-base"],"profileId":"a1-mini"}
+```
+
 ## Check one part
 
 Call `manage_cad_assembly` with the saved circuit ID. Resolve geometry and
@@ -79,7 +151,7 @@ its image shows the last available layer.
 
 ## Printer profile
 
-Every profile field is optional. Lengths are in mm. The presets are
+Every inline profile field is optional. Saved profiles contain all fields. Lengths are in mm. The presets are
 illustrative starting values. Replace them with your measured settings.
 
 | Field | Default | Accepted values |

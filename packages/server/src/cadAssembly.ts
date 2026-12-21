@@ -2,21 +2,22 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
-  cadProbeSchema, cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
+  printerSchema, cadProbeSchema, cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
   normalizeWiringSpec, resolveCadAssembly, worldCadAnchors, type CadDesign,
 } from "@jumperbench/core";
 import type { DiagramSnapshot, DiagramStateStore } from "./store.js";
 import { artifactPath, atomicWrite, readStep, runCad, sha, type CadFile } from "./cadWorker.js";
 
 import { backupCad, importStl, readCadBackup } from "./cadTransfer.js";
-import { correctionsSchema, loadSchema, printerSchema, reviewCad, sliceCad, type Review } from "./cadWorkflow.js";
+import { printerCommandSchema, printerProfiles, resolvePrinter } from "./cadProfiles.js";
+import { correctionsSchema, loadSchema, reviewCad, sliceCad, type Review } from "./cadWorkflow.js";
 import { cadReferences, cadReferencesSchema } from "./cadReferences.js";
 
 const key = z.string().min(1).max(256);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const record = z.record(z.string(), z.unknown());
 const actions = ["schema", "inspect", "poll", "edit", "saveLayout", "undo", "redo", "importStep",
-  "preview", "validate", "measure", "render", "export", "mesh", "backup", "restore", "references", "importStl", "stress", "workflow", "slice"] as const;
+  "preview", "validate", "measure", "render", "export", "mesh", "backup", "restore", "references", "importStl", "stress", "workflow", "slice", "profiles"] as const;
 export const cadRequest = z.strictObject({
   action: z.enum(actions), diagramId: key, expectedRevision: z.int().nonnegative().optional(),
   patch: record.optional(), layout: record.optional(), token: digest.optional(),
@@ -25,6 +26,7 @@ export const cadRequest = z.strictObject({
   minWall: z.number().min(0).max(100).optional(), clearance: z.number().min(0).max(100).optional(),
   view: z.enum(["iso", "top", "side", "front"]).optional(),
   reference: record.optional(), load: record.optional(), corrections: record.optional(),
+  printer: record.optional(), profileId: z.string().min(1).max(64).optional(), profileVersion: z.int().nonnegative().optional(),
   profile: record.optional(), layer: z.int().min(1).max(5000).optional(),
   path: z.string().max(1024).optional(), base64: z.string().max(45 * 1024 * 1024).optional(),
 });
@@ -49,6 +51,8 @@ function reference() {
           { op: "cut", shape: "cylinder", radius: 1.7, height: 5, z: -1 }] },
     ] } },
     library: cadReferencesSchema(), profile: z.toJSONSchema(printerSchema), corrections: z.toJSONSchema(correctionsSchema),
+    printer: z.toJSONSchema(printerCommandSchema),
+    profiles: "Use profiles with printer {op:'list'} for presets and custom settings. Set expectedVersion inside printer for writes. Pass profileId with optional profileVersion to workflow or slice, or supply inline profile fields. Omitting both uses the library default. Profile changes never resize parts.",
     workflow: "Run workflow with expectedRevision and optional patch to publish review, slice, image tokens and zip. Named corrections are opt-in. Use slice for one-off layer previews, profile.engine prusa for toolpaths. Manufacturing warnings and estimated inputs need human review. backup returns portable CAD data, restore replaces CAD history from base64 backup. importStl accepts closed millimetre STL as base64 from Blender.",
     load: z.toJSONSchema(loadSchema),
     stress: "Specify one body id via ids and load with fixed and loaded extreme faces, XYZ force in N, element size meshMm, modulus youngMPa and Poisson ratio. Linear-elastic screening only.",
@@ -152,6 +156,7 @@ export class CadAssemblyService {
     const req = cadRequest.parse(input);
     const { action, diagramId } = req;
     if (action === "schema") return reference();
+    if (action === "profiles") return { ...await printerProfiles(this.store, diagramId, req.printer) };
     const root = path.join(this.store.dataDirectory, "cad", sha(diagramId));
     const snap = await this.store.getSnapshot(diagramId);
     if (!snap) throw Error("Open a saved circuit before editing its assembly.");
@@ -230,7 +235,7 @@ export class CadAssemblyService {
     const assets = await assetsFor(root, design);
     if (action === "slice" || action === "workflow") {
       const opts = { ids: req.ids, clearance: req.clearance, minWall: req.minWall, layer: req.layer,
-        profile: printerSchema.optional().parse(req.profile), corrections: correctionsSchema.optional().parse(req.corrections) };
+        ...await resolvePrinter(this.store, diagramId, req), corrections: correctionsSchema.optional().parse(req.corrections) };
       if (action === "slice")
         return { revision: state.revision, trial, ...await sliceCad(root, { ...assembly, assets }, opts) };
       const outcome = await reviewCad(root, diagram, design, assets, opts);

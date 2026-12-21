@@ -28,6 +28,7 @@ export * from "./pinLabels.js";
 export * from "./arrange.js";
 export * from "./assemblyLayout.js";
 export * from "./cadDesign.js";
+export * from "./printerProfiles.js";
 export { cadAccuracySchema, cadAnchorSchema, type CadAccuracy, type CadAnchor, type CadReference } from "./cadReference.js";
 export * from "./router.js";
 export * from "./renderSvg.js";

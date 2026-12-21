@@ -50,7 +50,8 @@ download contains layout settings only.
 
 In **Print review**, expand the notes and check reported errors. Choose a
 part and click the layer image to enlarge it. To inspect a different layer,
-enter a layer number under **Slice settings** and run the review again.
+enter a layer number beside **Run print review**. Choose a [printer profile](cad-manufacturing.md#choose-a-printer-profile)
+or use **Edit settings** to try a different material, nozzle or build volume.
 The viewer rechecks all printable parts and replaces the shared review.
 Download the ZIP for inspection and use **Save backup** for editable CAD data.
 
@@ -78,6 +79,7 @@ including preview and export. On conflict, inspect and reconcile edits before re
 | `references` | [Look up components, acquire vendor drawings, check dimensions and reconstruct calibrated photos](cad-references.md). |
 | `importStl` | Convert one closed STL in mm supplied as `base64` to a faceted STEP asset. See [Blender exchange and modeling](cad-modeling.md). |
 | `stress` | Analyze a single printable body with a distributed static load. |
+| `profiles` | List built-in printers and manage shared custom profiles using `printer.op`. Pass a `profileId` to slice or workflow. |
 | `slice` | Trial [manufacturing check](cad-manufacturing.md) with optional patch and layer image. |
 | `workflow` | Publish the design, preview, access report and eligible manufacturing files in one revision. |
 | `backup`, `restore` | Save a CAD archive or replace the design and mechanical history from its `base64` contents. |
