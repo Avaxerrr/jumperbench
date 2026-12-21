@@ -136,6 +136,28 @@ try {
   await evaluate(`(async()=>{const args={spec:${JSON.stringify(spec)}};const result=await(await fetch('/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'render_wiring_diagram',arguments:args})})).json();if(result.isError)throw Error(JSON.stringify(result));await window.__MCP_HOST_BRIDGE__.sendToolInput({arguments:args});await window.__MCP_HOST_BRIDGE__.sendToolResult(result);return true})()`);
   await until(`[...d.querySelectorAll('header button')].some(b=>b.textContent===${JSON.stringify(spec.title)})`, "interaction fixture");
 
+  phase = "3D layout and keyboard isolation";
+  const beforeLayout = await snapshot();
+  await click(".jb-open-assembly");
+  await until("Boolean(d.querySelector('.jb-assembly'))", "3D layout opens");
+  await click(".jb-assembly-panel nav button:nth-child(2)");
+  await click(".jb-assembly-parts button");
+  const angle = () => dom("return d.querySelector('.jb-assembly-pane h3 button').textContent;");
+  const initialAngle = await angle();
+  await key("r", "KeyR", 82);
+  assert.notEqual(await angle(), initialAngle);
+  await click('.jb-assembly [aria-label="Undo layout change"]');
+  assert.equal(await angle(), initialAngle);
+  await key("r", "KeyR", 82);
+  assert.notEqual(await angle(), initialAngle, "Rotation still works when Undo loses focus");
+  await key("z", "KeyZ", 90, 2);
+  assert.equal(await angle(), initialAngle);
+  await click(".jb-assembly-panel nav button:last-child");
+  await until("d.querySelectorAll('.jb-assembly-stats b').length===3", "enclosure clearances");
+  await dismiss();
+  assert.equal((await snapshot()).revision, beforeLayout.revision, "3D changes leave the circuit alone");
+  checks.push("3D part rotation, undo, enclosure checks and circuit isolation");
+
   phase = "quick search and catalog";
   await canvasFocus(); await key("a", "KeyA", 65);
   await until("Boolean(d.querySelector('.jb-quickadd-input'))", "A opens quick search");

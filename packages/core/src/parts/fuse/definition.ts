@@ -2,6 +2,7 @@ import type { ComponentDefinition } from "../types.js";
 import { PART_ICONS } from "../iconCatalog.js";
 const path=(b:{props?:Record<string,unknown>})=>b.props?.contactState==="open"?[]:[["A","B"] as const];
 export const definition:ComponentDefinition={
+    mechanical: { model: "fuse", width: 20, depth: 5, height: 5 },
   kind:"fuse",label:"Fuse reference",category:"power",icon:PART_ICONS.resistor,terminals:{fixed:true},
   defaultPins:{left:[{id:"A",label:"A",role:"other"}],right:[{id:"B",label:"B",role:"other"}]},
   templates:[["fuse-link","Fuse link"],["fuse-resettable","Resettable fuse reference"]].map(([templateId,label])=>({templateId:templateId!,category:"power" as const,label:label!,shortDesc:"Manual intact/open DC path · no trip/thermal simulation",spec:{kind:"fuse",name:label}})),

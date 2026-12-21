@@ -6,6 +6,7 @@ import type { ComponentDefinition } from "../types.js";
 import { parseOhmsString, formatOhms } from "../propertyUtils.js";
 import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "resistor", width: 6.5, depth: 2.4, height: 2.4 },
     icon: PART_ICONS.resistor,
     kind: "resistor", label: "Resistor", category: "passive",
     renderGlyph: renderArtwork,

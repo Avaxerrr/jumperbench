@@ -1,0 +1,256 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import type { NormalizedWire } from "@jumperbench/core";
+import { caseModel, disposeObject, outline, partModel, perfboard } from "./geometry.js";
+import { round, type BoardSettings, type Part } from "./layout.js";
+
+export type View = "Angle" | "Top" | "Front" | "Side" | "Bottom";
+export interface SceneData {
+  board: BoardSettings; parts: Part[]; wires: NormalizedWire[];
+  selected: string | null; enclosure: boolean; showWires: boolean; move: boolean; snap: boolean;
+  measure: boolean; onDistance: (value: string) => void;
+  select: (id: string | null) => void;
+  moveTo: (id: string, x: number, y: number) => void;
+}
+
+export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onFailure: () => void) {
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
+  if (!context) throw new Error("WebGL 2 unavailable");
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-40, 40, 40, -40, 0.1, 12000);
+  camera.position.set(100, 140, 150);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = false;
+  controls.minZoom = 0.04; controls.maxZoom = 45;
+  controls.screenSpacePanning = true;
+  const light = new THREE.DirectionalLight(0xfff1dc, 2.35);
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.bias = -0.0002; light.shadow.normalBias = 0.04;
+  const rim = new THREE.DirectionalLight(0xb0d3ff, 1.55);
+  rim.position.set(1, 0.5, -1);
+  const assembly = new THREE.Group(), bodies = new THREE.Group();
+  assembly.name = "Perfboard assembly"; assembly.add(bodies);
+  scene.add(assembly, light, rim, new THREE.HemisphereLight(0xfffdf7, 0xc5d6e4, 1.62));
+  let data: SceneData, boardMesh: THREE.Group, shell: THREE.Group;
+  let selection: THREE.LineSegments | undefined, links: THREE.Group | undefined;
+  let width = 1, height = 1, frame = 0, viewSize = 100;
+  let pointer: { x: number; y: number; id?: string; offset?: THREE.Vector3; object?: THREE.Object3D } | undefined;
+  const ray = new THREE.Raycaster();
+  const ruler = new THREE.Group();
+  scene.add(ruler);
+  function clearRuler() {
+    for (const item of [...ruler.children]) disposeObject(item);
+    data.onDistance("");
+  }
+  function measureAt(e: PointerEvent) {
+    point(e);
+    const hit = ray.intersectObject(assembly, true)[0];
+    if (!hit) return;
+    if (ruler.children.length > 1) clearRuler();
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffc65a, depthTest: false, transparent: true }));
+    marker.position.copy(hit.point); marker.renderOrder = 12; ruler.add(marker);
+    if (ruler.children.length === 1) data.onDistance("Pick the second point");
+    else {
+      const first = ruler.children[0]!.position;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([first, hit.point]),
+        new THREE.LineBasicMaterial({ color: 0xffc65a, depthTest: false, transparent: true }));
+      line.renderOrder = 11; ruler.add(line);
+      const delta = hit.point.clone().sub(first);
+      data.onDistance(`${delta.length().toFixed(2)} mm · Horizontal ${Math.hypot(delta.x, delta.z).toFixed(2)} · Vertical ${Math.abs(delta.y).toFixed(2)}`);
+    }
+    invalidate();
+  }
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  function draw() {
+    frame = 0;
+    if (!data) return;
+    renderer.render(scene, camera);
+    const elements = labels.querySelectorAll<HTMLElement>("[data-label]");
+    for (const el of elements) {
+      const part = data.parts.find(p => p.id === el.dataset.label);
+      if (!part) continue;
+      const pos = new THREE.Vector3(part.x, part.height + part.lift + 1, -part.y).project(camera);
+      el.style.left = (pos.x + 1) * 50 + "%";
+      el.style.top = (1 - pos.y) * 50 + "%";
+    }
+  }
+  function invalidate() { if (!frame) frame = requestAnimationFrame(draw); }
+  function resize() {
+    width = Math.max(1, canvas.clientWidth); height = Math.max(1, canvas.clientHeight);
+    renderer.setSize(width, height, false);
+    const unit = viewSize / Math.min(width, height);
+    camera.left = -width * unit / 2; camera.right = -camera.left;
+    camera.bottom = -height * unit / 2; camera.top = -camera.bottom;
+    camera.updateProjectionMatrix(); invalidate();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  controls.addEventListener("change", invalidate);
+
+  function fit(view?: View) {
+    const { board: b } = data;
+    const bounds = new THREE.Box3().setFromObject(assembly);
+    if (data.enclosure) bounds.expandByObject(shell);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const direction = camera.position.clone().sub(controls.target);
+    if (view === "Angle") direction.set(0.67, 1.28, 1.13);
+    if (view === "Top") direction.set(0, 1, 0.00001);
+    if (view === "Bottom") direction.set(0, -1, 0.00001);
+    if (view === "Front") direction.set(0, 0, 1);
+    if (view === "Side") direction.set(1, 0, 0);
+    controls.target.copy(center);
+    camera.position.copy(center).addScaledVector(direction.normalize(), 3100);
+    controls.update(); camera.updateMatrixWorld();
+    const projected = bounds.applyMatrix4(camera.matrixWorldInverse).getSize(new THREE.Vector3());
+    const size = Math.max(projected.x / width, projected.y / height) * Math.min(width, height);
+    viewSize = Math.max(10, size * 1.28);
+    camera.zoom = 1;
+    resize();
+    const s = Math.max(b.width, b.depth, 30);
+    light.position.set(-s, s * 2, s);
+    Object.assign(light.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 5 * s });
+    light.shadow.camera.updateProjectionMatrix();
+  }
+
+  function update(next: SceneData) {
+    const previous = data;
+    data = next;
+    if (previous && (previous.measure !== next.measure || previous.parts !== data.parts)) clearRuler();
+    const changed = !previous || previous.board !== data.board;
+    if (changed) {
+      if (boardMesh) disposeObject(boardMesh);
+      if (shell) disposeObject(shell);
+      boardMesh = perfboard(data.board); shell = caseModel(data.board);
+      assembly.add(boardMesh); scene.add(shell);
+    }
+    shell.visible = data.enclosure;
+    if (!previous || previous.parts !== data.parts) {
+      for (const child of [...bodies.children]) disposeObject(child);
+      for (const p of data.parts) if (!p.excluded) bodies.add(partModel(p));
+    }
+    if (selection) { disposeObject(selection); selection = undefined; }
+    const part = data.parts.find(p => !p.excluded && p.id === data.selected);
+    if (part) {
+      selection = outline(part.width + 0.6, part.height + 0.5, part.depth + 0.6, 0xffbe48);
+      selection.position.set(part.x, part.lift + part.height / 2, -part.y);
+      selection.rotation.y = -part.angle * Math.PI / 180;
+      scene.add(selection);
+    }
+    if (links) { disposeObject(links); links = undefined; }
+    if (data.showWires) {
+      links = new THREE.Group();
+      const map = new Map(data.parts.filter(p => !p.excluded).map(p => [p.id, p]));
+      for (const wire of data.wires) {
+        const a = map.get(wire.fromBoardId), b = map.get(wire.toBoardId);
+        if (!a || !b || (data.selected && a.id !== data.selected && b.id !== data.selected)) continue;
+        const start = new THREE.Vector3(a.x, a.lift + a.height, -a.y);
+        const end = new THREE.Vector3(b.x, b.lift + b.height, -b.y);
+        const middle = start.clone().lerp(end, 0.5);
+        middle.y = Math.max(start.y, end.y) + 8 + start.distanceTo(end) * 0.22;
+        const arc = new THREE.QuadraticBezierCurve3(start, middle, end);
+        const color = wire.isPower ? 0xff8c61 : 0x62d5ff;
+        links.add(new THREE.Mesh(new THREE.TubeGeometry(arc, 28, 0.19, 6), new THREE.MeshBasicMaterial({ color })));
+      }
+      scene.add(links);
+    }
+    if (!previous) { resize(); fit("Angle"); }
+    else if (changed || previous.enclosure !== next.enclosure) fit();
+    invalidate();
+  }
+
+  function point(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / width * 2 - 1, 1 - (e.clientY - r.top) / height * 2), camera);
+    return ray.ray.intersectPlane(ground, new THREE.Vector3());
+  }
+  function down(e: PointerEvent) {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const world = point(e);
+    let object: THREE.Object3D | undefined = ray.intersectObjects(bodies.children, true)[0]?.object;
+    while (object && object.parent !== bodies) object = object.parent ?? undefined;
+    pointer = { x: e.clientX, y: e.clientY, id: object?.userData.partId };
+    if (data.move && object && world && Math.abs(ray.ray.direction.y) > 0.04) {
+      controls.enabled = false;
+      pointer.object = object;
+      pointer.offset = object.position.clone().sub(world);
+      canvas.setPointerCapture(e.pointerId);
+      e.stopImmediatePropagation();
+    }
+  }
+  function move(e: PointerEvent) {
+    if (!pointer?.object || !pointer.offset || !e.isPrimary) return;
+    const hit = point(e)?.add(pointer.offset);
+    const p = data.parts.find(p => p.id === pointer?.id);
+    if (!hit || !p) return;
+    const snap = (value: number, base: number) => {
+      const pitch = data.board.pitch;
+      const v = data.snap ? base + Math.round((value - base) / pitch) * pitch : round(value);
+      return Math.max(-500, Math.min(500, v));
+    };
+    pointer.object.position.set(snap(hit.x, p.x), 0, snap(hit.z, -p.y));
+    if (selection) selection.visible = false;
+    invalidate();
+  }
+  function up(e: PointerEvent) {
+    if (!pointer || !e.isPrimary) return;
+    const { x, y, id, object } = pointer;
+    pointer = undefined;
+    controls.enabled = true;
+    if (object && id) {
+      const p = data.parts.find(item => item.id === id);
+      const x = round(object.position.x), y = round(-object.position.z);
+      if (selection) selection.visible = true;
+      if (p && (p.x !== x || p.y !== y)) data.moveTo(id, x, y);
+      else data.select(id);
+      e.stopImmediatePropagation();
+    } else if (Math.hypot(e.clientX - x, e.clientY - y) < 4) {
+      if (data.measure) measureAt(e);
+      else data.select(id ?? null);
+    }
+  }
+  function cancel() {
+    if (pointer?.object) {
+      const p = data.parts.find(item => item.id === pointer?.id);
+      if (p) pointer.object.position.set(p.x, 0, -p.y);
+      if (selection) selection.visible = true;
+    }
+    pointer = undefined; controls.enabled = true; invalidate();
+  }
+  canvas.addEventListener("pointerdown", down, true);
+  canvas.addEventListener("pointermove", move, true);
+  canvas.addEventListener("pointerup", up, true);
+  canvas.addEventListener("pointercancel", cancel);
+  canvas.addEventListener("lostpointercapture", cancel);
+  canvas.addEventListener("webglcontextlost", onFailure);
+
+  return {
+    update, fit,
+    async glb() {
+      const model = assembly.clone(true);
+      model.scale.setScalar(0.001); // glTF uses metres.
+      const result = await new GLTFExporter().parseAsync(model, { binary: true });
+      if (!(result instanceof ArrayBuffer)) throw Error("GLB export failed");
+      return new Blob([result], { type: "model/gltf-binary" });
+    },
+    dispose() {
+      observer.disconnect();
+      canvas.removeEventListener("pointerdown", down, true);
+      canvas.removeEventListener("pointermove", move, true);
+      canvas.removeEventListener("pointerup", up, true);
+      canvas.removeEventListener("pointercancel", cancel);
+      canvas.removeEventListener("lostpointercapture", cancel);
+      canvas.removeEventListener("webglcontextlost", onFailure);
+      cancelAnimationFrame(frame);
+      controls.removeEventListener("change", invalidate); controls.dispose();
+      light.shadow.dispose(); disposeObject(scene); renderer.dispose();
+    },
+  };
+}

@@ -175,7 +175,18 @@ export interface PartRuntimeContext {
     boardState: SimulatedBoardState | undefined;
     sourceCurrentMa: (pinId: string) => number;
 }
+/** Illustrative mechanical envelope in millimetres, independent of SVG dimensions. */
+export interface MechanicalPreset {
+    model: "module" | "controller" | "display" | "resistor" | "diode" | "fuse" | "led" |
+      "capacitor" | "ceramic" | "transistor" | "button" | "header" | "box";
+    width: number;
+    depth: number;
+    height: number;
+    lift?: number;
+}
+
 export interface ComponentDefinition {
+    mechanical?: MechanicalPreset | ((board: NormalizedBoard) => MechanicalPreset);
     kind: BoardKind;
     label: string;
     category?: PartCategory;

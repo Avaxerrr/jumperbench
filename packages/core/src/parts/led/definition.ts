@@ -7,6 +7,7 @@ import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { inferLedForwardVoltage } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "led", width: 5, depth: 5, height: 8.5 },
     icon: PART_ICONS.led,
     kind: "led", label: "LED", category: "active",
     renderGlyph: renderArtwork,

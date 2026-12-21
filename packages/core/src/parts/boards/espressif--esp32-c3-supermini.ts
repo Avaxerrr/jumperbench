@@ -4,6 +4,7 @@ import { pin, tag } from "../../database/types.js";
 // C3 boot Table 3-3: https://documentation.espressif.com/esp32-c3_datasheet_en.pdf
 // https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32c3/03-errata-description/shared/sar-adc-adc2-not-work.html
 export const board: BoardDatabaseEntry = {
+    definition: { mechanical: { model: "controller", width: 18, depth: 23, height: 4.5, lift: 3 } },
     firmware: { family: "esp32" },
     id: "espressif/esp32-c3-supermini",
     manufacturer: "Espressif / Community",

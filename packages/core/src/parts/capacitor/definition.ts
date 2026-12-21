@@ -8,6 +8,9 @@ import type { ComponentDefinition } from "../types.js";
 import { parseCapacitanceUf, formatCapacitance } from "../propertyUtils.js";
 import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
+    mechanical: board => board.props?.capType === "ceramic" || !board.polarized && board.props?.capType !== "electrolytic"
+      ? { model: "ceramic", width: 5, depth: 2, height: 6 }
+      : { model: "capacitor", width: 8, depth: 8, height: 12 },
     icon: PART_ICONS.capacitor,
     kind: "capacitor", label: "Capacitor", category: "passive",
     renderGlyph: renderArtwork,

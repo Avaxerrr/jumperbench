@@ -4,6 +4,7 @@ import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "transistor", width: 5, depth: 4, height: 6 },
     icon: board => PART_ICONS[String(board.props?.polarity ?? "NPN").toUpperCase() === "PNP" ? "transistor-pnp" : "transistor"],
     kind: "transistor", label: "Transistor (BJT)", category: "active",
     renderGlyph: renderArtwork,

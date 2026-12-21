@@ -5,6 +5,7 @@ import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "diode", width: 6, depth: 2.5, height: 2.5 },
     icon: PART_ICONS.diode,
     kind: "diode", label: "Diode", category: "active",
     renderGlyph: renderArtwork,

@@ -8,6 +8,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconCpu,
+  IconBox,
   IconDownload,
   IconFileCode,
   IconImage,
@@ -28,6 +29,7 @@ import {
 } from "./Icons.js";
 
 interface TopBarProps {
+  onOpenAssembly?: () => void;
   onOpenDeviceFirmware?: () => void;
   savedCircuitCount?: number;
   onOpenSavedCircuits?: () => void;
@@ -62,7 +64,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
-  onOpenDeviceFirmware,
+  onOpenDeviceFirmware, onOpenAssembly,
   savedCircuitCount, onOpenSavedCircuits,
   computed,
   theme,
@@ -275,6 +277,11 @@ export function TopBar({
             <span>Build</span>
           </button>
         </div>
+
+        {onOpenAssembly && <button type="button" class="jb-btn jb-btn-ghost jb-open-assembly"
+          aria-label="3D perfboard" title="Preview parts and enclosure fit in 3D" onClick={onOpenAssembly}>
+          <IconBox size={15} /> 3D
+        </button>}
 
         {lens === "workbench" && (
           <>

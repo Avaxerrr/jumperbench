@@ -4,6 +4,7 @@ import { rememberPart } from "./state/quickParts.js";
 import { getBoardProfile, getComponentGuide, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
 import { useConnectionSelection } from "./state/useConnectionSelection.js";
 import { useDiagramState } from "./state/useDiagramState.js";
+import { AssemblyViewer } from "./assembly/AssemblyViewer.js";
 import { TopBar } from "./components/TopBar.js";
 import { FilterTabs } from "./components/FilterTabs.js";
 import { SafetyBanner } from "./components/SafetyBanner.js";
@@ -26,6 +27,7 @@ import { CanvasGroupModal } from "./components/CanvasGroupModal.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
+  const [assemblyOpen, setAssemblyOpen] = useState(false);
   const [focusBoardRequest, setFocusBoardRequest] = useState<{
     boardId: string;
     seq: number;
@@ -359,7 +361,10 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
         {sharedHistory && undoLabel && <span title={undoLabel}>Last change: {undoLabel.length > 90 ? `${undoLabel.slice(0, 90)}…` : undoLabel}</span>}
         <ViewerStatus bridge={bridge} syncStatus={syncStatus} />
       </div>
+      {assemblyOpen && <AssemblyViewer key={activeSheetId} computed={computed}
+        initialPart={inspectedBoard?.id} onClose={() => setAssemblyOpen(false)} />}
       <TopBar
+        onOpenAssembly={() => setAssemblyOpen(true)}
         savedCircuitCount={savedCircuitCount}
         onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
         computed={computed}

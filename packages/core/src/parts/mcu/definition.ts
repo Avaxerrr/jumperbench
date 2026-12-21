@@ -1,6 +1,7 @@
 import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "controller", width: 25, depth: 45, height: 6, lift: 3 },
     icon: PART_ICONS.mcu,
     kind: "mcu", label: "MCU / Dev Board", category: "mcu",
     sharedSimulation: true,
