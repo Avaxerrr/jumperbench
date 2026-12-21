@@ -4,6 +4,23 @@ Application release versions are separate from circuit schemas, saved-data
 formats and device firmware. An unreleased entry describes a prepared release
 batch; it does not mean packages or a Git tag have been published.
 
+## [0.3.0] - Unreleased
+
+### Added
+
+- Duplicate components or copy, cut and paste selections across circuit tabs.
+  Copies keep the wires between selected components.
+- Rotate a selection in 90° steps while keeping wires on the same terminals.
+- Quick Add remembers the last eight distinct parts placed and lets you pin
+  favorites in the current browser.
+- Right-click a pin to trace all its connections or inspect individual paths.
+
+### Compatibility
+
+- Existing circuits open without migration. The optional board `rotation`
+  field defaults to zero. Older viewers that ignore it show the original
+  orientation.
+
 ## [0.2.1] - Unreleased
 
 ### Fixed
