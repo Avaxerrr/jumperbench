@@ -21,6 +21,39 @@ JumperBench supports adding custom boards and parts at **three different levels*
 
 ---
 
+## Reuse stock parts and check their geometry
+
+Search `get_jumperbench_reference` with `topic: "components"` and a specific
+query. Prefer a catalog ID or manufacturer template and omit `pins` to keep
+the registered pinout. For example, use
+`{"id":"r2","catalogId":"resistor-10k","rotation":90}` to turn a resistor
+with its terminals. For a different resistance, set the value or electrical
+properties. Wire routing does not require changing which side a lead exits.
+
+For new stock overrides, `render_wiring_diagram` and `edit_wiring_diagram`
+check terminal sides, order, IDs and silhouette. The
+check uses registered presets, manufacturer records and family terminal
+policies. Whole-part rotations, canvas sizing and supported polarity swaps remain available.
+For an intentional custom package, set `allowCustomGeometry: true` on that
+request. A custom logical board can define its own terminals directly.
+For instance, the [battery LED driver](../examples/arduino-battery-led-driver.json)
+places both capacitor and button leads on the left. Include
+`allowCustomGeometry: true` when rendering that exact drawing through MCP.
+Existing saved versions still open without a flag.
+
+Open a saved part in the inspector to review stock differences. **Restore
+stock geometry** returns terminals to their registered slots by ID and
+resets a custom silhouette. Wires, labels, canvas sizing, settings
+and rotation are retained. Undo restores the previous drawing. If terminal
+IDs or the family differ, inspect the mapping manually before replacing
+the part. Legacy and intentionally customized drawings stay editable.
+
+Agents can review the optional `stock` field on reads, renders and edits.
+For example, send `restoreStockGeometry: ["r2","r4"]` with the diagram ID
+and expected revision to `edit_wiring_diagram` when `canRestore` is true.
+A `suggestedCatalogId` is a possible match by name and value. Check its
+pinout before using it. Suggestions never substitute a part automatically.
+
 ## Source organization and starter files
 
 Each built-in component family now lives under `packages/core/src/parts/<kind>/`.

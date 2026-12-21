@@ -71,3 +71,7 @@ jobs:
         env:
           JUMPERBENCH_CAD_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm test -- packages/core/src/__tests__/cad packages/server/src/__tests__/cad packages/ui/src/assembly
+      - name: Check CAD context retention and token budget
+        env:
+          JUMPERBENCH_CAD_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: node scripts/benchmark-cad-tokens.mjs

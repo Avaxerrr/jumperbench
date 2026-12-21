@@ -10,6 +10,7 @@ import {
   canSwapComponentPolarity,
   canFlipBoardPins,
   getDefaultComponentSettings,
+  inspectStockGeometry,
   isBenchPsu, getPsuChannel, PSU_CHANNELS,
   PIN_ROLE_OPTIONS,
   computePowerBudget,
@@ -68,6 +69,7 @@ export interface PartInspectorPanelProps {
   onToggleProbeMode: () => void;
   onClearProbes: () => void;
   onResetSimControls: () => void;
+  onRestoreGeometry?: (boardId: string) => void;
   onEditBoardInline: (
     boardId: string,
     patch: {
@@ -117,6 +119,7 @@ export function PartInspectorPanel({
   onClearProbes,
   onResetSimControls,
   onEditBoardInline,
+  onRestoreGeometry,
   onSaveBoardToLibrary,
   onAddPin,
   onEditPin,
@@ -153,6 +156,7 @@ export function PartInspectorPanel({
   }, [selectedBoard?.name, selectedBoard?.subtitle]);
 
   const budget = useMemo(() => computePowerBudget(computed.diagram, simInput), [computed.diagram, simInput]);
+  const stock = useMemo(() => selectedBoard && inspectStockGeometry(selectedBoard), [selectedBoard]);
 
   const kindOptions = getComponentKindOptions();
   const silhouetteOptions = getBoardSilhouetteOptions();
@@ -309,6 +313,17 @@ export function PartInspectorPanel({
         </div>
 
         {connectionsView && <BoardConnections computed={computed} board={board} {...connectionsView} />}
+
+        {stock && <div class="jb-insp-section" role="status">
+          {stock.differences ? <>
+            <strong>Custom {stock.differences.join(" and ")}</strong>
+            <div class="jb-field-hint">{stock.canRestore
+              ? "This differs from the stock part. Restoring keeps wires on the same terminal IDs."
+              : "The stock part uses different terminals or a different family. Review the connections before replacing it."}</div>
+            {stock.canRestore && onRestoreGeometry && <button type="button" class="jb-btn jb-btn-ghost"
+              onClick={() => onRestoreGeometry(board.id)}><IconRotateCcw size={13} /> Restore stock geometry</button>}
+          </> : <div class="jb-field-hint">Possible catalog match <strong>{stock.suggestedCatalogId}</strong>. Compare terminals before using the preset.</div>}
+        </div>}
 
         {/* Compact Settings | Pins (N) Sub-Tab Bar */}
         <div class="jb-sidebar-tabs" style={{ marginBottom: 0 }}>

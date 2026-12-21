@@ -36,6 +36,9 @@ jobs:
       - name: Check packaged viewer versions
         run: npm run version:check -- --built
 
+      - name: Test offline distribution, update and rollback
+        run: npm run test:distribution
+
       - name: Typecheck all packages
         run: npm run typecheck
 

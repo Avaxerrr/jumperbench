@@ -63,15 +63,17 @@ Use **Save backup** for editable CAD data.
 ## Agent workflow
 
 Call `manage_cad_assembly` with the saved `diagramId` and an `action`.
-The local viewer uses the same JSON request at `POST /api/cad`.
+MCP returns compact responses by default. The viewer requests full data.
+The local HTTP endpoint `POST /api/cad` always uses the full format.
+Omit the MCP-only `detail` and `topic` fields when using HTTP.
 Use **inspect** first. The assembly revision is independent of the circuit revision.
 Pass the most recent assembly revision as `expectedRevision` for changes,
 including preview and export. On conflict, inspect and reconcile edits before retrying.
 
 | Action | Input and result |
 | --- | --- |
-| `schema` | Get full design and patch JSON schemas, coordinate conventions and a small example. |
-| `inspect`, `poll` | Read design, resolved poses, world anchors, preview and file tokens, or just check versions and freshness. |
+| `schema` | Read coordinates, editing guidance and an example. Add a `topic` for a specific contract. |
+| `inspect`, `poll` | Read the assembly overview or selected bodies, or just check versions and freshness. |
 | `edit` | Submit a `patch`. Merge board fields or component edits, upsert whole bodies by ID, remove IDs or replace the enclosure. |
 | `saveLayout`, `undo`, `redo` | Replace the shared layout or step through the last ten saved design changes. |
 | `importStep` | Supply `path` inside the linked circuit workspace or `base64` STEP data, up to 32 MiB. Receive an asset ID, bounds, volume and solid count. |
@@ -80,14 +82,45 @@ including preview and export. On conflict, inspect and reconcile edits before re
 | `render` | Get an agent-readable PNG. Filter by `ids` and choose `view` from iso, top, side or front. |
 | `preview` | Compute and share binary STL meshes and geometry checks with the live viewer. |
 | `export` | Request `formats` from step, stl and 3mf. Select `ids` or export all printable bodies. Generates separate files per body. |
-| `mesh` | Fetch a preview, export, image or review ZIP by current file token as base64. |
+| `mesh` | Check a file by current token. Include `"detail":"full"` to transfer base64. |
 | `references` | [Look up components, acquire vendor drawings, check dimensions and reconstruct calibrated photos](cad-references.md). |
 | `importStl` | Convert one closed STL in mm supplied as `base64` to a faceted STEP asset. See [Blender exchange and modeling](cad-modeling.md). |
 | `stress` | Analyze a single printable body with a distributed static load. |
 | `profiles` | List built-in printers and manage shared custom profiles using `printer.op`. Pass a `profileId` to slice or workflow. |
-| `slice` | Trial [manufacturing check](cad-manufacturing.md) with optional patch and layer image. |
+| `slice` | Trial [manufacturing check](cad-manufacturing.md) with optional patch. Include `"detail":"full"` for a layer image. |
 | `workflow` | Publish the design, preview, access report and eligible manufacturing files in one revision. |
-| `backup`, `restore` | Save a CAD archive or replace the design and mechanical history from its `base64` contents. |
+| `backup`, `restore` | Check archive size, fetch its `base64` with `"detail":"full"`, or replace CAD history from a backup. |
+
+### Choose how much to read
+
+Use these MCP arguments with your own circuit and body IDs.
+
+| Task | Request |
+| --- | --- |
+| See placements, size envelopes, confidence, board and case dimensions | `{"diagramId":"my-controller","action":"inspect"}` |
+| Get one part's editable geometry, evidence, local edits, world anchors, dependent bodies, associated openings and probes | `{"diagramId":"my-controller","action":"inspect","ids":["cpu"]}` |
+| Get the editable case and all probes before replacing them | `{"diagramId":"my-controller","action":"inspect","ids":["case-base"]}` |
+| Read every saved check and print setting | `{"diagramId":"my-controller","action":"inspect","detail":"validation"}` |
+| Find file tokens for a specific body | `{"diagramId":"my-controller","action":"inspect","detail":"files","ids":["case-lid"]}` |
+| Read the complete design, preview metadata, reports and files together | `{"diagramId":"my-controller","action":"inspect","detail":"full"}` |
+| Learn one modeling contract | `{"diagramId":"my-controller","action":"schema","topic":"modeling"}` |
+
+Schema topics are `layout`, `modeling`, `enclosure`, `probes`, `references`,
+`printing`, `stress`, `patch` and `design`. Omit `topic` and use `"detail":"full"`
+to retrieve them together. A compact inspection is a summary. Read the actual
+features before modifying a custom body. A size from `boundsSize` describes
+the world-aligned bounding box of a previously built solid.
+
+After an edit, look at `changes` for affected placements, dependent openings
+and probes. A board change can affect every automatic placement. Inspect again
+if `inspectAgain` is present. `needsValidation` flags missing current checks.
+Always validate the complete assembly after a change. An unlinked obstacle
+can cause interference even when it is absent from the edit response.
+Read all warnings, errors and failed probes in `report` even for a targeted
+inspection. Resolve `missingIds` and `resolutionError` before relying on results.
+Use `"detail":"full"` with a trial operation for complete results. For saved
+edits and reviews, inspect again to expand the data without repeating a write.
+The viewer's **Files** panel transfers binary downloads outside the conversation.
 
 **Try before saving.** Supply the proposed `patch` to validate, render or
 measure to evaluate it without changing the saved design. Correct warnings or
@@ -119,8 +152,9 @@ such as `{"x":0,"y":-12,"width":3,"length":18,"count":5,"spacing":6}` in
 ventilation and seating after any change. Components stay where specified.
 
 A completed run publishes the resulting design even when review is blocked.
-Inspect `review.changes`, `review.reasons`, `preview.report.issues` and
-`preview.report.probes`. Use `undo` to reverse a design change. A failed
+Inspect `review.changes`, `review.reasons`, `report.issues` and
+`report.probes`. In full results, geometry checks are under `preview.report`.
+Use `undo` to reverse a design change. A failed
 worker or revision conflict leaves the prior shared design in place.
 
 - **Blocked** means there are unresolved errors or no eligible output. Parts

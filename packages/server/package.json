@@ -38,7 +38,7 @@
     "assets"
   ],
   "bin": {
-    "jumperbench": "./dist/cli.js"
+    "jumperbench": "./dist/launcher.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

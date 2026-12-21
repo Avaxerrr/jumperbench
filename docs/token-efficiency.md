@@ -164,3 +164,36 @@ Simulation, knob changes, timed scenarios and saved program execution happen in
 local software and do not call a model API. Sending program JSON to an assistant
 adds the tokens in that request or explicit circuit read. These measurements do
 not predict host billing, cache behavior or hidden serialization overhead.
+
+## Mechanical design
+
+The [CAD benchmark](../scripts/benchmark-cad-tokens.mjs) compares the full
+response mode with the [compact agent workflow](agent-cad.md#choose-how-much-to-read).
+After building, set `JUMPERBENCH_CAD_PYTHON` as described in the
+[CAD setup](agent-cad.md#local-setup) and run
+`node scripts/benchmark-cad-tokens.mjs`. Without that variable, the benchmark
+stops after checking the edits. Both runs create disposable circuits.
+
+A 0.4.0 development run with the geometric slicer measured **87,603** tokens
+in full mode and **25,530** in compact mode, a **70.9% reduction**. Totals
+include the tool name, arguments, and both model-facing result fields in
+`o200k_base`. They exclude tool discovery, images, model output and host
+processing. Generated file hashes can cause small differences across runs.
+
+| Operation | Full response tokens | Compact response tokens |
+| --- | ---: | ---: |
+| Guide including the requested layout and enclosure contracts | 26,680 | 5,282 |
+| Initial inspection | 5,168 | 4,004 |
+| Set up the assembly | 6,021 | 5,346 |
+| Inspect the assembly and exact controller geometry | 6,021 | 5,661 |
+| Move the controller | 6,033 | 1,581 |
+| Validate fit | 4,750 | 523 |
+| Publish preview | 13,500 | 577 |
+| Review printable parts | 18,671 | 1,749 |
+
+The compact run includes three extra tool calls for the two contracts and
+controller details. It checks the placement, measurement source, USB anchor,
+dependent opening and access probe after the move. The benchmark compares
+the two runs' geometry diagnostics, probe results, print warnings, nominal
+and predicted dimensions, and bed fit. Individual measurements and full
+geometry remain available when the task needs them.

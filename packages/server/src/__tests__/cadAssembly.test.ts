@@ -302,7 +302,7 @@ describe("saved mechanical assemblies", () => {
     const name = "manage_cad_assembly";
     const run = (action: string, args = {}) => client.callTool({ name, arguments: { action, diagramId, ...args } });
     expect((await client.listTools()).tools.find(t => t.name === name)?._meta).toMatchObject({ ui: { visibility: ["model", "app"] } });
-    expect((await run("schema")).structuredContent).toHaveProperty("design");
+    expect((await run("schema", { detail: "full" })).structuredContent).toHaveProperty("design");
     expect((await run("edit", { patch: { upsert: [spacer] }, expectedRevision: 0 })).structuredContent).toHaveProperty("revision", 1);
     const live = new LiveViewerServer({ store, port: 0 });
     const url = await live.start();
@@ -319,7 +319,7 @@ describe("saved mechanical assemblies", () => {
     for (const response of reads) expect(await response.json()).toMatchObject({ revision: 1 });
     result.design.layout.edits.cpu = { angle: 90 };
     expect((await post({ action: "saveLayout", layout: result.design.layout, expectedRevision: 1 })).ok).toBe(true);
-    expect((await run("inspect")).structuredContent).toMatchObject({
+    expect((await run("inspect", { detail: "full" })).structuredContent).toMatchObject({
       revision: 2, design: { bodies: [spacer], layout: { edits: { cpu: { angle: 90 } } } },
     });
     expect((await post({ action: "poll" }, "https://example.com")).ok).toBe(false);

@@ -253,7 +253,12 @@ Open the app with `render_wiring_diagram`, then read the intended diagram with `
 | `expectedRevision` | `integer` | Required. Revision returned by the latest read. Outdated revisions are rejected without modifying the circuit. |
 | `title` / `description` | `string` | Optionally rename the diagram or update its description. |
 | `addBoards` | `BoardSpec[]` | Add new boards or discrete parts (`id` optional; `pins` optional for standard parts). |
-| `updateBoards` | `BoardPatch[]` | Patch metadata/values (`name`, `subtitle`, `kind`, `visual`, `voltage`, `value`, `color`, `uartRoles`) by `id`. |
+| `updateBoards` | `BoardPatch[]` | Patch metadata, values or absolute `rotation` (0, 90, 180 or 270 clockwise degrees) by `id`. Each part turns around its own center. |
+| `rotateBoards` | `{ ids, degrees }` | Turn a selection together around its center by 90, 180 or 270 clockwise degrees. |
+| `duplicateBoards` | `{ ids, at?, includeInternalWires? }` | Duplicate parts in the current diagram and return new IDs. |
+| `copyFromDiagram` | `{ diagramId, expectedRevision, ids, at?, includeInternalWires? }` | Copy and paste directly from another saved diagram. Supply its ID and revision inside this object. |
+| `restoreStockGeometry` | `string[]` | Restore stock geometry for these component IDs while keeping the same wire endpoints. |
+| `allowCustomGeometry` | `boolean` | Explicitly allow a deliberate departure from the stock geometry. Prefer rotation for orientation changes. |
 | `removeBoards` | `string[]` | Remove board IDs (automatically cleans up attached wires). |
 | `canvasGroups` | `CanvasGroup[]` | Replace the complete set of visual frames; `[]` ungroups all components without deleting them. |
 | `addWires` | `WireSpec[]` | Connect new wires (`from`, `to`, optional `color`, `groups`, `label`, `note`). |
@@ -261,6 +266,52 @@ Open the app with `render_wiring_diagram`, then read the intended diagram with `
 | `dryRun` | `boolean` | Validate patched circuit & safety rules without mutating stored state or updating the viewer. |
 
 Use `change_diagram_history` with `diagramId`, `expectedRevision`, `direction` (`undo` or `redo`), and a unique `requestId` to reverse one complete AI/manual transaction. Reuse the request ID only when retrying that same history operation after an uncertain response. Each circuit write increments its revision. Checklist, colors, pan and zoom do not. App board/group moves opt into revisioned layout history through `save_diagram_state.recordLayoutHistory`; legacy placement saves that omit that flag retain their previous behavior. Undo/redo restores positions while preserving current checkmarks and wire colors. Safety warnings do not prevent saving an unfinished circuit.
+
+### Rotate, duplicate or copy a subcircuit
+
+Use `updateBoards: [{ "id": "r2", "rotation": 90 }]` to set a single angle.
+For a relative turn of several parts, keep the existing pin arrays and use
+`rotateBoards` instead. This example turns a driver stage clockwise, then
+duplicates it at a new position in the same transaction.
+
+```json
+{
+  "diagramId": "fan-control",
+  "expectedRevision": 6,
+  "rotateBoards": { "ids": ["q1", "r1", "r2"], "degrees": 90 },
+  "duplicateBoards": { "ids": ["q1", "r1", "r2"], "at": { "x": 600, "y": 220 } }
+}
+```
+
+For cross-tab reuse, read both diagrams first. The outer ID and revision
+identify the destination. Only that diagram gets an undo entry.
+
+```json
+{
+  "diagramId": "new-controller",
+  "expectedRevision": 1,
+  "copyFromDiagram": {
+    "diagramId": "fan-control",
+    "expectedRevision": 7,
+    "ids": ["q1", "r1", "r2"],
+    "includeInternalWires": true
+  }
+}
+```
+
+Edits apply ordinary board and wire changes, stock restoration, absolute
+angles, group rotation, then a single copy operation. Choose one rotation
+per component and one source per request. Copies preserve part settings,
+orientation, spacing and wires between selected parts. Set
+`includeInternalWires` to `false` to omit those wires. External connections,
+canvas frames, checklist progress and the viewer clipboard stay untouched.
+
+The optional `at` point sets the upper left in canvas pixels, snapped to the
+10 px grid. Without it, copies start 40 px down and right of the source.
+The workbench offsets coincident positions. The response includes
+`copied.boardIds` (old ID to new ID) and `copied.wireIds` (new wire IDs).
+Use `dryRun: true` to preview the ID mapping and safety checks before saving.
+After a conflict, read both circuits again before retrying.
 
 ## Physical-device MCP tools
 

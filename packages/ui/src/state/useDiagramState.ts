@@ -3,7 +3,7 @@ import { copyParts, cutParts, pasteParts, rotateParts, type ComponentClip, type 
 import { useCircuitActions } from "./useCircuitActions.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Arrangement, ComputedDiagram, Point, ThemeMode, WiringSpecInput } from "@jumperbench/core";
-import { arrangeBoards, computeDiagram, normalizeWiringSpec, runSafetyChecks, updateBenchMeta } from "@jumperbench/core";
+import { arrangeBoards, computeDiagram, normalizeWiringSpec, restoreStockGeometry, runSafetyChecks, updateBenchMeta } from "@jumperbench/core";
 import { createJumperBenchBridge } from "../bridge/createBridge.js";
 import type { JumperBenchBridge, PersistedDiagramState, SyncStatus } from "../bridge/types.js";
 import {
@@ -466,9 +466,9 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
 
       updateActiveSheet(
         (sheet) => {
-          const nextSpec = updater(sheet.spec);
-          if (nextSpec === sheet.spec) return null;
           try {
+            const nextSpec = updater(sheet.spec);
+            if (nextSpec === sheet.spec) return null;
             const normalized = normalizeWiringSpec(nextSpec);
             committed = true;
             return {
@@ -1017,6 +1017,7 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
     editParts,
     canPaste: !!clipboard,
     editBoard,
+    restoreGeometry: (id: string) => commitSpec(s => restoreStockGeometry(s, [id]), { toastMsg: "Restored stock geometry" }),
     flipBoard,
     deleteBoard,
     deleteBoards,

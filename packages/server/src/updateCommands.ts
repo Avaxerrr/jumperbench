@@ -1,0 +1,55 @@
+import fs from "node:fs/promises";
+import { createInterface } from "node:readline/promises";
+import { getViewerRelease } from "./htmlBuilder.js";
+import { APP_VERSION } from "./version.js";
+import { SoftwareUpdates, newer } from "./softwareUpdates.js";
+
+async function confirm(args: string[], message: string) {
+  if (args.includes("--yes")) return true;
+  if (!process.stdin.isTTY) throw Error("Review the release and confirm interactively or with --yes.");
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try { return /^y(es)?$/i.test((await rl.question(message + " [y/N] ")).trim()); }
+  finally { rl.close(); }
+}
+
+export async function updateCommand(command: string, args: string[]) {
+  const manager = new SoftwareUpdates();
+  if (command === "doctor") {
+    const viewer = await getViewerRelease();
+    const core = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.resolve("@jumperbench/core")), "utf8"));
+    if (core.version !== APP_VERSION || viewer.version !== APP_VERSION || !viewer.build)
+      throw Error("Server, core and viewer versions must agree. Rebuild or roll back.");
+    for (const file of ["cad/worker.py", "cad/requirements.txt", "firmware/jb-stock.json"])
+      await fs.access(new URL("../" + file, import.meta.url));
+    if (args.includes("--verify-release")) return console.log(APP_VERSION);
+    console.log("JumperBench", APP_VERSION, "· UI", viewer.build, "· Node", process.version);
+    console.log("Core, viewer, CAD worker and firmware manifest present.");
+    console.log("Optional CAD Python:", process.env.JUMPERBENCH_CAD_PYTHON || "system default",
+      "· Native slicer:", process.env.JUMPERBENCH_SLICER || "not configured");
+    console.log("Installation:", process.env.JUMPERBENCH_LAUNCHER_VERSION ? manager.folder : "source or unmanaged");
+    console.log("Selected versions:", await manager.selected());
+    if (await fs.stat(manager.folder + "/busy").catch(() => undefined))
+      console.log("Update lock present. If no updater is running, remove the empty busy directory in this installation.");
+    return;
+  }
+  if (command === "rollback") {
+    const { previous } = await manager.selected();
+    if (!previous) throw Error("No previous installation is available.");
+    if (await confirm(args, "Select v" + previous + " for the next start?"))
+      console.log("Next start:", (await manager.run({ action: "rollback", version: previous })).next);
+    return;
+  }
+  const result = await manager.run({ action: "check" });
+  if (result.warning) throw Error(result.warning);
+  const r = result.release;
+  console.log("Running", result.running, "· Next start", result.next, "· Latest stable", r?.version ?? "unavailable");
+  if (!r || !newer(r.version, result.next)) return;
+  console.log(r.notes.replace(/[\x00-\x09\x0B-\x1F\x7F-\x9F]/g, ""));
+  if (args.includes("--check")) return;
+  if (!result.managed) throw Error("Use Git to update this checkout or install the managed npm package.");
+  if (!r.digest) throw Error("This release has no verified distribution ZIP.");
+  if (await confirm(args, "Install v" + r.version + " for the next start?")) {
+    const next = await manager.run({ action: "install", version: r.version, digest: r.digest });
+    console.log("Selected v" + next.next + ". Restart the MCP server to use this release.");
+  }
+}

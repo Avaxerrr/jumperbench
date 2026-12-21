@@ -52,7 +52,7 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
       if (!hostConnected) throw new Error("MCP host is not connected. Try reconnecting.");
       const options = name === "manage_cad_assembly" && (args.action === "workflow" || args.action === "preview")
         ? { timeout: args.action === "workflow" ? 420000 : 120000 } : undefined;
-      return app.callServerTool({ name, arguments: args }, options) as Promise<Reply>;
+      return app.callServerTool({ name, arguments: args }, name === "manage_software_update" ? { timeout: 180000 } : options) as Promise<Reply>;
     })();
     if (!name.startsWith("get_") && name !== "list_saved_circuits") return request;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -101,7 +101,7 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     mode,
     async cad(diagramId, request) {
       const args = { diagramId, ...request };
-      const result = app ? dataOf(await call("manage_cad_assembly", args))
+      const result = app ? dataOf(await call("manage_cad_assembly", { ...args, detail: "full" }))
         : await http("/api/cad", args, request.action === "workflow" ? 420000 : request.action === "preview" ? 120000 : 15000);
       if (result.error) throw new Error(result.error);
       return result;
@@ -111,6 +111,10 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     },
     async viewerRelease() {
       return app ? dataOf(await call("get_viewer_release", {})) as unknown as import("./types.js").ViewerRelease : http("/api/viewer");
+    },
+    async software(request) {
+      return app ? dataOf(await call("manage_software_update", { request })) as unknown as import("@jumperbench/core").SoftwareStatus
+        : http("/api/software", request, 180000);
     },
     async reconnect() { if (app && !hostConnected && retryConnection) await retryConnection(); else await sync.refresh(); },
     async refreshViewer() {

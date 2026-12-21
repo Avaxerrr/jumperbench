@@ -8,6 +8,15 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Agents can rotate existing parts, duplicate selections and copy between
+  circuits with revision checks, internal wires and shared undo.
+- The inspector and MCP can flag altered stock geometry and restore compatible
+  terminal layouts. Intentional custom packages remain supported.
+- Compact CAD replies include change summaries, targeted part reads,
+  topic-specific references and validation results.
+- Packaged installations can check GitHub Releases, stage a verified update
+  with confirmation and roll back. The launcher uses the selected version on
+  the next start.
 - Inspect perfboard layouts in 3D with orthographic and perspective views,
   adjust component dimensions and placement, and check enclosure clearances.
 - Build and review solid models with an AI assistant. Import STEP or closed
@@ -24,6 +33,13 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Compatibility
 
+- Existing Git checkouts remain source installations. See the
+  [update guide](docs/software-updates.md) to switch to the managed launcher.
+- For intentional changes to stock pin geometry, pass
+  `allowCustomGeometry: true` when creating the override. Older drawings open
+  unchanged. Unsupported MCP editing fields now produce errors.
+- Scripts written against the 3D preview can request `detail: "full"` for
+  the original CAD response shape, including binary transfers.
 - Existing circuits require no migration. Browser layouts work without Python.
   [Solid modeling](docs/agent-cad.md) needs a local server and the optional
   Python dependencies. PrusaSlicer is optional for native toolpath checks.

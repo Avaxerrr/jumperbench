@@ -31,6 +31,8 @@ export const cadRequest = z.strictObject({
   path: z.string().max(1024).optional(), base64: z.string().max(45 * 1024 * 1024).optional(),
 });
 type Request = z.infer<typeof cadRequest>;
+export type CadSnapshot = Extract<ReturnType<typeof describe>, { design: CadDesign }>;
+export type CadReferenceGuide = ReturnType<typeof reference>;
 const patchSchema = z.strictObject({
   board: record.optional(),
   edits: z.record(key, record.nullable()).optional(),
@@ -126,7 +128,8 @@ function describe(snap: DiagramSnapshot, state: Record3D, poll = false) {
   const summary = { revision: state.revision, diagramRevision: snap.revision, stale,
     hasPreview: !!state.preview && !stale, canUndo: !!state.past.length, canRedo: !!state.future.length };
   if (poll) return summary;
-  const details = { ...summary, design: state.design, preview: stale ? undefined : state.preview,
+  const details = { ...summary, design: state.design, components: undefined, resolutionError: undefined,
+    preview: stale ? undefined : state.preview,
     review: stale ? undefined : state.review, exports: stale ? undefined : state.exports };
   try {
     const { bodies } = resolveCadAssembly(computed(snap), state.design);
@@ -200,7 +203,7 @@ function checkRevision(expected: number | undefined, state: Record3D) {
 export class CadAssemblyService {
   constructor(private store: DiagramStateStore) {}
 
-  async request(input: unknown): Promise<Record<string, unknown>> {
+  async request(input: unknown, onBeforeChange?: (design: CadDesign) => void): Promise<Record<string, unknown>> {
     const req = cadRequest.parse(input);
     const { action, diagramId } = req;
     if (action === "schema") return reference();
@@ -214,6 +217,9 @@ export class CadAssemblyService {
     // Preserve unbound legacy references until restore can match the original circuit.
     if (action === "backup") return backupCad(root, diagramId, state);
     bindJournal(state, snap, !matches);
+    // The MCP adapter compares the exact revision used by this transaction.
+    // A separate inspect call could race with another editor.
+    onBeforeChange?.(state.design);
     if (action === "inspect" || action === "poll") return describe(snap, state, action === "poll");
     if (action === "references") return cadReferences(this.store, diagramId, req.reference);
     if (action === "importStl") return importStl(root, req.base64);

@@ -14,6 +14,7 @@ The screenshot shows the shared interface in the local companion view. MCP hosts
 
 - **Circuit design:** board/component catalog, physical artwork, pin information, manual wiring, automatic routing, guided assembly and parts lists.
 - **AI collaboration:** compact declarative specs, targeted reads/edits, revision checks and shared circuit undo/redo through MCP.
+- **Component editing** lets you or your assistant rotate parts, duplicate a wired selection and copy between circuits. The inspector can restore a stock pin layout while keeping connections on the same terminal IDs.
 - **3D perfboard and enclosure design** lets you position parts in millimetres, check clearances and review printable models with an AI assistant.
 - **Layout choices:** hover over the grid icon (**Arrange parts**) in the canvas toolbar for a grid/box, horizontal row, vertical column or connected auto-layout. Click or use the keyboard to open it too. Arrangement moves all parts and reroutes attached wires without changing pin assignments. The result is fitted into view automatically.
 - **Canvas organization:** named groups, component/group connection views, scoped arrangement, contextual disconnect actions and a wire-cutting tool with previews and undo.
@@ -27,6 +28,9 @@ Physical backup/restore, JB stock installation, identity detection and read-only
 ## Run locally
 
 Requires Node.js 20+ and npm 10+.
+
+For a packaged installation, see [Install and update JumperBench](docs/software-updates.md).
+For local development, build the checkout with these commands.
 
 ```bash
 npm install

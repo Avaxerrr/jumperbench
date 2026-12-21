@@ -17,6 +17,11 @@ export interface DiagramSnapshot {
   change: DiagramChange; canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string;
   savedState?: SavedDiagramState;
 }
+export interface DiagramLayoutEdit {
+  positions: NonNullable<PersistedDiagramState["boardPositions"]>;
+  previousPositions: PersistedDiagramState["boardPositions"];
+  copySource?: DiagramSnapshot;
+}
 interface StoreFile {
   workspaces?: Record<string, string>;
   version: 1; states: Record<string, SavedDiagramState>; diagrams: Record<string, RecordState>;
@@ -260,14 +265,31 @@ export class DiagramStateStore {
     });
   }
   async editDiagram(id: string, expectedRevision: number, edit: (spec: WiringSpecInput) => WiringSpecInput,
-    change: DiagramChange): Promise<DiagramSnapshot> {
+    change: DiagramChange, layout?: DiagramLayoutEdit): Promise<DiagramSnapshot> {
     return this.transact((data) => {
       const record = data.diagrams[id];
       if (!record) throw new Error(`Unknown diagram: ${id}`);
       if (record.revision !== expectedRevision) throw new RevisionConflict(this.snapshot(data, id));
+      const previous = data.states[id];
+      // Positions and wire colors may change independently of the circuit revision.
+      if (layout && !same(layout.previousPositions ?? {}, previous?.boardPositions ?? {}))
+        throw new RevisionConflict(this.snapshot(data, id));
+      const source = layout?.copySource;
+      if (source) {
+        const current = this.snapshot(data, source.diagramId);
+        if (current.revision !== source.revision ||
+            !same(source.savedState?.boardPositions ?? {}, current.savedState?.boardPositions ?? {}) ||
+            !same(source.savedState?.colorOverrides ?? {}, current.savedState?.colorOverrides ?? {}))
+          throw new RevisionConflict(current);
+      }
       const spec = { ...edit(clone(record.spec)), id };
       normalizeWiringSpec(spec);
-      if (!same(record.spec, spec)) this.commit(record, spec, change, data.states[id]?.boardPositions);
+      const moved = layout && !same(layout.positions, previous?.boardPositions ?? {});
+      if (!same(record.spec, spec) || moved) this.commit(record, spec, change, previous?.boardPositions);
+      if (moved) {
+        data.states[id] = { wiredKeys: previous?.wiredKeys ?? [], colorOverrides: previous?.colorOverrides ?? {},
+          boardPositions: clone(layout.positions), updatedAt: new Date().toISOString(), viewRevision: (previous?.viewRevision ?? 0) + 1 };
+      }
       if (data.lastSpec && normalizeWiringSpec(data.lastSpec).id === id) data.lastSpec = record.spec;
       return this.snapshot(data, id);
     });

@@ -13,6 +13,7 @@ export const definition: ComponentDefinition = {
     simulation,
     power: { connections: simulation.connections },
     frameless: true,
+    terminals: { fixed: true },
     defaultPins: {
         left: [{ id: "A", label: "1", role: "other" }],
         right: [{ id: "B", label: "2", role: "other" }],

@@ -83,6 +83,7 @@ access errors first. Select one printable body for a specific image.
 ```json
 {
   "action": "slice",
+  "detail": "full",
   "diagramId": "my-controller",
   "ids": ["case-base"],
   "layer": 4,
@@ -103,7 +104,7 @@ access errors first. Select one printable body for a specific image.
 ```
 
 `slice` leaves the saved assembly unchanged. Supply a trial `patch` to test
-a proposed change. The result includes the first available layer image and
+a proposed change. With `"detail":"full"`, the result includes the first available layer image and
 a `manufacturing` report. For a saved review with images for all selected
 printable bodies, change the action to `workflow` and supply the current
 `expectedRevision` from `inspect`. Review the resulting `review.manufacturing`

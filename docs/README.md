@@ -8,6 +8,7 @@ records maintained in this repository.
 
 | Guide | What it covers |
 | --- | --- |
+| [Install and update JumperBench](software-updates.md) | Managed npm installations, release checks, rollback and local development. |
 | [Browser demo](browser-demo.md) | Greenhouse playground, available tools, browser persistence and automatic GitHub Pages updates. |
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
 | [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |

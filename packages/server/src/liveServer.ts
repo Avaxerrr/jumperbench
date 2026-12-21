@@ -1,4 +1,5 @@
 import { CadAssemblyService } from "./cadAssembly.js";
+import { SoftwareUpdates, updateRequest } from "./softwareUpdates.js";
 import { DeviceFirmware } from "./deviceFirmware.js";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,6 +14,7 @@ export interface LiveViewerOptions {
   port?: number;
   host?: string;
   store: DiagramStateStore;
+  updates?: SoftwareUpdates;
 }
 
 /**
@@ -26,11 +28,13 @@ export class LiveViewerServer {
   private url = "";
   private readonly store: DiagramStateStore;
   private readonly firmware: DeviceFirmware;
+  private readonly updates: SoftwareUpdates;
   private readonly host: string;
   private readonly requestedPort: number;
 
   constructor(options: LiveViewerOptions) {
     this.store = options.store;
+    this.updates = options.updates ?? new SoftwareUpdates();
     this.firmware = new DeviceFirmware(this.store);
     this.host = options.host ?? "127.0.0.1";
     this.requestedPort = options.port ?? 0;
@@ -105,6 +109,19 @@ export class LiveViewerServer {
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const reqUrl = new URL(req.url ?? "/", `http://${this.host}`);
+    if (req.method === "POST" && reqUrl.pathname === "/api/software") {
+      if (req.headers.origin !== this.url || req.headers.host !== new URL(this.url).host ||
+          !req.headers["content-type"]?.startsWith("application/json"))
+        throw Error("Use the local viewer for software updates.");
+      let body = "";
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 1024) throw Error("Invalid software request.");
+      }
+      const result = await this.updates.run(updateRequest.parse(JSON.parse(body)));
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(result)); return;
+    }
     if (req.method === "GET" && reqUrl.pathname === "/api/viewer") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(await getViewerRelease())); return;

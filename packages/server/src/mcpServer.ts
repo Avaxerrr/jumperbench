@@ -1,4 +1,5 @@
 import { DeviceFirmware, FirmwareRequestSchema } from "./deviceFirmware.js";
+import { SoftwareUpdates, updateRequest } from "./softwareUpdates.js";
 import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -27,6 +28,9 @@ import {
   addBoardToSpec,
   addWiresToSpec,
   computeDiagram,
+  restoreStockGeometry,
+  checkStockChanges,
+  stockAdvice,
   searchComponentTemplates,
   getPartCapabilities,
   listBoardDatabaseEntries,
@@ -45,7 +49,9 @@ import { buildStandaloneHtml, loadViewerHtmlTemplate, getViewerRelease, resolveV
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
-import { CadAssemblyService, cadRequest } from "./cadAssembly.js";
+import { editSelection, selectionFields } from "./componentSelection.js";
+import { CadAssemblyService } from "./cadAssembly.js";
+import { cadToolRequest, cadToolResult } from "./cadTool.js";
 import { APP_VERSION } from "./version.js";
 
 // Keep ordinary tool discovery compact. The full contract is returned on demand
@@ -84,6 +90,7 @@ function viewerResourceUri() {
 export const JUMPERBENCH_UI_RESOURCE_URI = viewerResourceUri();
 
 export interface JumperBenchServerOptions {
+  softwareUpdates?: SoftwareUpdates;
   workspacePath?: string;
   dataDir?: string;
   /** Optional directory where standalone `.html` artifacts are written automatically */
@@ -155,6 +162,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     },
   );
 
+  const updates = options.softwareUpdates ?? new SoftwareUpdates();
+  registerAppTool(server, "manage_software_update", {
+    description: "Viewer controls for checking releases and confirming a staged update or rollback.",
+    inputSchema: z.object({ request: updateRequest }), _meta: { ui: { visibility: ["app"] } },
+  }, async ({ request }) => {
+    try { return { content: [], structuredContent: { ...await updates.run(request) } }; }
+    catch (error) { return failedEdit(error); }
+  });
+
   registerAppTool(server, "get_viewer_release", {
     description: "Check the packaged viewer build, optionally returning fresh UI for an explicit in-place refresh. Does not change circuits.",
     inputSchema: z.object({ includeHtml: z.boolean().optional() }), _meta: { ui: { visibility: ["app"] } },
@@ -165,12 +181,12 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
   const cad = new CadAssemblyService(store);
   registerAppTool(server, "manage_cad_assembly", {
-    description: "3D mechanical design for a saved circuit, in mm. Start with inspect. Use schema for coordinates, patches, features, anchors and examples. edit, saveLayout, undo, redo, preview and export require expectedRevision. importStep accepts a linked workspace path or base64. validate checks interference and print limits, measure takes two body ids, render returns an image. All three accept trial patch without saving. references identifies and saves vendor, measured or calibrated photo models. importStl converts mesh solids. profiles manages shared printer settings via printer.op (list first). slice and workflow use profileId or inline profile for estimates only. stress estimates deformation. workflow publishes preview, optional corrections, manufacturing report and ZIP. workflow and restore require expectedRevision. backup returns base64. preview updates the viewer. export produces STEP/STL/3MF files, mesh reads one by token. Evidence labels and geometry checks cannot guarantee physical fit.",
-    inputSchema: cadRequest, _meta: { ui: { visibility: ["model", "app"] } },
+    description: "3D CAD in mm. Start with inspect, add ids for exact geometry, sources, anchors and dependencies. Compact by default. detail:full for complete results or base64 mesh/backup. schema with optional topic gives examples and contracts. Pass expectedRevision for edit, saveLayout, undo, redo, preview, workflow, export and restore. validate, measure (two ids) and render (PNG) accept a trial patch. preview publishes solids. workflow checks fit, slices and packages STEP/STL/3MF. profiles uses printer.op=list. Geometry checks cannot guarantee physical fit.",
+    inputSchema: cadToolRequest, _meta: { ui: { visibility: ["model", "app"] } },
   }, async (req) => {
     try {
-      const { image, ...result } = await cad.request(req);
-      const content = req.action === "mesh" || req.action === "backup" || req.action === "poll" ? [] :
+      const { image, ...result } = await cadToolResult(cad, req);
+      const content = result.base64 || req.action === "poll" ? [] :
         [{ type: "text" as const, text: JSON.stringify(result) }];
       return { content: image ? [...content, { type: "image" as const, ...image as { data: string; mimeType: string } }] : content,
         structuredContent: result };
@@ -212,11 +228,12 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     {
       title: "Render or Validate Interactive Wiring Diagram",
       description:
-        "Renders an interactive wiring diagram from a compact JSON spec (boards/parts + wires) and runs electronics safety checks (VCC->GND shorts, 5V->3.3V, missing GND, UART/I2C swaps, LED missing resistor, reversed polarity). Use `template` for manufacturer records or `catalogId` for a discovered palette preset; omit `pins` to inherit its terminals and defaults. Pin arrays also accept string shorthands like [\"3V3\",\"GND\"]. Set `dryRun: true` to validate without rendering.",
+        "Render or dryRun a wiring diagram and check electronics safety. Prefer discovered catalogId or manufacturer template. Omit pins for stock parts. Rotate the whole part with rotation (0/90/180/270 clockwise) instead of moving terminals. Custom boards accept pins such as [\"3V3\",\"GND\"].",
       inputSchema: z.object({
         workspacePath: z.string().optional().describe("Absolute conversation workspace folder supplied by the agent. Links files to this circuit; never guess another folder."),
         diagramId: z.string().optional().describe("Existing diagram to reopen. Use edit_wiring_diagram for changes."),
         expectedRevision: z.number().int().nonnegative().optional().describe("Required to replace an existing diagram with a different spec."),
+        allowCustomGeometry: z.boolean().optional().describe("Only for intentional stock pinout or artwork changes."),
         spec: ToolWiringSpecSchema.optional().describe(
           "Declarative wiring spec. If omitted, re-opens the last rendered diagram.",
         ),
@@ -243,7 +260,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         },
       },
     },
-    async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme, workspacePath }) => {
+    async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme, workspacePath, allowCustomGeometry }) => {
       if (spec && diagramId && normalizeWiringSpec(spec).id !== diagramId) return failedEdit(new Error("diagramId does not match the provided spec"));
       let activeSpec = spec ?? (diagramId ? (await store.getSnapshot(diagramId))?.spec : await store.getLastSpec());
       if (!activeSpec) {
@@ -261,6 +278,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       let normalized;
       try {
         normalized = normalizeWiringSpec(activeSpec);
+        if (spec) checkStockChanges((await store.getSnapshot(normalized.id))?.spec, normalized, allowCustomGeometry);
       } catch (err) {
         return {
           isError: true,
@@ -287,6 +305,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           content: [{ type: "text", text: lines.join("\n") }],
           structuredContent: {
             valid: errorCount === 0,
+            ...stockAdvice(normalized),
             diagramId: normalized.id,
             summary: {
               boardCount: normalized.boards.length,
@@ -351,6 +370,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         structuredContent: {
           diagramId: normalized.id,
           revision: snapshot.revision,
+          ...stockAdvice(normalized),
           summary: {
             boardCount: normalized.boards.length,
             wireCount: normalized.wires.length,
@@ -376,7 +396,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       ...(snapshot.spec.canvasGroups ? { canvasGroups: snapshot.spec.canvasGroups.map(group => ({ ...group, boardIds: group.boardIds.filter(id => boardIds.includes(id)) })).filter(group => group.boardIds.length) } : {}),
       wires: snapshot.spec.wires?.filter((wire) => boardIds.includes(parsePinRef(wire.from).boardId) || boardIds.includes(parsePinRef(wire.to).boardId)) } : snapshot.spec;
     return { content: [{ type: "text", text: `"${snapshot.spec.title}", revision ${snapshot.revision}. Latest change: ${snapshot.change.source}: ${snapshot.change.label}` }],
-      structuredContent: { diagramId, revision: snapshot.revision, spec, partial: !!boardIds, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo } };
+      structuredContent: { diagramId, revision: snapshot.revision, spec, ...stockAdvice(normalizeWiringSpec(snapshot.spec), boardIds), partial: !!boardIds, canUndo: snapshot.canUndo, canRedo: snapshot.canRedo } };
   });
 
   registerAppTool(server, "get_diagram_updates", {
@@ -445,8 +465,9 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   });
 
   // Incremental edits are ordinary tools: only the initial open tool requests an app.
-  const BoardPatchSchema = z.object({
+  const BoardPatchSchema = z.strictObject({
     id: z.string().min(1, "Board id is required"),
+    rotation: BoardSpecSchema.shape.rotation.describe("Absolute clockwise degrees. Use rotateBoards to turn a group together."),
     iconId: BoardSpecSchema.shape.iconId.nullable().optional(),
     uartRoles: BoardSpecSchema.shape.uartRoles,
     name: z.string().min(1).optional(),
@@ -475,7 +496,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       .describe("Pin pair matching a wire in either direction (e.g. { from: 'uno.D13', to: 'led.IN' })"),
   ]);
 
-  const AddBoardItemSchema = ToolBoardSpecSchema.extend({
+  const AddBoardItemSchema = ToolBoardSpecSchema.strict().extend({
     id: z.string().min(1).optional(),
   });
 
@@ -484,10 +505,13 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
     {
       title: "Edit a Specific Wiring Diagram",
       description:
-        "Patch a specific diagram at an expected revision. Read it first with read_wiring_diagram. Rejects stale writes without changing user work; updates the existing viewer without opening an app. One call is one undoable transaction.",
-      inputSchema: z.object({
+        "Read first with read_wiring_diagram. One undoable edit per call. Rotate existing parts, duplicate a selection or copyFromDiagram with both revisions. Copies include internal wires by default. Rejects stale writes and updates the open viewer.",
+      inputSchema: z.strictObject({
         diagramId: z.string().min(1),
         expectedRevision: z.number().int().positive(),
+        ...selectionFields,
+        restoreStockGeometry: z.array(z.string().min(1)).min(1).optional().describe("Restore stock terminal layout by component ID."),
+        allowCustomGeometry: z.boolean().optional().describe("Explicitly opt into a custom pin layout on stock parts."),
         title: z.string().min(1).optional().describe("Optional new diagram title."),
         description: z.string().optional().describe("Optional new diagram description."),
         canvasGroups: z.array(CanvasGroupSchema).optional().describe("Replace visual canvas frames; [] ungroups all. Does not change electrical connections or Build order."),
@@ -526,6 +550,11 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       title,
       description,
       canvasGroups,
+      rotateBoards,
+      duplicateBoards,
+      copyFromDiagram,
+      restoreStockGeometry: restoreStockGeometryIds,
+      allowCustomGeometry,
       addBoards,
       updateBoards,
       removeBoards,
@@ -550,6 +579,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       if (base.revision !== expectedRevision) return failedEdit(new RevisionConflict(base));
       let nextSpec = base.spec;
       const appliedChanges: string[] = [];
+      const rotations = new Map<string, 0 | 90 | 180 | 270>();
 
       if (title !== undefined || description !== undefined) {
         nextSpec = updateBenchMeta(nextSpec, { title, description });
@@ -579,9 +609,15 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       if (updateBoards && updateBoards.length > 0) {
         for (const patch of updateBoards) {
-          const { id, resetPowerProfile, ...rest } = patch;
+          const { id, rotation, resetPowerProfile, ...rest } = patch;
           if (!nextSpec.boards.some((board) => board.id === id)) return failedEdit(new Error(`Unknown board: ${id}`));
-          nextSpec = updateBoardInSpec(nextSpec, id, resetPowerProfile ? { ...rest, powerProfile: undefined } : rest);
+          if (rotation !== undefined) {
+            if (rotations.has(id)) return failedEdit(new Error("Multiple rotations for " + id));
+            rotations.set(id, rotation);
+          }
+          if (resetPowerProfile || Object.keys(rest).length) {
+            nextSpec = updateBoardInSpec(nextSpec, id, resetPowerProfile ? { ...rest, powerProfile: undefined } : rest);
+          } else if (rotation === undefined) return failedEdit(new Error("Provide a change for " + id));
         }
         appliedChanges.push(`updated board(s): ${updateBoards.map((b) => b.id).join(", ")}`);
       }
@@ -630,9 +666,20 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         }
       }
 
+      let selection;
+      try {
+        if (restoreStockGeometryIds) {
+          nextSpec = restoreStockGeometry(nextSpec, restoreStockGeometryIds);
+          appliedChanges.push(`restored stock geometry for ${restoreStockGeometryIds.join(", ")}`);
+        }
+        selection = await editSelection(store, base, nextSpec, { rotateBoards, duplicateBoards, copyFromDiagram }, rotations, appliedChanges);
+        nextSpec = selection.spec;
+      } catch (error) { return failedEdit(error); }
+
       let normalized;
       try {
         normalized = normalizeWiringSpec(nextSpec);
+        checkStockChanges(base.spec, normalized, allowCustomGeometry);
       } catch (err) {
         return {
           isError: true,
@@ -645,7 +692,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
         };
       }
 
-      const computed = computeDiagram(normalized);
+      const computed = computeDiagram(normalized, { boardPositionOverrides: selection.layout?.positions ?? base.savedState?.boardPositions });
       const errorCount = computed.issues.filter((i) => i.severity === "error").length;
       const warningCount = computed.issues.filter((i) => i.severity === "warning").length;
 
@@ -662,6 +709,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             valid: errorCount === 0,
             diagramId: normalized.id,
             appliedChanges,
+            ...(selection.copied && { copied: selection.copied }),
+            ...stockAdvice(normalized),
             summary: {
               boardCount: normalized.boards.length,
               wireCount: normalized.wires.length,
@@ -675,7 +724,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       let snapshot;
       try { snapshot = await store.editDiagram(diagramId, expectedRevision, () => nextSpec,
-        { source: "ai", label: `AI: ${appliedChanges.join("; ") || "Circuit edit"}` }); }
+        { source: "ai", label: `AI: ${appliedChanges.join("; ") || "Circuit edit"}` }, selection.layout); }
       catch (error) { return failedEdit(error); }
 
       if (options.liveViewer) {
@@ -700,6 +749,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           diagramId: normalized.id,
           revision: snapshot.revision,
           appliedChanges,
+          ...(selection.copied && { copied: selection.copied }),
+          ...stockAdvice(normalized),
           summary: {
             boardCount: normalized.boards.length,
             wireCount: normalized.wires.length,

@@ -148,6 +148,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     editBenchTitle,
     addPart,
     editBoard,
+    restoreGeometry,
     flipBoard,
     deleteBoard,
     deleteBoards,
@@ -615,6 +616,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onClearProbes={clearSimProbes}
             onResetSimControls={resetSimControls}
             onEditBoardInline={(boardId, patch) => editBoard(boardId, patch, { silent: true })}
+            onRestoreGeometry={restoreGeometry}
             onSaveBoardToLibrary={saveNormalizedBoardToLibrary}
             onAddPin={(boardId, side, pin) => addPin(boardId, side, pin)}
             onEditPin={(boardId, pinId) => setEditingPinRef({ boardId, pinId })}

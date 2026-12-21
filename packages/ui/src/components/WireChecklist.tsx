@@ -69,6 +69,7 @@ interface WireChecklistProps {
   onToggleProbeMode: () => void;
   onClearProbes: () => void;
   onResetSimControls: () => void;
+  onRestoreGeometry?: (boardId: string) => void;
   onEditBoardInline: (
     boardId: string,
     patch: {
@@ -134,6 +135,7 @@ export function WireChecklist({
   onClearProbes,
   onResetSimControls,
   onEditBoardInline,
+  onRestoreGeometry,
   onSaveBoardToLibrary,
   onAddPin,
   onEditPin,
@@ -415,6 +417,7 @@ export function WireChecklist({
             onClearProbes={onClearProbes}
             onResetSimControls={onResetSimControls}
             onEditBoardInline={onEditBoardInline}
+            onRestoreGeometry={onRestoreGeometry}
             onSaveBoardToLibrary={onSaveBoardToLibrary}
             onAddPin={onAddPin}
             onEditPin={onEditPin}
