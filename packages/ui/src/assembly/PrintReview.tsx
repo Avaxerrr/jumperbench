@@ -32,13 +32,7 @@ export function PrintReview({ server }: { server: Server }) {
   const layerImage = part && review?.images.find(f => f.id === part.id && f.file.includes("layer-"));
   if (!snapshot) return null;
   const printable = snapshot.design.enclosure || snapshot.design.bodies.some(b => b.role === "printable");
-  const probes = snapshot.preview?.report.probes ?? [];
   return <>
-    {probes.length > 0 && <details class="jb-cad-access">
-      <summary>Access checks · {probes.filter(p => p.clear).length} of {probes.length} clear</summary>
-      {probes.map(p => <p key={p.id}>{p.id} · {p.clear ? "Clear" : "Blocked"}
-        {p.reachGap != null ? " · End gap " + p.reachGap.toFixed(2) + " mm" : ""}</p>)}
-    </details>}
     {printable && <section class="jb-print-review">
       <h3>Print review <small data-status={review?.status}>{review ?
         { blocked: "Blocked", review: "Needs review", checked: "Checks passed" }[review.status] : "Pending"}</small></h3>
@@ -73,9 +67,9 @@ export function PrintReview({ server }: { server: Server }) {
         onClick={() => run({ action: "mesh", token: review.bundle!.token }, review.bundle!.file)}>
         <IconDownload size={14} /> Download review ZIP</button>}
     </section>}
-    {!printable && <details class="jb-print-review"><summary>Printer profiles</summary>
+    {!printable && <section class="jb-print-review"><h3>Printer profiles</h3><p>Add a printable part or enclosure to run a review.</p>
       <PrinterPanel server={server} printable={false} />
-    </details>}
+    </section>}
   </>;
 }
 

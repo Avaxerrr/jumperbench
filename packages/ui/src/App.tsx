@@ -362,6 +362,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
         <ViewerStatus bridge={bridge} syncStatus={syncStatus} />
       </div>
       {assemblyOpen && <AssemblyViewer key={activeSheetId} computed={computed}
+        theme={theme} onToggleTheme={() => setTheme(t => t === "light" ? "dark" : "light")}
         cad={activeRevision === undefined ? undefined : bridge.cad}
         diagramId={sheetTabs.find(tab => tab.id === activeSheetId)?.sourceDiagramId ?? computed.diagram.id}
         initialPart={inspectedBoard?.id} onClose={() => setAssemblyOpen(false)} />}

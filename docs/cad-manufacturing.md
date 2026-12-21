@@ -6,8 +6,7 @@ covers component references, printable solids and revision handling.
 
 ## Choose a printer profile
 
-Open **3D → CAD → Print review**. Before a printable part exists, expand
-**Printer profiles** on the CAD tab. If you haven't chosen a printer, start
+Open **3D → CAD → Print**. You can manage profiles here even before you add a printable part. If you haven't chosen a printer, start
 with **Generic FDM**. Pick a profile and use **Edit settings** to change
 the estimates. Changing material resets density and shrinkage to the
 illustrative values below.

@@ -65,6 +65,7 @@ describe("CAD preview", () => {
       return state;
     });
     await open(api as CadTransport);
+    await click("Print");
     expect(root.textContent).toContain("Outside build volume · lid");
     await click("Run print review");
     expect(api).toHaveBeenCalledWith("test", { action: "workflow", expectedRevision: 2, profileId: "generic",
@@ -72,6 +73,8 @@ describe("CAD preview", () => {
     await click("Edit settings");
     const material = root.querySelector<HTMLSelectElement>('select[aria-label="Material"]')!;
     await act(async () => { material.value = "petg"; material.dispatchEvent(new Event("change")); });
+    await click("Checks");
+    await click("Print");
     expect(root.querySelector<HTMLInputElement>('input[aria-label="Shrinkage (%)"]')?.value).toBe("0.5");
     await click("Run print review");
     expect(api).toHaveBeenCalledWith("test", { action: "workflow", expectedRevision: 2,
@@ -106,6 +109,7 @@ describe("CAD preview", () => {
     await click("Illustrations");
     expect(latest().cad?.illustrated).toBe(true);
     expect(root.textContent).toContain("GLB use illustrations");
+    await click("Checks");
     await click("Check the resistor.");
     expect(root.textContent).toContain("Calipers");
     expect(latest().cad?.selected).toBe("r");
@@ -113,6 +117,7 @@ describe("CAD preview", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
     expect(latest().cad).toBeUndefined();
     expect(root.textContent).toContain("The circuit has changed");
+    await click("Layout");
     await click("Board");
     expect(latest().board.width).toBe(50);
     expect(api.mock.calls.some(([, req]) => req.action === "saveLayout")).toBe(false);
@@ -123,6 +128,7 @@ describe("CAD preview", () => {
       revision: req.action === "saveLayout" ? 3 : 2, hasPreview: false }));
     await open(api as CadTransport);
     await click("CAD");
+    await click("Files");
     await click("Share browser layout");
     expect(api.mock.calls.some(([, req]) => req.action === "saveLayout")).toBe(false);
     await click("Replace shared layout");

@@ -5,8 +5,8 @@ import type { NormalizedWire } from "@jumperbench/core";
 import { cadModel, type CadScene } from "./cad.js";
 import { caseModel, disposeObject, outline, partModel, perfboard } from "./geometry.js";
 import { round, type BoardSettings, type Part } from "./layout.js";
+import { frameCamera, identifyView, matchCamera, resizeCamera, type Camera, type Projection, type View } from "./camera.js";
 
-export type View = "Angle" | "Top" | "Front" | "Side" | "Bottom";
 export interface SceneData {
   cad?: CadScene;
   board: BoardSettings; parts: Part[]; wires: NormalizedWire[];
@@ -16,7 +16,8 @@ export interface SceneData {
   moveTo: (id: string, x: number, y: number) => void;
 }
 
-export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onFailure: () => void) {
+export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onFailure: () => void,
+  onView: (name: View | "Free", projection: Projection) => void, axes: SVGSVGElement) {
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
   if (!context) throw new Error("WebGL 2 unavailable");
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
@@ -24,9 +25,13 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-40, 40, 40, -40, 0.1, 12000);
+  const ortho = new THREE.OrthographicCamera(-40, 40, 40, -40, 0.1, 12000);
+  const perspective = new THREE.PerspectiveCamera(36, 1, 0.1, 40000);
+  let camera: Camera = ortho;
   camera.position.set(100, 140, 150);
-  const controls = new OrbitControls(camera, canvas);
+  const controls = new OrbitControls<Camera>(camera, canvas);
+  controls.minDistance = 0.5;
+  controls.maxDistance = 20000;
   controls.enableDamping = false;
   controls.minZoom = 0.04; controls.maxZoom = 45;
   controls.screenSpacePanning = true;
@@ -72,10 +77,24 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   }
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+  const axisVectors = [new THREE.Vector3(1,0,0), new THREE.Vector3(0,0,-1), new THREE.Vector3(0,1,0)];
+  const axisNodes = Array.from(axes.querySelectorAll<SVGGElement>("g[data-axis]"));
+  function updateAxes() {
+    // Rotate the small orientation indicator with the camera, independent of zoom.
+    const inverse = camera.quaternion.clone().invert();
+    axisNodes.forEach((node, index) => {
+      const pos = axisVectors[index]!.clone().applyQuaternion(inverse).multiplyScalar(29);
+      node.querySelector("line")!.setAttribute("x2", String(pos.x));
+      node.querySelector("line")!.setAttribute("y2", String(-pos.y));
+      node.querySelector("g")!.setAttribute("transform", "translate(" + pos.x + "," + -pos.y + ")");
+    });
+  }
   function draw() {
     frame = 0;
     if (!data) return;
     renderer.render(scene, camera);
+    updateAxes();
+    onView(camera === ortho ? identifyView(camera) : "Free", camera === ortho ? "Orthographic" : "Perspective");
     const elements = labels.querySelectorAll<HTMLElement>("[data-label]");
     for (const el of elements) {
       const part = data.parts.find(p => p.id === el.dataset.label);
@@ -84,6 +103,7 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
       const pos = bbox ? bbox.getCenter(new THREE.Vector3()).setY(bbox.max.y + 1)
         : new THREE.Vector3(part!.x, part!.height + part!.lift + 1, -part!.y);
       pos.project(camera);
+      el.hidden = Math.abs(pos.z) > 1;
       el.style.left = (pos.x + 1) * 50 + "%";
       el.style.top = (1 - pos.y) * 50 + "%";
     }
@@ -92,37 +112,34 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   function resize() {
     width = Math.max(1, canvas.clientWidth); height = Math.max(1, canvas.clientHeight);
     renderer.setSize(width, height, false);
-    const unit = viewSize / Math.min(width, height);
-    camera.left = -width * unit / 2; camera.right = -camera.left;
-    camera.bottom = -height * unit / 2; camera.top = -camera.bottom;
-    camera.updateProjectionMatrix(); invalidate();
+    resizeCamera(camera, width, height, viewSize);
+    invalidate();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   controls.addEventListener("change", invalidate);
 
+  function projection(mode: Projection) {
+    const next = mode === "Orthographic" ? ortho : perspective;
+    if (next === camera) return;
+    viewSize = matchCamera(camera, next, controls.target, width, height);
+    camera = next;
+    controls.object = next;
+    controls.update();
+    invalidate();
+  }
+
   function fit(view?: View) {
+    if (view) projection("Orthographic");
     const { board: b } = data;
     const bounds = new THREE.Box3();
     if (boardMesh.visible) bounds.expandByObject(boardMesh);
     for (const object of visibleBodies()) bounds.expandByObject(object);
     if (bounds.isEmpty()) bounds.expandByObject(boardMesh);
     if (data.enclosure) bounds.expandByObject(shell);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const direction = camera.position.clone().sub(controls.target);
-    if (view === "Angle") direction.set(0.67, 1.28, 1.13);
-    if (view === "Top") direction.set(0, 1, 0.00001);
-    if (view === "Bottom") direction.set(0, -1, 0.00001);
-    if (view === "Front") direction.set(0, 0, 1);
-    if (view === "Side") direction.set(1, 0, 0);
-    controls.target.copy(center);
-    camera.position.copy(center).addScaledVector(direction.normalize(), 3100);
-    controls.update(); camera.updateMatrixWorld();
-    const projected = bounds.applyMatrix4(camera.matrixWorldInverse).getSize(new THREE.Vector3());
-    const size = Math.max(projected.x / width, projected.y / height) * Math.min(width, height);
-    viewSize = Math.max(10, size * 1.28);
-    camera.zoom = 1;
-    resize();
+    viewSize = frameCamera(camera, controls.target, bounds, width, height, view);
+    controls.update();
+    invalidate();
     const s = Math.max(b.width, b.depth, 30);
     light.position.set(-s, s * 2, s);
     Object.assign(light.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 5 * s });
@@ -191,8 +208,8 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
       }
       scene.add(links);
     }
-    if (!previous) { resize(); fit("Angle"); }
-    else if (changed || solidsChanged || previous.enclosure !== next.enclosure) fit();
+    if (!previous) { resize(); fit("Isometric"); }
+    else if (changed || previous.cad?.meshes !== data.cad?.meshes || previous.enclosure !== next.enclosure) fit();
     invalidate();
   }
 
@@ -262,7 +279,7 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   canvas.addEventListener("webglcontextlost", onFailure);
 
   return {
-    update, fit,
+    update, fit, projection,
     async glb() {
       const model = assembly.clone(true);
       model.scale.setScalar(0.001); // glTF uses metres.

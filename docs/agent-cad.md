@@ -37,23 +37,28 @@ listed in the [integration workflow](../.github/workflows/cad.yml).
 ## Review an agent's work
 
 Open **3D → CAD** in the local viewer. An agent publishing a preview updates
-the shared model. Toggle the lid, individual solids or whole layers to inspect
+the shared model. In **Model**, toggle the lid, individual solids or whole layers to inspect
 the interior. Select a body to review its dimensions and source. **Illustrations**
 substitutes familiar component graphics for estimated envelopes. Use the actual
 solids when reviewing fit. The visible scene can also be exported as GLB.
 
-The Board, Parts and Enclosure tabs edit the browser layout. Use **Copy to browser**
+The **Layout** workspace contains the Board, Parts and Enclosure tabs.
+In **CAD → Files**, use **Copy to browser**
 to copy shared dimensions and placements before changing them. **Share browser layout**
 replaces the server layout while retaining custom bodies, constraints and the CAD
 case. Rebuild the preview after changing the layout. A browser layout JSON
 download contains layout settings only.
 
-In **Print review**, expand the notes and check reported errors. Choose a
+In **Checks**, inspect geometry warnings and the results of access probes.
+Click a warning linked to a body to inspect that body in **Model**.
+
+Open **Print** for the print review. Expand the notes and check reported errors. Choose a
 part and click the layer image to enlarge it. To inspect a different layer,
 enter a layer number beside **Run print review**. Choose a [printer profile](cad-manufacturing.md#choose-a-printer-profile)
 or use **Edit settings** to try a different material, nozzle or build volume.
 The viewer rechecks all printable parts and replaces the shared review.
-Download the ZIP for inspection and use **Save backup** for editable CAD data.
+In **Files**, download the review ZIP or individual manufacturing files.
+Use **Save backup** for editable CAD data.
 
 ## Agent workflow
 
