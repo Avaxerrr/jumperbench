@@ -4,6 +4,7 @@ import type { ThemeMode } from "../presets.js";
 import type { ComponentGuide, ComponentPropsMap } from "./propertyUtils.js";
 import type { SafetyIssue, SafetyRule } from "../safety.js";
 import type { SimulationInputState, SimulatedBoardState, SimulationAlert } from "../simulate.js";
+import type { CadReference } from "../cadReference.js";
 import type { PowerProfileInput } from "../powerProfiles.js";
 export type PartCategory = "mcu" | "sensor" | "display" | "actuator" | "module" | "passive" | "active" | "power" | "connector";
 export interface ComponentTemplate {
@@ -176,7 +177,7 @@ export interface PartRuntimeContext {
     sourceCurrentMa: (pinId: string) => number;
 }
 /** Illustrative mechanical envelope in millimetres, independent of SVG dimensions. */
-export interface MechanicalPreset {
+export interface MechanicalPreset extends CadReference {
     model: "module" | "controller" | "display" | "resistor" | "diode" | "fuse" | "led" |
       "capacitor" | "ceramic" | "transistor" | "button" | "header" | "box";
     width: number;

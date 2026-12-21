@@ -57,9 +57,9 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     try { return await Promise.race([request, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Server request timed out. Try reconnecting.")), 10000); })]); }
     finally { clearTimeout(timer); }
   };
-  const http = async (url: string, body?: unknown) => {
+  const http = async (url: string, body?: unknown, timeout = 10000) => {
     const response = await fetch(url, body === undefined ? { cache: "no-store", signal: AbortSignal.timeout(10000) } : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -97,6 +97,13 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    async cad(diagramId, request) {
+      const args = { diagramId, ...request };
+      const result = app ? dataOf(await call("manage_cad_assembly", args))
+        : await http("/api/cad", args, request.action === "preview" ? 120000 : 15000);
+      if (result.error) throw new Error(result.error);
+      return result;
+    },
     async deviceFirmware(request) {
       return app ? dataOf(await call("device_firmware", { ...request })) as unknown as import("@jumperbench/core").FirmwareReply : http("/api/firmware", request);
     },

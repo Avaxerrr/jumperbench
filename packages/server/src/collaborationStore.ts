@@ -149,22 +149,28 @@ export class DiagramStateStore {
       undoLabel: record.past.length ? record.change.label : undefined, redoLabel: record.future.at(-1)?.change.label,
       savedState: state ? { ...state, specOverride: undefined } : undefined });
   }
-  private transact<T>(fn: (data: StoreFile) => T | Promise<T>): Promise<T> {
+  // Keep concurrent reads (including mesh fetches) and writes on the same
+  // per-directory queue. The lock file is only needed between processes.
+  private locked<T>(fn: (data: StoreFile) => Promise<T>): Promise<T> {
     const operation = this.backend.tail.then(async () => {
       await fs.mkdir(path.dirname(this.filePath), { recursive: true });
       const release = await this.lock();
       try {
         this.backend.cache = null;
-        const before = await this.load();
-        const data = clone(before);
-        const result = await fn(data);
-        await this.persist(data, before);
-        this.backend.cache = data;
-        return clone(result);
+        return await fn(await this.load());
       } finally { await release(); }
     });
     this.backend.tail = operation.catch(() => {});
     return operation;
+  }
+  private transact<T>(fn: (data: StoreFile) => T | Promise<T>): Promise<T> {
+    return this.locked(async before => {
+      const data = clone(before);
+      const result = await fn(data);
+      await this.persist(data, before);
+      this.backend.cache = data;
+      return clone(result);
+    });
   }
   private async lock(): Promise<() => Promise<void>> {
     const lockPath = `${this.filePath}.lock`;
@@ -175,7 +181,10 @@ export class DiagramStateStore {
         catch (error) { await handle.close(); await fs.unlink(lockPath); throw error; }
         return async () => { await handle.close(); await fs.unlink(lockPath); };
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        const code = (error as NodeJS.ErrnoException).code;
+        // On Windows a lock file pending deletion can briefly reject exclusive creation.
+        if (process.platform === "win32" && code === "EPERM" && attempt < 5) { await delay(20); continue; }
+        if (code !== "EEXIST") throw error;
         // Never steal a live writer's lock; recover locks left by exited processes.
         try {
           const owner = Number(await fs.readFile(lockPath, "utf8"));
@@ -189,13 +198,20 @@ export class DiagramStateStore {
     }
     throw new Error("Another JumperBench process is saving. Your edit was not applied; try again.");
   }
-  private async read(): Promise<StoreFile> {
-    await this.backend.tail;
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    const release = await this.lock();
-    try { this.backend.cache = null; return await this.load(); }
-    finally { await release(); }
+  private read(): Promise<StoreFile> {
+    return this.locked(async data => data);
   }
+  get dataDirectory(): string { return path.dirname(this.filePath); }
+
+  /** Compare and publish derived data while the circuit revision stays fixed.
+   * Do long-running work before entering this section. Never call back into this store. */
+  async withLockedSnapshot<T>(id: string, publish: (snapshot: DiagramSnapshot) => Promise<T>): Promise<T> {
+    return this.locked(async data => {
+      if (!Object.hasOwn(data.diagrams, id)) throw new Error("Open a saved circuit before editing its assembly.");
+      return publish(this.snapshot(data, id));
+    });
+  }
+
   async getSnapshot(id: string): Promise<DiagramSnapshot | undefined> {
     const data = await this.read();
     return data.diagrams[id] ? this.snapshot(data, id) : undefined;

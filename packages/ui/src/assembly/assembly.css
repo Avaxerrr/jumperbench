@@ -116,6 +116,21 @@
 .jb-fit-issue { color: var(--jb-danger-text); }
 .jb-assembly-panel footer { border-top:1px solid var(--jb-border); padding:14px 17px; font-size:12px; background:var(--jb-bg); }
 .jb-assembly-panel footer p { margin:4px 0 8px; }
+.jb-cad { overflow-wrap: anywhere; }
+.jb-cad summary { font-size:12px; cursor:pointer; color:var(--jb-text-muted); margin-top:8px; }
+.jb-cad .jb-fit-list button.jb-cad-error { color:var(--jb-danger-text); background:var(--jb-danger-bg); }
+.jb-cad p[role=alert] { color:var(--jb-danger-text); }
+.jb-cad .jb-assembly-files button { max-width:100%; }
+.jb-cad .jb-fit-list { max-height:150px; overflow:auto; }
+.jb-cad-items { max-height:185px; overflow:auto; border-block:1px solid var(--jb-border); padding:4px 0; }
+.jb-cad-items > div { display:flex; align-items:center; gap:4px; }
+.jb-cad-items button { flex:1; min-width:0; justify-content:space-between; text-align:left; }
+.jb-cad-items span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.jb-cad-items small, .jb-cad-detail small { text-transform:capitalize; }
+.jb-cad-detail { border:1px solid var(--jb-border); padding:8px 10px; border-radius:8px; margin-top:12px; }
+.jb-cad-detail h3 { margin:0; }
+.jb-cad-detail p { margin:5px 0 0; }
+.jb-cad input[type=checkbox] { accent-color:var(--jb-accent); }
 @media(max-width:740px) {
   .jb-assembly { grid-template-columns:100%; grid-template-rows:46px minmax(0,1.35fr) minmax(0,1fr); }
   .jb-assembly-head { padding:0 6px; gap:2px; }

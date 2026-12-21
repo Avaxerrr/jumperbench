@@ -40,6 +40,7 @@ export interface SavedCircuitRequest {
 
 export interface ViewerRelease { build: string; version: string; html?: string }
 export interface JumperBenchBridge {
+  cad?: import("../assembly/cad.js").CadTransport;
   deviceFirmware?: (request: import("@jumperbench/core").FirmwareRequest) => Promise<import("@jumperbench/core").FirmwareReply>;
   viewerRelease?: () => Promise<ViewerRelease>;
   refreshViewer?: () => Promise<void>;

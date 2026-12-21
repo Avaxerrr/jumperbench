@@ -1,0 +1,236 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import {
+  cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
+  normalizeWiringSpec, resolveCadAssembly, worldCadAnchors, type CadDesign,
+} from "@jumperbench/core";
+import type { DiagramSnapshot, DiagramStateStore } from "./store.js";
+import { artifactPath, atomicWrite, readStep, runCad, sha, type CadFile } from "./cadWorker.js";
+
+const key = z.string().min(1).max(256);
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const record = z.record(z.string(), z.unknown());
+const actions = ["schema", "inspect", "poll", "edit", "saveLayout", "undo", "redo", "importStep",
+  "preview", "validate", "measure", "render", "export", "mesh"] as const;
+export const cadRequest = z.strictObject({
+  action: z.enum(actions), diagramId: key, expectedRevision: z.int().nonnegative().optional(),
+  patch: record.optional(), layout: record.optional(), token: digest.optional(),
+  ids: z.array(key).min(1).max(132).optional(),
+  formats: z.array(z.enum(["step", "stl", "3mf"])).min(1).max(3).optional(),
+  minWall: z.number().min(0).max(100).optional(), clearance: z.number().min(0).max(100).optional(),
+  view: z.enum(["iso", "top", "side", "front"]).optional(),
+  path: z.string().max(1024).optional(), base64: z.string().max(45 * 1024 * 1024).optional(),
+});
+type Request = z.infer<typeof cadRequest>;
+const patchSchema = z.strictObject({
+  board: record.optional(),
+  edits: z.record(key, record.nullable()).optional(),
+  upsert: z.array(cadBodySchema).max(128).optional(),
+  remove: z.array(key).max(128).optional(),
+  enclosure: cadCaseSchema.nullable().optional(),
+});
+
+function reference() {
+  return {
+    coordinates: "Millimetres from board top center. X right, Y back, Z up. Angles clockwise around Z. Body and feature origins are base centers. Box width X, depth Y. Height extrudes along axis (default +Z). X extrusion maps width to -Z and depth to Y. Y extrusion maps width to X and depth to -Z. Apply yaw after axis alignment.",
+    editing: "Inspect first. Supply expectedRevision for mutations. edit.patch merges board fields and per-component edits (null resets one). upsert replaces whole bodies by id, remove takes body IDs. enclosure replaces the case or null removes it. Pass patch to validate, measure or render to try edits without saving. Preview publishes meshes to the viewer. Undo and redo affect mechanical edits only.",
+    references: "Components default to estimated boxes or cylinders. A reference body with matching component id replaces it relative to the component pose. Other IDs use letters/digits/_/- and may attach via attachedTo and optional anchor. Anchor coordinates are local. Case openings can also follow anchors. For STEP use importStep with path relative to linked workspace or base64, then its assetId. Imported origin is retained.",
+    limitations: "Accuracy labels require evidence except estimated. Verify physical dimensions, connector access and printer allowances. Geometry checks do not certify a physical print.",
+    example: { action: "edit", expectedRevision: 0, patch: { upsert: [
+      { id: "washer", role: "printable", label: "Spacer", x: 0, y: 0, z: 10, angle: 0, accuracy: "estimated",
+        features: [{ op: "add", shape: "cylinder", radius: 4, height: 3 },
+          { op: "cut", shape: "cylinder", radius: 1.7, height: 5, z: -1 }] },
+    ] } },
+    design: z.toJSONSchema(cadDesignSchema), patch: z.toJSONSchema(patchSchema),
+  };
+}
+
+interface Record3D {
+  version: 1;
+  revision: number;
+  circuit: string;
+  design: CadDesign;
+  past: CadDesign[];
+  future: CadDesign[];
+  preview?: { meshes: CadFile[]; report: Record<string, unknown> };
+  exports?: CadFile[];
+}
+const circuitKey = (snap: DiagramSnapshot) => sha(JSON.stringify([snap.spec, snap.savedState?.boardPositions]));
+const computed = (snap: DiagramSnapshot) => computeDiagram(normalizeWiringSpec(snap.spec),
+  { boardPositionOverrides: snap.savedState?.boardPositions });
+const stateFile = (root: string) => path.join(root, "assembly.json");
+const assetFile = (root: string, id: string) => path.join(root, digest.parse(id) + ".step");
+
+async function load(root: string, snap: DiagramSnapshot): Promise<Record3D> {
+  try {
+    const state: Record3D = JSON.parse(await fs.readFile(stateFile(root), "utf8"));
+    if (state.version !== 1) throw Error("Unsupported assembly data version.");
+    state.design = cadDesignSchema.parse(state.design);
+    return state;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    const layout = cadLayoutSchema.parse(defaultLayout(snap.spec.title ?? "", snap.spec.description));
+    return { version: 1, revision: 0, circuit: circuitKey(snap), design: { layout, bodies: [] }, past: [], future: [] };
+  }
+}
+
+function describe(snap: DiagramSnapshot, state: Record3D, poll = false) {
+  const stale = state.circuit !== circuitKey(snap);
+  const summary = { revision: state.revision, diagramRevision: snap.revision, stale,
+    hasPreview: !!state.preview && !stale, canUndo: !!state.past.length, canRedo: !!state.future.length };
+  if (poll) return summary;
+  const details = { ...summary, design: state.design, preview: stale ? undefined : state.preview,
+    exports: stale ? undefined : state.exports };
+  try {
+    const { bodies } = resolveCadAssembly(computed(snap), state.design);
+    return { ...details, components: bodies.map(body => ({
+      id: body.id, label: body.label, role: body.role, x: body.x, y: body.y, z: body.z, angle: body.angle,
+      accuracy: body.accuracy, source: body.source, worldAnchors: worldCadAnchors(body),
+      envelope: !state.design.bodies.some(b => b.id === body.id) ? body.features[0] : undefined,
+    })) };
+  } catch (e) {
+    // Keep the design editable when an electrical change removes an attachment target.
+    return { ...details, resolutionError: (e as Error).message };
+  }
+}
+
+function edited(previous: CadDesign, snap: DiagramSnapshot, input: unknown): CadDesign {
+  const patch = patchSchema.parse(input);
+  const layout = structuredClone(previous.layout);
+  layout.board = { ...layout.board, ...patch.board };
+  const edits = new Map(Object.entries(layout.edits));
+  for (const [id, update] of Object.entries(patch.edits ?? {})) {
+    if (update === null) { edits.delete(id); continue; }
+    if (!snap.spec.boards.some(b => b.id === id)) throw Error("Unknown circuit component: " + id);
+    const next = { ...edits.get(id), ...update };
+    // A past measurement does not establish the dimensions of newly edited geometry.
+    if (!update.accuracy && ["model", "width", "depth", "height", "lift"].some(field => field in update)) {
+      next.accuracy = "estimated";
+      if (!update.source) delete next.source;
+    }
+    edits.set(id, next);
+  }
+  layout.edits = Object.fromEntries(edits);
+  const bodies = new Map(previous.bodies.map(b => [b.id, b]));
+  for (const id of patch.remove ?? []) if (!bodies.delete(id)) throw Error("Unknown custom body: " + id);
+  for (const body of patch.upsert ?? []) bodies.set(body.id, body);
+  const enclosure = patch.enclosure === undefined ? previous.enclosure : patch.enclosure ?? undefined;
+  return cadDesignSchema.parse({ layout, bodies: [...bodies.values()], enclosure });
+}
+
+async function assetsFor(root: string, design: CadDesign) {
+  const assets: Record<string, string> = {};
+  for (const body of design.bodies) if (body.assetId && !assets[body.assetId]) {
+    const file = assetFile(root, body.assetId);
+    const bytes = await fs.readFile(file).catch(() => { throw Error("Missing STEP asset for " + body.id); });
+    if (sha(bytes) !== body.assetId) throw Error("STEP asset has changed.");
+    assets[body.assetId] = file;
+  }
+  return assets;
+}
+
+function checkRevision(expected: number | undefined, state: Record3D) {
+  if (expected !== state.revision) throw Error("Inspect the assembly and pass expectedRevision " + state.revision + " before submitting this change.");
+}
+
+export class CadAssemblyService {
+  constructor(private store: DiagramStateStore) {}
+
+  async request(input: unknown): Promise<Record<string, unknown>> {
+    const req = cadRequest.parse(input);
+    const { action, diagramId } = req;
+    if (action === "schema") return reference();
+    const root = path.join(this.store.dataDirectory, "cad", sha(diagramId));
+    const snap = await this.store.getSnapshot(diagramId);
+    if (!snap) throw Error("Open a saved circuit before editing its assembly.");
+    const state = await load(root, snap);
+    if (action === "inspect" || action === "poll") return describe(snap, state, action === "poll");
+    if (action === "mesh") {
+      const file = [...(state.preview?.meshes ?? []), ...(state.exports ?? [])].find(f => f.token === req.token);
+      if (!file || circuitKey(snap) !== state.circuit) throw Error("Unknown or stale assembly file.");
+      const bytes = await fs.readFile(artifactPath(root, file));
+      if (sha(bytes) !== file.token) throw Error("Assembly file changed. Rebuild the model.");
+      return { ...file, base64: bytes.toString("base64") };
+    }
+    if (action === "importStep") return this.importStep(root, req);
+    if (req.patch && !["edit", "validate", "measure", "render"].includes(action))
+      throw Error("Supply patch to edit or try it with validate, measure or render.");
+    if (!["validate", "measure", "render"].includes(action) || req.expectedRevision !== undefined)
+      checkRevision(req.expectedRevision, state);
+
+    const publish = async () => {
+      await fs.mkdir(root, { recursive: true });
+      return this.store.withLockedSnapshot(diagramId, async current => {
+        if (circuitKey(current) !== circuitKey(snap)) throw Error("Circuit changed during CAD operation. Inspect and retry.");
+        checkRevision(req.expectedRevision, await load(root, current));
+        state.revision++;
+        state.circuit = circuitKey(snap);
+        await atomicWrite(stateFile(root), JSON.stringify(state));
+      });
+    };
+    if (action === "edit" || action === "saveLayout" || action === "undo" || action === "redo") {
+      const previous = state.design;
+      if (action === "undo" || action === "redo") {
+        const undo = action === "undo";
+        const target = (undo ? state.past : state.future).pop();
+        if (!target) throw Error("No mechanical change to " + action);
+        (undo ? state.future : state.past).push(previous);
+        state.design = cadDesignSchema.parse(target);
+      } else {
+        state.design = action === "edit" ? edited(previous, snap, req.patch)
+          : { ...previous, layout: cadLayoutSchema.parse(req.layout) };
+        state.past = [...state.past.slice(-9), previous];
+        state.future = [];
+      }
+      if (Buffer.byteLength(JSON.stringify(state.design)) > 2 * 1024 * 1024) throw Error("CAD design exceeds 2 MiB.");
+      resolveCadAssembly(computed(snap), state.design);
+      await assetsFor(root, state.design);
+      delete state.preview;
+      delete state.exports;
+      await publish();
+      return describe(snap, state);
+    }
+    if (action === "measure" && (req.ids?.length !== 2 || req.ids[0] === req.ids[1]))
+      throw Error("Choose two distinct body ids for measurement.");
+    if (action === "export" && circuitKey(snap) !== state.circuit)
+      throw Error("This circuit changed. Rebuild its preview before exporting.");
+    const trial = req.patch !== undefined;
+    const design = trial ? edited(state.design, snap, req.patch) : state.design;
+    const assembly = resolveCadAssembly(computed(snap), design);
+    const { report, files, image } = await runCad(root, {
+      ...assembly, assets: await assetsFor(root, design), action, ids: action === "preview" ? undefined : req.ids,
+      formats: req.formats, minWall: req.minWall, clearance: req.clearance, view: req.view,
+    });
+    if (action === "preview") {
+      if (!files.length) throw Error("The CAD worker returned no visible bodies.");
+      if (circuitKey(snap) !== state.circuit) delete state.exports;
+      state.preview = { meshes: files, report };
+      await publish();
+      return describe(snap, state);
+    }
+    if (action === "export" && files.length) {
+      state.exports = files;
+      await publish();
+    }
+    return { revision: state.revision, diagramRevision: snap.revision, trial, report, files, ...(image && { image }) };
+  }
+
+  private async importStep(root: string, req: Request) {
+    if (Boolean(req.path) === Boolean(req.base64)) throw Error("Provide either a linked STEP path or base64 STEP data.");
+    const bytes = req.path ? await readStep(await this.store.getWorkspace(req.diagramId), req.path)
+      : Buffer.from(req.base64!, "base64");
+    if (bytes.length > 32 * 1024 * 1024 || !bytes.subarray(0, 256).toString("ascii").includes("ISO-10303-21"))
+      throw Error("Expected a STEP file up to 32 MiB.");
+    const assetId = sha(bytes);
+    await fs.mkdir(root, { recursive: true });
+    const temp = await fs.mkdtemp(path.join(root, "import-"));
+    try {
+      const file = assetFile(temp, assetId);
+      await atomicWrite(file, bytes);
+      const { report } = await runCad(root, { action: "import", assets: { [assetId]: file } });
+      await atomicWrite(assetFile(root, assetId), bytes);
+      return { assetId, report };
+    } finally { await fs.rm(temp, { recursive: true, force: true, maxRetries: 3 }); }
+  }
+}

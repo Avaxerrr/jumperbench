@@ -1,0 +1,39 @@
+{
+  "upsert": [
+    {
+      "id": "fan-adapter",
+      "label": "40 mm fan adapter with round outlet",
+      "role": "printable",
+      "accuracy": "estimated",
+      "source": "Illustrative design. Confirm fan hole pitch, screw clearances and hose fit before printing.",
+      "x": 75, "y": 0, "z": 0, "angle": 0,
+      "color": "#578EAD",
+      "anchors": [
+        { "id": "outlet", "x": 0, "y": 0, "z": 30, "angle": 0 },
+        { "id": "inlet", "x": 0, "y": 0, "z": 0, "angle": 0 }
+      ],
+      "features": [
+        { "op": "add", "shape": "box", "width": 40, "depth": 40, "height": 3, "fillet": 3 },
+        {
+          "op": "add", "shape": "loft", "z": 2, "height": 18,
+          "points": [[-9,-16.5],[9,-16.5],[16.5,-9],[16.5,9],[9,16.5],[-9,16.5],[-16.5,9],[-16.5,-9]],
+          "topPoints": [[-5.4,-13],[5.4,-13],[13,-5.4],[13,5.4],[5.4,13],[-5.4,13],[-13,5.4],[-13,-5.4]]
+        },
+        {
+          "op": "add", "shape": "revolve",
+          "points": [[10.5,18],[12.5,18],[12.5,27],[13.5,28],[13.5,28.5],[12.5,30],[10.5,30]]
+        },
+        {
+          "op": "cut", "shape": "loft", "z": -1, "height": 22,
+          "points": [[-7.25,-14],[7.25,-14],[14,-7.25],[14,7.25],[7.25,14],[-7.25,14],[-14,7.25],[-14,-7.25]],
+          "topPoints": [[-4.1,-10.2],[4.1,-10.2],[10.2,-4.1],[10.2,4.1],[4.1,10.2],[-4.1,10.2],[-10.2,4.1],[-10.2,-4.1]]
+        },
+        { "op": "cut", "shape": "cylinder", "radius": 10.5, "z": 17, "height": 14 },
+        { "op": "cut", "shape": "cylinder", "radius": 1.7, "height": 5, "z": -1, "x": -16, "y": -16 },
+        { "op": "cut", "shape": "cylinder", "radius": 1.7, "height": 5, "z": -1, "x": 16, "y": -16 },
+        { "op": "cut", "shape": "cylinder", "radius": 1.7, "height": 5, "z": -1, "x": 16, "y": 16 },
+        { "op": "cut", "shape": "cylinder", "radius": 1.7, "height": 5, "z": -1, "x": -16, "y": 16 }
+      ]
+    }
+  ]
+}

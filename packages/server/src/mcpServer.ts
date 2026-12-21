@@ -45,6 +45,7 @@ import { buildStandaloneHtml, loadViewerHtmlTemplate, getViewerRelease, resolveV
 import type { LiveViewerServer } from "./liveServer.js";
 import { DiagramStateStore, RevisionConflict, DeletedCircuit } from "./store.js";
 import { WorkspaceFiles } from "./workspaceFiles.js";
+import { CadAssemblyService, cadRequest } from "./cadAssembly.js";
 import { APP_VERSION } from "./version.js";
 
 // Keep ordinary tool discovery compact. The full contract is returned on demand
@@ -160,6 +161,20 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   }, async ({ includeHtml }) => {
     try { return { content: [], structuredContent: await getViewerRelease(includeHtml) }; }
     catch (error) { return failedEdit(error); }
+  });
+
+  const cad = new CadAssemblyService(store);
+  registerAppTool(server, "manage_cad_assembly", {
+    description: "3D mechanical design for a saved circuit, in mm. Start with inspect. Use schema for coordinates, patches, features, anchors and examples. edit, saveLayout, undo, redo, preview and export require expectedRevision. importStep accepts a linked workspace path or base64. validate checks interference and print limits, measure takes two body ids, render returns an image. All three accept trial patch without saving. preview updates the viewer. export produces STEP/STL/3MF files, mesh reads one by token. Evidence labels and geometry checks cannot guarantee physical fit.",
+    inputSchema: cadRequest, _meta: { ui: { visibility: ["model", "app"] } },
+  }, async (req) => {
+    try {
+      const { image, ...result } = await cad.request(req);
+      const content = req.action === "mesh" || req.action === "poll" ? [] :
+        [{ type: "text" as const, text: JSON.stringify(result) }];
+      return { content: image ? [...content, { type: "image" as const, ...image as { data: string; mimeType: string } }] : content,
+        structuredContent: result };
+    } catch (error) { return failedEdit(error); }
   });
 
   registerAppTool(server, "device_firmware", {

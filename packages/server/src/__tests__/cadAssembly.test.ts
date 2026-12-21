@@ -1,0 +1,122 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { CadAssemblyService } from "../cadAssembly.js";
+import { createJumperBenchMcpServer } from "../mcpServer.js";
+import { DiagramStateStore } from "../store.js";
+import { LiveViewerServer } from "../liveServer.js";
+
+const cleanup: (() => Promise<unknown>)[] = [];
+afterEach(async () => { for (const fn of cleanup.splice(0).reverse()) await fn(); });
+
+const diagramId = "cad-fixture";
+const spec = { id: diagramId, title: "50 × 70 mm", boards: [{ id: "cpu", template: "espressif/esp32-c3-supermini" }], wires: [] };
+const spacer = { id: "spacer", label: "Spacer", role: "printable", x: 0, y: 0, z: 12, angle: 0,
+  accuracy: "estimated", features: [{ op: "add", shape: "cylinder", radius: 4, height: 3 },
+    { op: "cut", shape: "cylinder", radius: 1.5, height: 5, z: -1 }] };
+
+async function setup() {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "jumperbench-cad-"));
+  cleanup.push(() => fs.rm(dataDir, { recursive: true, force: true, maxRetries: 3 }));
+  const store = new DiagramStateStore(dataDir);
+  const before = await store.openDiagram(spec);
+  const cad = new CadAssemblyService(store);
+  const call = (action: string, args = {}) => cad.request({ action, diagramId, ...args });
+  return { call, store, dataDir, before };
+}
+
+describe("saved mechanical assemblies", () => {
+  it("executes one writer at a time across store instances without changing electrical state", async () => {
+    const { call, dataDir, store, before } = await setup();
+    const separate = new CadAssemblyService(new DiagramStateStore(dataDir));
+    const args = { expectedRevision: 0, patch: { upsert: [spacer], edits: { cpu: { x: 4 } } } };
+    const writes = await Promise.allSettled([call("edit", args), separate.request({ ...args, action: "edit", diagramId })]);
+    expect(writes.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    await expect(call("edit", args)).rejects.toThrow("expectedRevision 1");
+    expect(await separate.request({ action: "inspect", diagramId })).toMatchObject({
+      revision: 1, canUndo: true, design: { bodies: [spacer] }, components: [{ id: "cpu", x: 4 }, { id: "spacer" }],
+    });
+    expect(await call("undo", { expectedRevision: 1 })).toMatchObject({ revision: 2, design: { bodies: [] } });
+    expect(await call("redo", { expectedRevision: 2 })).toMatchObject({ revision: 3, design: { bodies: [spacer] } });
+    expect(await store.getSnapshot(diagramId)).toEqual(before);
+    await store.openDiagram({ ...spec, title: "Edited" }, 1);
+    expect(await call("poll")).toMatchObject({ revision: 3, stale: true });
+    await expect(call("export", { expectedRevision: 3 })).rejects.toThrow("changed");
+  });
+
+  it("does not retain a verification claim when an agent changes the measured dimensions", async () => {
+    const { call } = await setup();
+    await call("edit", { expectedRevision: 0, patch: { edits: { cpu: { width: 19, accuracy: "measured", source: "Calipers" } } } });
+    const moved = await call("edit", { expectedRevision: 1, patch: { edits: { cpu: { x: 2 } } } });
+    expect(moved.components).toMatchObject([{ accuracy: "measured" }]);
+    const resized = await call("edit", { expectedRevision: 2, patch: { edits: { cpu: { height: 8 } } } });
+    expect(resized.components).toMatchObject([{ accuracy: "estimated" }]);
+  });
+
+  it("rejects broken references, unknown fields, missing evidence and unlinked STEP paths", async () => {
+    const { call } = await setup();
+    for (const patch of [{ upsert: [{ ...spacer, attachedTo: "missing" }] },
+      { upsert: [{ ...spacer, accuracy: "verified" }] }, { upsert: [{ ...spacer, assetId: "a".repeat(64) }] },
+      { edits: { cpu: { height: -1 } } }, { edits: { unknown: { angle: 0 } } }, { unknown: true }])
+      await expect(call("edit", { expectedRevision: 0, patch })).rejects.toThrow();
+    await expect(call("importStep", { path: "../external.step" })).rejects.toThrow();
+    await expect(call("importStep", { base64: "Zm9v" })).rejects.toThrow("STEP");
+    await expect(call("mesh", { token: "c".repeat(64) })).rejects.toThrow("Unknown");
+    expect(await call("poll")).toMatchObject({ revision: 0 });
+  });
+
+  it("shares edits between the model, app and live viewer and returns the schema on demand", async () => {
+    const { dataDir, store } = await setup();
+    const { server } = createJumperBenchMcpServer({ dataDir });
+    const client = new Client({ name: "cad-tests", version: "1" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([client.connect(a), server.connect(b)]);
+    cleanup.push(() => server.close(), () => client.close());
+    const name = "manage_cad_assembly";
+    const run = (action: string, args = {}) => client.callTool({ name, arguments: { action, diagramId, ...args } });
+    expect((await client.listTools()).tools.find(t => t.name === name)?._meta).toMatchObject({ ui: { visibility: ["model", "app"] } });
+    expect((await run("schema")).structuredContent).toHaveProperty("design");
+    expect((await run("edit", { patch: { upsert: [spacer] }, expectedRevision: 0 })).structuredContent).toHaveProperty("revision", 1);
+    const live = new LiveViewerServer({ store, port: 0 });
+    const url = await live.start();
+    cleanup.push(() => live.stop());
+    const post = (args: object, origin = url) => fetch(url + "/api/cad", { method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ diagramId, ...args }) });
+    const result = await (await post({ action: "inspect" })).json();
+    expect(result.design.bodies).toEqual([spacer]);
+    const reads = await Promise.all(Array.from({ length: 24 }, () => post({ action: "poll" })));
+    for (const response of reads) expect(await response.json()).toMatchObject({ revision: 1 });
+    result.design.layout.edits.cpu = { angle: 90 };
+    expect((await post({ action: "saveLayout", layout: result.design.layout, expectedRevision: 1 })).ok).toBe(true);
+    expect((await run("inspect")).structuredContent).toMatchObject({
+      revision: 2, design: { bodies: [spacer], layout: { edits: { cpu: { angle: 90 } } } },
+    });
+    expect((await post({ action: "poll" }, "https://example.com")).ok).toBe(false);
+  });
+
+  it.skipIf(!process.env.JUMPERBENCH_CAD_PYTHON)("round trips a real STEP model through the kernel and invalidates old meshes", async () => {
+    const { call } = await setup();
+    await call("edit", { patch: { upsert: [spacer] }, expectedRevision: 0 });
+    const result = await call("export", { formats: ["step"], expectedRevision: 1 });
+    const step = (result.files as { token: string }[])[0]!;
+    const { base64 } = await call("mesh", { token: step.token });
+    const imported = await call("importStep", { base64 });
+    expect(imported).toMatchObject({ report: { solids: 1 } });
+    // STEP preserves the world placement at Z=12. Shift the copy down to the board.
+    const model = { ...spacer, role: "reference", id: "second", x: 20, z: -12, assetId: imported.assetId, features: [] };
+    await call("edit", { patch: { upsert: [model] }, expectedRevision: 2 });
+    await expect(call("mesh", { token: step.token })).rejects.toThrow("stale");
+    const measured = await call("measure", { ids: ["spacer", "second"] });
+    expect(measured).toMatchObject({ report: { distance: expect.closeTo(15, 4), overlapVolume: 0 } });
+    const trial = await call("validate", { patch: { upsert: [{ ...model, x: 1, z: 0 }] } });
+    expect(trial).toMatchObject({ trial: true, report: { valid: false } });
+    expect(await call("poll")).toMatchObject({ revision: 3 });
+    const preview = await call("preview", { expectedRevision: 3 });
+    expect(preview).toMatchObject({ revision: 4, hasPreview: true });
+    const { image } = await call("render", { ids: ["second"] });
+    expect(image).toMatchObject({ mimeType: "image/png" });
+  }, 120000);
+});

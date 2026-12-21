@@ -1,0 +1,154 @@
+# Agent CAD for JumperBench
+
+An agent can build solid parts around a saved circuit, check the assembly and
+publish its preview to **3D → CAD**. The mechanical design has its own history.
+Editing it leaves the schematic, wire checklist and firmware alone.
+
+## Local setup
+
+Build the checkout with Node as described in [Contributing](../CONTRIBUTING.md).
+The optional solid modeling engine uses CadQuery. The following PowerShell example
+uses Python 3.12 and keeps dependencies in the checkout's ignored artifacts folder.
+
+```powershell
+py -3.12 -m venv .local-artifacts/cadenv
+.local-artifacts/cadenv/Scripts/python.exe -m pip install -r packages/server/cad/requirements.txt
+$env:JUMPERBENCH_CAD_PYTHON = (Resolve-Path .local-artifacts/cadenv/Scripts/python.exe).Path
+npm ci
+npm run build
+```
+
+On macOS and Linux, use `python3.12 -m venv .local-artifacts/cadenv` and the
+`bin/python` executable in that environment. Set `JUMPERBENCH_CAD_PYTHON`
+in the process launching the server. With no override, the worker tries
+`python` on Windows or `python3` elsewhere.
+
+Run the built local MCP server or live viewer with that environment. An MCP
+host must load this checkout's `packages/server/dist/cli.js` to discover the tool.
+Two processes sharing `JUMPERBENCH_DATA_DIR` see the same saved assemblies.
+Use a separate data directory for experiments. The static demo and standalone
+HTML retain the [browser layout](perfboard-3d.md). Solid modeling needs the
+local server. Existing layouts, previews and downloads can be read without Python.
+
+## Review an agent's work
+
+Open **3D → CAD** in the local viewer. An agent publishing a preview updates
+the shared model. Toggle the lid, individual solids or whole layers to inspect
+the interior. Select a body to review its dimensions and source. **Illustrations**
+substitutes familiar component graphics for estimated envelopes. Use the actual
+solids when reviewing fit. The visible scene can also be exported as GLB.
+
+The Board, Parts and Enclosure tabs edit the browser layout. Use **Copy to browser**
+to copy shared dimensions and placements before changing them. **Share browser layout**
+replaces the server layout while retaining custom bodies, constraints and the CAD
+case. Rebuild the preview after changing the layout. A browser layout JSON
+download contains layout settings only.
+
+## Agent workflow
+
+Call `manage_cad_assembly` with the saved `diagramId` and an `action`.
+The local viewer uses the same JSON request at `POST /api/cad`.
+Use **inspect** first. The assembly revision is independent of the circuit revision.
+Pass the most recent assembly revision as `expectedRevision` for changes,
+including preview and export. On conflict, inspect and reconcile edits before retrying.
+
+| Action | Input and result |
+| --- | --- |
+| `schema` | Get full design and patch JSON schemas, coordinate conventions and a small example. |
+| `inspect`, `poll` | Read design, resolved poses, world anchors, preview and file tokens, or just check versions and freshness. |
+| `edit` | Submit a `patch`. Merge board fields or component edits, upsert whole bodies by ID, remove IDs or replace the enclosure. |
+| `saveLayout`, `undo`, `redo` | Replace the shared layout or step through the last ten saved design changes. |
+| `importStep` | Supply `path` inside the linked circuit workspace or `base64` STEP data, up to 32 MiB. Receive an asset ID, bounds, volume and solid count. |
+| `validate` | Check solids, interference, optional `clearance` and `minWall` in mm. |
+| `measure` | Pass two body `ids` for shortest surface distance and overlap volume. |
+| `render` | Get an agent-readable PNG. Filter by `ids` and choose `view` from iso, top, side or front. |
+| `preview` | Compute and share binary STL meshes and geometry checks with the live viewer. |
+| `export` | Request `formats` from step, stl and 3mf. Select `ids` or export all printable bodies. Generates separate files per body. |
+| `mesh` | Read a current preview or export `token` as base64. The viewer also offers download buttons. |
+
+**Try before saving.** Supply the proposed `patch` to validate, render or
+measure to evaluate it without changing the saved design. Correct warnings or
+missing evidence, then use edit, preview and export. Reuse the same clearance
+and wall targets on each geometry check. Reopening an edited circuit can mark
+previous meshes stale. Review any missing attachments and rebuild.
+
+### Example enclosure
+
+With a saved circuit containing a component named `cpu` using the C3 SuperMini
+template, try this request. Replace the circuit ID and revision with the values
+from your viewer. The cut follows the USB anchor. Confirm that it reaches the
+wall at the actual component position.
+
+```json
+{
+  "action": "validate",
+  "diagramId": "my-controller",
+  "expectedRevision": 0,
+  "minWall": 1.2,
+  "clearance": 0.4,
+  "patch": {
+    "board": { "caseWidth": 60, "caseDepth": 78, "caseHeight": 22, "standoff": 4 },
+    "edits": { "cpu": { "x": -10, "y": 21, "lift": 3, "angle": 0 } },
+    "enclosure": {
+      "wall": 2, "floor": 2, "lid": 2, "cornerRadius": 4,
+      "posts": [],
+      "openings": [
+        { "op": "cut", "shape": "box", "attachedTo": "cpu", "anchor": "USB",
+          "axis": "y", "width": 13, "depth": 6.5, "height": 15, "fillet": 1 }
+      ]
+    }
+  }
+}
+```
+
+The generated `case-base` is hollow. `case-lid` is a separate flat cover.
+Posts use x, y, radius and holeRadius. Check the actual hole locations.
+Allow for your own retention method and connector reach. This example omits
+lid fasteners. The interior is centered, and standoff is the space below the board.
+
+### Geometry and references
+
+- All dimensions are in millimetres. The center of the board top is (0, 0, 0).
+  X points right, Y toward the back and Z up. Positive angles turn clockwise
+  viewed from above. Components use a lift from the board. Custom solids use
+  their own XYZ origin and can rotate independently.
+- Built-in references are approximate cylinders or boxes. Replace a component
+  with a `reference` body using its ID. Its transform is relative to the circuit
+  component. Set `assetId` to use a STEP solid as the starting geometry.
+  STEP preserves its source coordinates. Use a local offset to align its datum,
+  and define the anchors in the replacement frame. A STEP file supplies solids
+  without the author's parametric history.
+- Use a new ID and role `printable` for custom parts. Body features run in order.
+  Start with an add or a STEP asset. Add, cut or intersect boxes, cylinders,
+  extruded polygon sketches, lofts between profiles and revolved radius/Z profiles.
+  Box/polygon vertical edges and cylinder rims support fillets or chamfers.
+  See the [fan adapter patch](examples/cad-fan-adapter.json). Its 40 mm flange,
+  tapered duct, turned outlet and screw holes demonstrate editable geometry.
+- `attachedTo` references another body. An optional `anchor` names a local datum.
+  Each child pose composes with the parent so changing a component also moves
+  its children and anchored case cuts. A missing parent or cycle is rejected.
+- `estimated` is the default confidence for generated parts. Other labels
+  (`reconstructed`, `measured`, `manufacturer`, `verified`) require a source.
+  These labels describe supplied evidence. They do not independently verify it.
+  Check the exact board revision, pin alignment, connector center and dimensions
+  against the hardware or a dimensioned drawing. A photo alone is insufficient.
+
+## Limits and verification
+
+The CAD board is a solid envelope. Its visible holes are layout guides.
+Solder, leads, cable bends, mounting hardware and ventilation are excluded
+unless explicitly modeled. The worker checks positive volumes and intersections
+and tests triangle edge pairing for STL and 3MF. A selected part with a detected
+error cannot be exported. Other parts may still have issues, so review the full
+report. Wall checks cover case dimensions, posts and overall extents. Additional
+face samples can miss thin regions. Check the slicer preview, measure the hardware
+and print a small fit sample before committing to a complete enclosure.
+
+The local data directory keeps `cad/<circuit hash>/assembly.json`, STEP assets
+and generated files. Back up this directory with the circuit. A wiring JSON export
+does not include CAD data. Keep imported files from trusted sources. The CAD
+worker accepts declarative data and runs with the server user's local permissions.
+
+Run `python -B -m unittest discover -s packages/server/cad -v` using the CAD
+environment to test the kernel. With `JUMPERBENCH_CAD_PYTHON` set, `npm test`
+also exercises the live worker round trip.

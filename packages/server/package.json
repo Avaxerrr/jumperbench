@@ -32,6 +32,8 @@
   "files": [
     "dist",
     "firmware",
+    "cad/worker.py",
+    "cad/requirements.txt",
     "assets"
   ],
   "bin": {

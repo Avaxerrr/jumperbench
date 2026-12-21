@@ -3,7 +3,8 @@ import { simulation } from "./simulation.js";
 import { renderArtwork } from "./artwork.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
-    mechanical: { model: "button", width: 6, depth: 6, height: 5 },
+    mechanical: { model: "button", width: 6, depth: 6, height: 5,
+        anchors: [{ id: "actuator", x: 0, y: 0, z: 5, angle: 0, accuracy: "estimated" }] },
     icon: PART_ICONS.button,
     kind: "button", label: "Push Button / Switch", category: "passive",
     renderGlyph: renderArtwork,

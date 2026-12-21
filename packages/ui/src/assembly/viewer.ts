@@ -2,11 +2,13 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import type { NormalizedWire } from "@jumperbench/core";
+import { cadModel, type CadScene } from "./cad.js";
 import { caseModel, disposeObject, outline, partModel, perfboard } from "./geometry.js";
 import { round, type BoardSettings, type Part } from "./layout.js";
 
 export type View = "Angle" | "Top" | "Front" | "Side" | "Bottom";
 export interface SceneData {
+  cad?: CadScene;
   board: BoardSettings; parts: Part[]; wires: NormalizedWire[];
   selected: string | null; enclosure: boolean; showWires: boolean; move: boolean; snap: boolean;
   measure: boolean; onDistance: (value: string) => void;
@@ -42,6 +44,7 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   let width = 1, height = 1, frame = 0, viewSize = 100;
   let pointer: { x: number; y: number; id?: string; offset?: THREE.Vector3; object?: THREE.Object3D } | undefined;
   const ray = new THREE.Raycaster();
+  const visibleBodies = () => bodies.children.filter(item => item.visible);
   const ruler = new THREE.Group();
   scene.add(ruler);
   function clearRuler() {
@@ -50,7 +53,7 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   }
   function measureAt(e: PointerEvent) {
     point(e);
-    const hit = ray.intersectObject(assembly, true)[0];
+    const hit = ray.intersectObjects([...(boardMesh.visible ? [boardMesh] : []), ...visibleBodies()], true)[0];
     if (!hit) return;
     if (ruler.children.length > 1) clearRuler();
     const marker = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12),
@@ -76,8 +79,11 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
     const elements = labels.querySelectorAll<HTMLElement>("[data-label]");
     for (const el of elements) {
       const part = data.parts.find(p => p.id === el.dataset.label);
-      if (!part) continue;
-      const pos = new THREE.Vector3(part.x, part.height + part.lift + 1, -part.y).project(camera);
+      const bbox = data.cad?.meshes.find(m => m.id === el.dataset.label)?.geometry.boundingBox;
+      if (!part && !bbox) continue;
+      const pos = bbox ? bbox.getCenter(new THREE.Vector3()).setY(bbox.max.y + 1)
+        : new THREE.Vector3(part!.x, part!.height + part!.lift + 1, -part!.y);
+      pos.project(camera);
       el.style.left = (pos.x + 1) * 50 + "%";
       el.style.top = (1 - pos.y) * 50 + "%";
     }
@@ -97,7 +103,10 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
 
   function fit(view?: View) {
     const { board: b } = data;
-    const bounds = new THREE.Box3().setFromObject(assembly);
+    const bounds = new THREE.Box3();
+    if (boardMesh.visible) bounds.expandByObject(boardMesh);
+    for (const object of visibleBodies()) bounds.expandByObject(object);
+    if (bounds.isEmpty()) bounds.expandByObject(boardMesh);
     if (data.enclosure) bounds.expandByObject(shell);
     const center = bounds.getCenter(new THREE.Vector3());
     const direction = camera.position.clone().sub(controls.target);
@@ -123,7 +132,10 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   function update(next: SceneData) {
     const previous = data;
     data = next;
-    if (previous && (previous.measure !== next.measure || previous.parts !== data.parts)) clearRuler();
+    const solidsChanged = previous?.cad?.meshes !== data.cad?.meshes ||
+      previous?.cad?.illustrated !== data.cad?.illustrated;
+    const visibilityChanged = previous?.cad?.hidden !== data.cad?.hidden;
+    if (previous && (previous.measure !== next.measure || previous.parts !== data.parts || solidsChanged || visibilityChanged)) clearRuler();
     const changed = !previous || previous.board !== data.board;
     if (changed) {
       if (boardMesh) disposeObject(boardMesh);
@@ -132,13 +144,31 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
       assembly.add(boardMesh); scene.add(shell);
     }
     shell.visible = data.enclosure;
-    if (!previous || previous.parts !== data.parts) {
+    boardMesh.visible = !data.cad?.hidden.has("perfboard");
+    if (!previous || previous.parts !== data.parts || solidsChanged) {
+      if (pointer) cancel();
       for (const child of [...bodies.children]) disposeObject(child);
-      for (const p of data.parts) if (!p.excluded) bodies.add(partModel(p));
+      if (data.cad) {
+        const parts = new Map(data.parts.map(p => [p.id, p]));
+        for (const mesh of data.cad.meshes) {
+          const part = data.cad.illustrated && mesh.envelope && parts.get(mesh.id);
+          bodies.add(part ? partModel(part) : cadModel(mesh));
+        }
+      } else {
+        for (const p of data.parts) if (!p.excluded) bodies.add(partModel(p));
+      }
+    }
+    if (data.cad) {
+      for (const object of bodies.children) {
+        const id = object.userData.partId;
+        object.visible = !data.cad.hidden.has(id);
+        if (object instanceof THREE.Mesh) object.material.emissive.setHex(id === data.cad.selected ? 0x9f5611 : 0);
+      }
     }
     if (selection) { disposeObject(selection); selection = undefined; }
     const part = data.parts.find(p => !p.excluded && p.id === data.selected);
-    if (part) {
+    const illustrated = data.cad?.illustrated && data.cad.meshes.some(m => m.envelope && m.id === part?.id);
+    if (part && (!data.cad || (illustrated && !data.cad.hidden.has(part.id)))) {
       selection = outline(part.width + 0.6, part.height + 0.5, part.depth + 0.6, 0xffbe48);
       selection.position.set(part.x, part.lift + part.height / 2, -part.y);
       selection.rotation.y = -part.angle * Math.PI / 180;
@@ -162,7 +192,7 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
       scene.add(links);
     }
     if (!previous) { resize(); fit("Angle"); }
-    else if (changed || previous.enclosure !== next.enclosure) fit();
+    else if (changed || solidsChanged || previous.enclosure !== next.enclosure) fit();
     invalidate();
   }
 
@@ -174,10 +204,10 @@ export function createViewer(canvas: HTMLCanvasElement, labels: HTMLElement, onF
   function down(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary) return;
     const world = point(e);
-    let object: THREE.Object3D | undefined = ray.intersectObjects(bodies.children, true)[0]?.object;
+    let object: THREE.Object3D | undefined = ray.intersectObjects(visibleBodies(), true)[0]?.object;
     while (object && object.parent !== bodies) object = object.parent ?? undefined;
     pointer = { x: e.clientX, y: e.clientY, id: object?.userData.partId };
-    if (data.move && object && world && Math.abs(ray.ray.direction.y) > 0.04) {
+    if (!data.cad && data.move && object && world && Math.abs(ray.ray.direction.y) > 0.04) {
       controls.enabled = false;
       pointer.object = object;
       pointer.offset = object.position.clone().sub(world);

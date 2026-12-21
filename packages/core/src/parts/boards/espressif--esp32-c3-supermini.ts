@@ -4,7 +4,17 @@ import { pin, tag } from "../../database/types.js";
 // C3 boot Table 3-3: https://documentation.espressif.com/esp32-c3_datasheet_en.pdf
 // https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32c3/03-errata-description/shared/sar-adc-adc2-not-work.html
 export const board: BoardDatabaseEntry = {
-    definition: { mechanical: { model: "controller", width: 18, depth: 23, height: 4.5, lift: 3 } },
+    definition: { mechanical: {
+        model: "controller", width: 18, depth: 23, height: 4.5, lift: 3,
+        accuracy: "estimated", source: "Illustrative 16-pin SuperMini layout, 2.54 mm pitch",
+        anchors: [
+            { id: "USB", x: 0, y: 11.5, z: 2.79, angle: 0, accuracy: "estimated" },
+            ...["GPIO5", "GPIO6", "GPIO7", "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21",
+                "5V", "GND", "3V3", "GPIO4", "GPIO3", "GPIO2", "GPIO1", "GPIO0"].map((id, i) => ({
+                id, x: i < 8 ? -7.62 : 7.62, y: (7 - 2 * (i % 8)) * 127 / 100, z: 0, angle: 0, accuracy: "estimated" as const,
+            })),
+        ],
+    } },
     firmware: { family: "esp32" },
     id: "espressif/esp32-c3-supermini",
     manufacturer: "Espressif / Community",

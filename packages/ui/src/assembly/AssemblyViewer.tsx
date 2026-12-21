@@ -5,10 +5,13 @@ import { useDialogKeyboard } from "../components/useDialogKeyboard.js";
 import { defaultLayout, gridOffset, inspectFit, limits, models, placeParts, restoreLayout, round, updateBoard,
   type BoardSettings, type Layout, type Model, type Placement } from "./layout.js";
 import { createViewer, type View } from "./viewer.js";
+import { describeBodies, useCadAssembly, useCadMeshes } from "./useCadAssembly.js";
+import { CadPanel } from "./CadPanel.js";
+import type { CadTransport } from "./cad.js";
 import "./assembly.css";
 
-interface Props { computed: ComputedDiagram; initialPart?: string; onClose: () => void }
-type Page = "Board" | "Parts" | "Enclosure";
+interface Props { cad?: CadTransport; diagramId: string; computed: ComputedDiagram; initialPart?: string; onClose: () => void }
+type Page = "Board" | "Parts" | "Enclosure" | "CAD";
 type Numeric = "width" | "height" | "depth" | "x" | "y" | "lift";
 type History = { past: Layout[]; current: Layout; future: Layout[] };
 
@@ -34,7 +37,7 @@ function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
+export function AssemblyViewer({ computed, initialPart, onClose, cad, diagramId }: Props) {
   const dialog = useDialogKeyboard(onClose, ".jb-assembly-close");
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof createViewer> | null>(null);
@@ -62,10 +65,27 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
   const [measure, setMeasure] = useState(false);
   const [distance, setDistance] = useState("");
   const [snap, setSnap] = useState(true);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set(["case-lid"]));
+  const [illustrated, setIllustrated] = useState(false);
+  const [cadSelected, setCadSelected] = useState<string | null>(null);
+  const opened = useRef(false);
+  const server = useCadAssembly(cad, diagramId, () => {
+    if (!opened.current) setPage("CAD");
+  });
+  const cadPage = page === "CAD";
   const layout = history.current, b = layout.board;
   const parts = useMemo(() => placeParts(computed, layout), [computed, layout]);
+  const shared = cadPage ? server.snapshot : undefined;
+  const sharedParts = useMemo(() => shared ? placeParts(computed, shared.design.layout) : parts, [computed, shared, parts]);
+  const items = useMemo(() => shared ? describeBodies(shared, sharedParts) : [], [shared, sharedParts]);
+  const preview = useCadMeshes(cad, diagramId, failed ? undefined : shared, items);
+  const solids = useMemo(() => preview.meshes ? { meshes: preview.meshes, hidden, selected: cadSelected, illustrated } : undefined,
+    [preview.meshes, hidden, cadSelected, illustrated]);
+  const shownBoard = shared?.design.layout.board ?? b;
   const part = parts.find(p => p.id === selected);
-  const active = parts.filter(p => !p.excluded);
+  const active = sharedParts.filter(p => !p.excluded);
+  const labelled = solids ? solids.meshes.filter(p => !hidden.has(p.id)) : active;
+  const shownSelection = cadPage ? cadSelected : selected;
   const fit = useMemo(() => inspectFit(b, parts), [b, parts]);
   const issues = new Set(fit.issues.flatMap(i => i.ids));
   const serialized = JSON.stringify({ version: 1, ...layout });
@@ -89,7 +109,12 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
     if (id) setPage("Parts");
   };
   const edit = (id: string, patch: Partial<Placement>) => {
-    commit({ ...layout, edits: { ...layout.edits, [id]: { ...layout.edits[id], ...patch } } });
+    const next = { ...layout.edits[id], ...patch };
+    if (patch.width || patch.height || patch.depth || patch.model) {
+      next.accuracy = "estimated";
+      delete next.source;
+    }
+    commit({ ...layout, edits: { ...layout.edits, [id]: next } });
   };
   const rotate = () => { if (part && page === "Parts") edit(part.id, { angle: (part.angle + 90) % 360 }); };
   const field = (key: keyof BoardSettings, label: string) => <Field label={label} value={b[key]}
@@ -107,9 +132,11 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
   }, []);
   useLayoutEffect(() => {
     if (failed) return;
-    viewer.current?.update({ board: b, parts, wires: diagram.wires, selected, enclosure, showWires, move, snap, select, measure, onDistance: setDistance,
+    viewer.current?.update({ board: shownBoard, parts: sharedParts, cad: solids, wires: diagram.wires, selected: shownSelection,
+      enclosure: enclosure && !cadPage, showWires: showWires && !cadPage, move: move && !cadPage,
+      snap, select: cadPage ? setCadSelected : select, measure, onDistance: setDistance,
       moveTo: (id, x, y) => { select(id); edit(id, { x, y }); } });
-  }, [b, parts, diagram.wires, selected, enclosure, showWires, move, snap, showLabels, measure, failed]);
+  }, [shownBoard, sharedParts, diagram.wires, shownSelection, solids, cadPage, enclosure, showWires, move, snap, showLabels, measure, failed]);
 
   const exportGlb = async () => {
     if (!viewer.current) return;
@@ -118,13 +145,18 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
     catch { setMessage("Could not export the 3D model. Save the layout to keep your measurements."); }
     finally { setExporting(false); }
   };
+  const toggle = (ids: string[], hide: boolean) => setHidden(current => {
+    const next = new Set(current);
+    for (const id of ids) hide ? next.add(id) : next.delete(id);
+    return next;
+  });
   const stat = (label: string, value: number) => <div><span>{label}</span>
     <b class={value < 0 ? "jb-fit-issue" : ""}>{round(value)} mm</b></div>;
 
   useEffect(() => {
     // Clicking the canvas or disabling an undo button can return focus to the document.
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.altKey || !(e.target instanceof Element)) return;
+      if (cadPage || e.defaultPrevented || e.isComposing || e.altKey || !(e.target instanceof Element)) return;
       if (e.target !== document.body && !dialog.current?.contains(e.target)) return;
       if (e.target.closest("input,select,textarea,[contenteditable]")) return;
       const key = e.key.toLowerCase();
@@ -138,29 +170,30 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  return <div class="jb-assembly" ref={dialog} role="dialog" aria-modal="true" aria-label="3D perfboard" tabIndex={-1}>
+  return <div class="jb-assembly" ref={dialog} role="dialog" aria-modal="true" aria-label="3D perfboard" tabIndex={-1}
+    onPointerDownCapture={() => { opened.current = true; }} onKeyDownCapture={() => { opened.current = true; }}>
     <header class="jb-assembly-head">
       <IconBox size={19} /><strong>3D perfboard</strong>
       <span class="jb-assembly-name">{diagram.title}</span>
-      <button disabled={!history.past.length} aria-label="Undo layout change" title="Undo layout change" onClick={undo}><IconUndo size={15} /></button>
-      <button disabled={!history.future.length} aria-label="Redo layout change" title="Redo layout change" onClick={redo}><IconRedo size={15} /></button>
-      <button onClick={exportGlb} disabled={failed || exporting} title="Download the board and parts for Blender">
+      <button disabled={cadPage || !history.past.length} aria-label="Undo layout change" title="Undo layout change" onClick={undo}><IconUndo size={15} /></button>
+      <button disabled={cadPage || !history.future.length} aria-label="Redo layout change" title="Redo layout change" onClick={redo}><IconRedo size={15} /></button>
+      <button onClick={exportGlb} disabled={failed || exporting || (cadPage && !solids)} title={solids?.illustrated ? "Download visible models including illustrations" : "Download visible models for Blender"}>
         <IconDownload size={14} />{exporting ? "Exporting…" : "Export GLB"}</button>
       <button class="jb-assembly-close" onClick={onClose} aria-label="Close 3D perfboard" title="Return to circuit (Esc)"><IconX size={18} /></button>
     </header>
     <div class="jb-assembly-stage">
-      <canvas ref={canvas} aria-label="Interactive 3D assembly" style={{ cursor: measure ? "crosshair" : move ? "move" : "grab" }} />
+      <canvas ref={canvas} aria-label="Interactive 3D assembly" style={{ cursor: measure ? "crosshair" : !cadPage && move ? "move" : "grab" }} />
       <div ref={labels} class="jb-assembly-labels">
-        {!failed && active.filter(p => showLabels || p.id === selected).map(p =>
-          <span key={p.id} data-label={p.id} class={p.id === selected ? "chosen" : ""}>{p.name}</span>)}
+        {!failed && labelled.filter(p => showLabels || p.id === shownSelection).map(p =>
+          <span key={p.id} data-label={p.id} class={p.id === shownSelection ? "chosen" : ""}>{p.name}</span>)}
       </div>
       {failed ? <div class="jb-assembly-flat">
         <p>WebGL 2 is unavailable. Showing the top layout.</p>
-        <svg viewBox={[-b.width * 0.6, -b.depth * 0.6, b.width * 1.2, b.depth * 1.2].join(" ")}>
-          <rect x={-b.width / 2} y={-b.depth / 2} width={b.width} height={b.depth} fill="#176452" />
+        <svg viewBox={[-shownBoard.width * 0.6, -shownBoard.depth * 0.6, shownBoard.width * 1.2, shownBoard.depth * 1.2].join(" ")}>
+          <rect x={-shownBoard.width / 2} y={-shownBoard.depth / 2} width={shownBoard.width} height={shownBoard.depth} fill="#176452" />
           {active.map(p => <rect key={p.id} transform={`translate(${p.x} ${-p.y}) rotate(${p.angle})`}
             x={-p.width / 2} y={-p.depth / 2} width={p.width} height={p.depth} stroke="#eee" strokeWidth={0.18}
-            fill={p.id === selected ? "#e4a44b" : "#34445c"} onClick={() => select(p.id)}><title>{p.name}</title></rect>)}
+            fill={p.id === shownSelection ? "#e4a44b" : "#34445c"} onClick={() => cadPage ? setCadSelected(p.id) : select(p.id)}><title>{p.name}</title></rect>)}
         </svg>
       </div> : <>
         <div class="jb-assembly-toolbar">
@@ -169,24 +202,31 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
           <button aria-label="Fit assembly" title="Fit assembly" onClick={() => viewer.current?.fit()}><IconMaximize size={14} /></button>
         </div>
         <div class="jb-assembly-tools">
-          <button aria-pressed={move} onClick={() => { if (!move) viewer.current?.fit("Top"); setMeasure(false); setMove(!move); }}>Move parts</button>
-          {move && <button aria-pressed={snap} onClick={() => setSnap(!snap)}>Pitch snap</button>}
+          {!cadPage && <button aria-pressed={move} onClick={() => { if (!move) viewer.current?.fit("Top"); setMeasure(false); setMove(!move); }}>Move parts</button>}
+          {!cadPage && move && <button aria-pressed={snap} onClick={() => setSnap(!snap)}>Pitch snap</button>}
           <button aria-pressed={measure} onClick={() => { setMove(false); setMeasure(!measure); }}>Measure</button>
           <button aria-pressed={showLabels} onClick={() => setLabels(!showLabels)}>Labels</button>
-          <button aria-pressed={showWires} onClick={() => setWires(!showWires)}>Links</button>
-          <button aria-pressed={enclosure} onClick={() => { setEnclosure(!enclosure); if (!enclosure) setPage("Enclosure"); }}>Case</button>
+          {!cadPage && <button aria-pressed={showWires} onClick={() => setWires(!showWires)}>Links</button>}
+          {!cadPage && <button aria-pressed={enclosure} onClick={() => { setEnclosure(!enclosure); if (!enclosure) setPage("Enclosure"); }}>Case</button>}
+          {solids?.meshes.some(m => m.envelope) && <button aria-pressed={illustrated}
+            title="Show detailed component illustrations in place of estimated shapes" onClick={() => setIllustrated(v => !v)}>Illustrations</button>}
+          {solids?.meshes.some(m => m.id === "case-lid") && <button aria-pressed={!hidden.has("case-lid")}
+            onClick={() => toggle(["case-lid"], !hidden.has("case-lid"))}>Lid</button>}
         </div>
         {measure && <div class="jb-assembly-distance">{distance || "Pick two points on the board or parts"}</div>}
-        <div class="jb-assembly-guide">{measure ? "Click a surface to measure · Drag to orbit" : showWires ? "Links show logical connections between part centers" :
-          move ? "Drag a part to move it · R rotates the selection" : "Drag to orbit · Scroll to zoom · Right-drag to pan"}</div>
+        <div class="jb-assembly-guide">{measure ? "Click a surface to measure · Drag to orbit" : !cadPage && showWires ? "Links show logical connections between part centers" :
+          !cadPage && move ? "Drag a part to move it · R rotates the selection" : "Drag to orbit · Scroll to zoom · Right-drag to pan"}</div>
       </>}
       {message && <div class="jb-assembly-message" role="status">{message}</div>}
     </div>
     <aside class="jb-assembly-panel">
-      <nav>{(["Board", "Parts", "Enclosure"] as Page[]).map(v => <button key={v} aria-pressed={page === v}
+      <nav>{(["Board", "Parts", "CAD", "Enclosure"] as Page[]).filter(v => v !== "CAD" || cad).map(v => <button key={v} aria-pressed={page === v}
         onClick={() => { setPage(v); if (v === "Enclosure") setEnclosure(true); }}>
         {v}{v === "Parts" ? " " + parts.length : ""}</button>)}</nav>
       <section class="jb-assembly-pane" key={page}>
+        {cadPage && <CadPanel server={server} preview={preview} items={items} layout={layout}
+          useLayout={next => { commit(next); setPage("Board"); }} hidden={hidden} onHide={toggle}
+          selected={cadSelected} illustrated={illustrated} onSelect={id => { setCadSelected(id); toggle([id], false); }} failed={failed} />}
         {page === "Board" && <>
           <h3>Perfboard <small>mm</small></h3>
           <div class="jb-measures">{field("width", "Width")}{field("depth", "Depth")}{field("thickness", "Thickness")}</div>
@@ -249,9 +289,9 @@ export function AssemblyViewer({ computed, initialPart, onClose }: Props) {
           <p>Checks use rectangular body bounds. Allow extra space for leads, solder, wiring, connectors, supports and print tolerances.</p>
         </>}
       </section>
-      <footer><strong>Estimated dimensions</strong>
+      <footer><strong>{cadPage ? "Check reference dimensions" : "Estimated dimensions"}</strong>
         <p>Verify sizes and mounting positions against your hardware before printing.</p>
-        <small>{stored ? "Layout saved in this browser" : "Storage unavailable · Save a layout file"}</small>
+        <small>{cadPage ? "Shared CAD · Browser layout is separate" : stored ? "Layout saved in this browser" : "Storage unavailable · Save a layout file"}</small>
       </footer>
     </aside>
   </div>;
