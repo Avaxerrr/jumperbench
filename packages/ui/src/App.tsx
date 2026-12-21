@@ -579,7 +579,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
 
         {checklistOpen && (
           <WireChecklist
-            updates={updates}
+            versionButton={updates?.button}
             computed={computed}
             orderedWires={buildOrderedWires}
             wireGroups={buildGroups}
@@ -632,6 +632,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
           />
         )}
       </main>
+      {updates?.dialog}
 
       <SheetTabBar
         onOpenCode={() => { setCodeMounted(true); if (!codeOpen) setChecklistOpen(false); setCodeOpen((value) => !value); }}

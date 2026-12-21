@@ -54,11 +54,12 @@ manual switch to receive managed updates.
 
 ## Check and install
 
-Open the right sidebar and find **Check for updates** under the JumperBench
-version and GitHub link. This checks GitHub for the latest stable release.
+Click the **JumperBench version** button beside the GitHub link at the bottom
+of the right sidebar. In **Software updates**, choose **Check for updates**
+to check GitHub for the latest stable release.
 The UI build menu at the top handles local viewer refresh and reconnection.
 Managed installs check automatically when a viewer is open and the last successful check is
-at least a day old. Turn off **Check daily** to check manually.
+at least a day old. Turn off **Check for updates daily** to check manually.
 Automatic checks back off after network errors. The request uses the server's
 internet connection and sends no circuits, files, models or prompts to GitHub.
 Standalone HTML has no server update controls.

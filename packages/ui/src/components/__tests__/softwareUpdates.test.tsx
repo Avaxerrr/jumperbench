@@ -3,11 +3,11 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SoftwareRequest, SoftwareStatus } from "@jumperbench/core";
-import { SoftwareUpdates, useSoftwareUpdates } from "../SoftwareUpdates.js";
+import { useSoftwareUpdates } from "../SoftwareUpdates.js";
 
 function Sidebar({ request, open = true }: { request?: Parameters<typeof useSoftwareUpdates>[0]; open?: boolean }) {
   const updates = useSoftwareUpdates(request, open);
-  return open && updates ? <SoftwareUpdates {...updates} /> : null;
+  return open && updates ? <><footer>{updates.button}</footer>{updates.dialog}</> : null;
 }
 
 const root = document.createElement("div");
@@ -19,6 +19,12 @@ const click = async (name: string) => {
   await act(async () => { button!.click(); });
 };
 const version = "0.5.0";
+const openUpdates = async () => {
+  const button = root.querySelector<HTMLButtonElement>('footer button[aria-haspopup="dialog"]')!;
+  button.focus();
+  await act(async () => { button.click(); });
+  return button;
+};
 const digest = "a".repeat(64);
 const initial: SoftwareStatus = { managed: true, automatic: true, running: "0.4.0", next: "0.4.0",
   release: { version, digest, notes: "<img> Browser test" }, available: true, notify: true };
@@ -28,6 +34,10 @@ it("requires a second click bound to the reviewed artifact and shows the pending
     r.action === "install" ? { ...initial, previous: initial.running, next: version, notify: false } : initial);
   await act(async () => { render(<Sidebar request={request} />, root); });
   await act(async () => { /* flush the initial async status request */ });
+  expect(root.querySelector('[role="dialog"]')).toBeNull();
+  expect(root.textContent).not.toContain("Check for updates");
+  expect(root.querySelector(".jb-update-dot")).not.toBeNull();
+  await openUpdates();
   expect(root.textContent).toContain("v0.5.0 available");
   expect(root.querySelector("img")).toBeNull();
   await click("Install update"); await click("Cancel");
@@ -43,6 +53,7 @@ it("allows a manual retry after a failed check, with no installation control in 
   const request = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue({ ...initial, managed: false });
   await act(async () => { render(<Sidebar request={request} />, root); });
   await act(async () => { /* flush the initial rejection and re-enable manual checks */ });
+  await openUpdates();
   expect(root.textContent).not.toContain("offline");
   await click("Check for updates");
   expect(root.textContent).toContain("Source installation");
@@ -58,9 +69,11 @@ it("keeps update status while the sidebar is closed and clears unconfirmed insta
   expect(request).toHaveBeenCalledWith({ action: "status" });
   expect(root.textContent).toBe("");
   await toggle(true);
+  await openUpdates();
   await click("Install update");
   await toggle(false);
   await toggle(true);
+  await openUpdates();
   expect(root.textContent).not.toContain("Confirm install");
   expect(root.textContent).toContain("v0.5.0 available");
   expect(request).toHaveBeenCalledTimes(1);
@@ -70,7 +83,23 @@ it("keeps update status while the sidebar is closed and clears unconfirmed insta
 
 it("omits update controls in standalone HTML", () => {
   act(() => render(<Sidebar />, root));
-  expect(root.querySelector(".jb-software")).toBeNull();
+  expect(root.querySelector("button")).toBeNull();
+});
+
+it("opens from the version button without checking, and Escape discards unconfirmed installs", async () => {
+  const request = vi.fn().mockResolvedValue(initial);
+  await act(async () => { render(<Sidebar request={request} />, root); });
+  const button = await openUpdates();
+  expect(button.textContent).toContain("JumperBench v0.4.0");
+  expect(document.activeElement?.textContent).toBe("Check for updates");
+  expect(root.querySelector('footer [role="dialog"]')).toBeNull();
+  await click("Install update");
+  act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  expect(root.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(button);
+  await openUpdates();
+  expect(root.textContent).not.toContain("Confirm install");
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 it("shows the chosen daily setting while saving and restores it if saving fails", async () => {
@@ -79,6 +108,7 @@ it("shows the chosen daily setting while saving and restores it if saving fails"
     .mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
   await act(async () => { render(<Sidebar request={request} />, root); });
   await act(async () => { /* flush initial status */ });
+  await openUpdates();
   const checkbox = root.querySelector("input")!;
   act(() => checkbox.click());
   expect(checkbox.checked).toBe(false);

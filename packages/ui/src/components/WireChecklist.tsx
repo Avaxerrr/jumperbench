@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Fragment } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import type {
   BoardKind,
   BoardSizeMode,
@@ -31,10 +31,9 @@ import {
 } from "./Icons.js";
 import { PartInspectorPanel } from "./PartInspectorPanel.js";
 import { APP_VERSION } from "../version.js";
-import { SoftwareUpdates, type useSoftwareUpdates } from "./SoftwareUpdates.js";
 
 interface WireChecklistProps {
-  updates?: ReturnType<typeof useSoftwareUpdates>;
+  versionButton?: ComponentChildren;
   computed: ComputedDiagram;
   orderedWires?: RoutedWire[];
   wireGroups?: BuildWireGroup[];
@@ -100,7 +99,7 @@ interface WireChecklistProps {
 }
 
 export function WireChecklist({
-  updates,
+  versionButton,
   computed,
   orderedWires,
   wireGroups,
@@ -507,7 +506,7 @@ export function WireChecklist({
       )}
 
       <footer class="jb-sidebar-footer">
-        <span>JumperBench v{updates?.status?.running ?? APP_VERSION}</span>
+        {versionButton ?? <span>JumperBench v{APP_VERSION}</span>}
         <a
           href="https://github.com/Avaxerrr/jumperbench"
           target="_blank"
@@ -518,7 +517,6 @@ export function WireChecklist({
           <IconGithub size={13} />
           <span>Avaxerrr</span>
         </a>
-        {updates && <SoftwareUpdates {...updates} />}
       </footer>
     </aside>
   );
