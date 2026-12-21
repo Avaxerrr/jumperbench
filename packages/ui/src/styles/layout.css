@@ -510,6 +510,15 @@
   color: var(--jb-text-subtle);
 }
 
+.jb-quickadd-choice { display: flex; align-items: center; }
+.jb-quickadd-choice .jb-quickadd-row { min-width: 0; flex: 1; }
+.jb-pin-part, .jb-clear-recent {
+  background: transparent; color: var(--jb-text-muted); border: 0; cursor: pointer;
+}
+.jb-pin-part { padding: 5px; font-size: 16px; }
+.jb-pin-part[aria-pressed=true], .jb-pin-part:hover { color: #e69b16; }
+.jb-clear-recent { float: right; font-size: 11px; }
+.jb-clear-recent:hover { color: var(--jb-text); }
 .jb-quickadd-list {
   display: flex;
   flex-direction: column;

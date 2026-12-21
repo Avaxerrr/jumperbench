@@ -1,7 +1,8 @@
 import { useSimulationInput } from "./useSimulationInput.js";
 import { useCallback, useMemo, useRef, useState } from "preact/hooks";
 import type { ComputedDiagram, MultimeterReading, SimulationResult } from "@jumperbench/core";
-import { measureMultimeter, simulateDiagram, traceElectricalNet } from "@jumperbench/core";
+import { traceConnections, type TraceScope } from "./connectionTrace.js";
+import { measureMultimeter, simulateDiagram } from "@jumperbench/core";
 import { groupBuildWires } from "./buildSequence.js";
 
 export type BenchLens = "workbench" | "build";
@@ -35,7 +36,17 @@ export function useBenchLenses({
   // Workbench interactive tools: Power ON/OFF (live sim), Trace Net, and 2-Probe Multimeter
   const [traceMode, setTraceModeState] = useState<boolean>(false);
   const [tracedPinRef, setTracedPinRef] = useState<string | null>(null);
-  const [traceThroughPassives, setTraceThroughPassives] = useState<boolean>(true);
+  const [traceScope, setTraceScope] = useState<TraceScope>("net");
+  const [traceWireId, setTraceWireId] = useState<string | null>(null);
+  const startTrace = (ref: string | null, scope: TraceScope = traceScope, wireId: string | null = null) => {
+    setProbeModeState(false);
+    setProbeRedPin(null);
+    setProbeBlackPin(null);
+    setTraceModeState(true);
+    setTraceScope(scope);
+    setTraceWireId(wireId);
+    setTracedPinRef(ref);
+  };
   const { simInput, toggleSimPower, toggleSimSwitch, setSimPotPosition, cycleSimGpio, setSimGpioDrive, toggleSimMcuUsb, resetSimulationInput } = useSimulationInput(computed);
   const [probeMode, setProbeModeState] = useState<boolean>(false);
   const [probeRedPin, setProbeRedPin] = useState<string | null>(null);
@@ -77,6 +88,8 @@ export function useBenchLenses({
   );
 
   const toggleTraceMode = useCallback(() => {
+    setTraceScope("net");
+    setTraceWireId(null);
     setTraceModeState((prev) => {
       const next = !prev;
       if (next) {
@@ -137,10 +150,9 @@ export function useBenchLenses({
 
   const activeTrace = useMemo(() => {
     if (lens !== "workbench" || !traceMode || !tracedPinRef || !computed) return null;
-    return traceElectricalNet(computed.diagram, tracedPinRef, {
-      throughPassives: traceThroughPassives,
-    });
-  }, [computed, lens, traceMode, traceThroughPassives, tracedPinRef]);
+    if (!computed.diagram.pinMap.has(tracedPinRef)) return null;
+    return traceConnections(computed.diagram, tracedPinRef, traceScope);
+  }, [computed, lens, traceMode, traceScope, tracedPinRef]);
 
   const simActive = lens === "workbench" && (simInput.powered || probeMode);
 
@@ -223,8 +235,7 @@ export function useBenchLenses({
     exitDiagnostics,
     tracedPinRef,
     setTracedPinRef,
-    traceThroughPassives,
-    setTraceThroughPassives,
+    traceScope, traceWireId, startTrace,
     activeTrace,
     simInput,
     simulation,

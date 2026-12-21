@@ -1,4 +1,5 @@
 import { matchShortcut, shortcutEventAllowed } from "./shortcuts.js";
+import { copyParts, cutParts, pasteParts, rotateParts, type ComponentClip, type ComponentCommand } from "./componentEdits.js";
 import { useCircuitActions } from "./useCircuitActions.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Arrangement, ComputedDiagram, Point, ThemeMode, WiringSpecInput } from "@jumperbench/core";
@@ -707,6 +708,33 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
     updateActiveSheet((sheet) => ({ ...sheet, wiredKeys: [] }), { syncBridge: true });
   }, [updateActiveSheet]);
 
+  const [clipboard, setClipboard] = useState<ComponentClip | null>(null);
+  const editParts = (command: ComponentCommand, ids: Set<string>, at?: Point) => {
+    if (!computed || !spec) return;
+    if (command === "rotate" || command === "rotateBack") {
+      if (!ids.size || layoutLocked) return;
+      const result = rotateParts(spec, computed, ids, command === "rotate");
+      commitSpec(() => result.spec, { positions: result.positions, toastMsg: command === "rotate" ? "Rotated 90° clockwise" : "Rotated 90° counterclockwise" });
+      setSelectedWireId(null);
+      setSelectedBoardIds(ids);
+      return;
+    }
+    const clip = command === "paste" ? clipboard : copyParts(spec, computed, ids, colorOverrides);
+    if (!clip) return;
+    const description = clip.parts.length === 1 ? "1 component" : `${clip.parts.length} components`;
+    if (command === "copy" || command === "cut") setClipboard(clip);
+    if (command === "copy") {
+      showToast(`Copied ${description}`);
+      return;
+    }
+    const result = command === "cut" ? cutParts(spec, computed, ids)
+      : pasteParts(spec, computed, clip, command === "paste" ? at : undefined);
+    const verb = command === "cut" ? "Cut" : command === "duplicate" ? "Duplicated" : "Pasted";
+    commitSpec(() => result.spec, { positions: result.positions, toastMsg: `${verb} ${description}` });
+    setSelectedWireId(null);
+    setSelectedBoardIds(result.selection);
+  };
+
   const { editBenchTitle, addPart, editBoard, deleteBoard, deleteBoards, flipBoard, addPin, editPin, deletePin, reorderPin, connectPins, breakWire, breakWires, editWireNote, editWireElectrical, saveCanvasGroup, removeCanvasGroup } = useCircuitActions({
     spec, computed, boardPositions, commitSpec, allowUnsafeWiring, showToast,
     setEditingBoardId, setSelectedWireId, setColorPickerWireId, setEditingPinRef,
@@ -986,6 +1014,8 @@ export function useDiagramState({ initialSidebarOpen = true }: { initialSidebarO
     redo,
     editBenchTitle,
     addPart,
+    editParts,
+    canPaste: !!clipboard,
     editBoard,
     flipBoard,
     deleteBoard,

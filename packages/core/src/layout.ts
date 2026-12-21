@@ -33,6 +33,8 @@ export interface PositionedPin {
 }
 
 export interface PositionedBoard {
+  /** Render local artwork once under this transform. Routing uses the outer world geometry. */
+  artwork?: { local: PositionedBoard; transform: string };
   board: NormalizedBoard;
   rect: Rect;
   headerHeight: number;
@@ -305,7 +307,35 @@ function computeSideAffinity(
   };
 }
 
+function orientSize<T extends { width: number; height: number }>(board: NormalizedBoard, size: T): T {
+  return board.rotation === 90 || board.rotation === 270
+    ? { ...size, width: size.height, height: size.width } : size;
+}
+
 function buildPositionedBoard(
+  board: NormalizedBoard, x: number, y: number,
+  size: { width: number; height: number; headerHeight: number }, metrics: LayoutMetrics,
+): PositionedBoard {
+  const angle = board.rotation ?? 0;
+  if (!angle) return buildLocalBoard(board, x, y, size, metrics);
+  const local = buildLocalBoard(board, 0, 0, orientSize(board, size), metrics);
+  const originX = angle === 270 ? x : x + size.width;
+  const originY = angle === 90 ? y : y + size.height;
+  const rotate = (a: number, b: number) => angle === 90 ? [-b, a] as const
+    : angle === 180 ? [-a, -b] as const : [b, -a] as const;
+  const pins = local.pins.map(p => {
+    const [px, py] = rotate(p.x, p.y);
+    const [sx, sy] = rotate(p.stubX, p.stubY);
+    const [dx, dy] = rotate(p.dx, p.dy);
+    const point = { x: originX + px, y: originY + py };
+    return { ...p, ...point, dx, dy, stubX: originX + sx, stubY: originY + sy,
+      connector: p.connector && { ...orientSize(board, p.connector), ...point } };
+  });
+  return { ...local, rect: { x, y, width: size.width, height: size.height }, pins,
+    artwork: { local, transform: `translate(${originX} ${originY}) rotate(${angle})` } };
+}
+
+function buildLocalBoard(
   board: NormalizedBoard,
   x: number,
   y: number,
@@ -487,7 +517,7 @@ export function layoutBoards(
 
   const sizes = new Map<string, { width: number; height: number; headerHeight: number }>();
   for (const board of diagram.boards) {
-    sizes.set(board.id, measureBoardSize(board, metrics));
+    sizes.set(board.id, orientSize(board, measureBoardSize(board, metrics)));
   }
 
   const anchor = selectAnchorBoard(diagram);

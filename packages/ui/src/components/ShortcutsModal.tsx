@@ -26,6 +26,14 @@ const GUIDE_SECTIONS: Array<{ kicker: string; items: GuideItem[] }> = [
         body: "Press A to search stock and saved custom components at your cursor, or Shift+A to browse the full catalog. Right-click a component, group, wire, or empty canvas for its context actions.",
       },
       {
+        title: "Reuse components",
+        body: "Star a Quick Add result to keep it above recent parts. Select parts and press Ctrl+D to duplicate or Ctrl+C and Ctrl+V to copy across circuit tabs. R and Shift+R turn the selection by 90°.",
+      },
+      {
+        title: "Inspect a pin",
+        body: "Right-click a pin for direct wires, the whole net, or one connection. Press T while pointing at a pin to trace it. Open the wire count to pick a wire and use Isolate to hide the rest.",
+      },
+      {
         title: "Connect & customize wires",
         body: "Click a pin hole, then a target pin hole to connect them. Select a wire and press Delete to disconnect it, or press K and drag across wires to preview a cut. Release to disconnect; Esc cancels the stroke. Component and group menus offer counted bulk disconnect actions.",
       },

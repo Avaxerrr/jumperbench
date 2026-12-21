@@ -32,6 +32,11 @@ position, or the visible canvas center when there is no pointer position. Use
 arrow keys and Enter to choose a result, Escape to close, and Tab to navigate
 controls normally. Right-click opens actions for the object under the pointer.
 
+Quick Add remembers the last eight distinct catalog or library entries placed
+from Quick Add or the full catalog. Star a result to pin it above recent parts.
+**Clear recent** keeps favorites. These preferences stay in this browser when
+local storage is available. Search still covers the entire catalog and library.
+
 | Command | Shortcut |
 | --- | --- |
 | Select tool / hand tool | V / H |
@@ -39,6 +44,9 @@ controls normally. Right-click opens actions for the object under the pointer.
 | Temporarily pan | Hold Space and drag |
 | Fit entire circuit / focus selection | F / Shift+F |
 | Select all components | Ctrl+A |
+| Duplicate selected components | Ctrl+D |
+| Copy / cut / paste components | Ctrl+C / Ctrl+X / Ctrl+V |
+| Rotate clockwise / counterclockwise by 90° | R / Shift+R |
 | Create group / ungroup | G / Shift+G |
 | Edit selected component, group, or wire | Enter |
 | Delete selected components or disconnect selected wire | Delete |
@@ -48,6 +56,28 @@ controls normally. Right-click opens actions for the object under the pointer.
 
 Command replaces Ctrl on macOS. Keyboard handlers, the in-app shortcut list, and
 control hints use `packages/ui/src/state/shortcuts.ts` as their source.
+
+### Copy, paste and rotate
+
+Select one or more components and use the shortcuts or right-click a selected
+component. **Duplicate** offsets a copy and leaves the clipboard intact.
+**Copy** and **Cut** use the workbench clipboard, which is shared between
+circuit tabs in the current viewer until you reload or close it. Right-click
+empty canvas to paste there, or press **Ctrl+V** at the pointer. With no
+pointer position in a new tab, paste starts at the center of the view.
+
+Copies keep part settings, orientation, relative layout and wires with both
+ends selected. New parts and wires receive their own IDs. External wires and
+group frames stay behind. Cutting removes the selected parts and all attached
+wires. Undo a paste in the destination tab and undo a cut in the source tab.
+Use **Select contents** on a group to edit its members together.
+
+Rotation turns the selection around its center and reroutes wires to the same
+terminals. Layout lock disables rotation. The optional board field `rotation`
+stores clockwise degrees (0, 90, 180 or 270). Omitted angles mean zero.
+Older viewers that ignore this field display the original orientation.
+
+### Wire and diagnostic tools
 
 With **K** active, drag the left mouse button across wires to preview a cut.
 Release to disconnect the highlighted wires as one undoable operation. Escape

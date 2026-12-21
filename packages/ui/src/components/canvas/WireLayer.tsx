@@ -35,6 +35,8 @@ interface WireLayerProps {
   allowUnsafeWiring: boolean;
   onHoverWire: (wireId: string | null) => void;
   onSelectWire: (wireId: string | null) => void;
+  onContextWire?: (id: string, event: MouseEvent) => void;
+  isolateTrace?: boolean;
   onOpenWireActions: (wireId: string) => void;
   onQuickToggleWired: (stableKey: string) => void;
   onBreakWire: (wireId: string) => void;
@@ -69,6 +71,7 @@ export function WireLayer({
   onHoverWire,
   onSelectWire,
   onOpenWireActions,
+  onContextWire, isolateTrace,
   onQuickToggleWired,
   onBreakWire,
   onTracePin,
@@ -77,6 +80,7 @@ export function WireLayer({
   return (
     <g>
       {computed.wires.map((rw, idx) => {
+        if (isolateTrace && activeTrace && !activeTrace.wireIds.has(rw.wire.id)) return null;
         const inTab = visibleWireIds.has(rw.wire.id);
         const isTraced = activeTrace ? activeTrace.wireIds.has(rw.wire.id) : false;
         const isIsolated =
@@ -152,6 +156,7 @@ export function WireLayer({
           <g
             key={rw.wire.id}
             data-wire-id={rw.wire.id}
+            data-traced={isTraced}
             data-disconnect-preview={disconnectPreview}
             data-knife-preview={knifeHitWireIds.has(rw.wire.id)}
             data-connection-highlighted={connectionWireIds?.has(rw.wire.id) ?? false}
@@ -170,6 +175,7 @@ export function WireLayer({
               e.preventDefault();
               e.stopPropagation();
               if (suppressContextMenu?.()) return;
+              if (onContextWire && lens === "workbench") { onContextWire(rw.wire.id, e); return; }
               onSelectWire(rw.wire.id);
               onOpenWireActions(rw.wire.id);
             }}
@@ -252,7 +258,8 @@ export function WireLayer({
       {/* Overlay layer for safety (!) and wired (✓) badges so crossing wires never slice them */}
       {computed.wires.map((rw) => {
         const inTab = connectionWireIds !== null ? connectionWireIds.has(rw.wire.id) || focusWireId === rw.wire.id : visibleWireIds.has(rw.wire.id);
-        if (!inTab) return null;
+        if (isolateTrace && activeTrace && !activeTrace.wireIds.has(rw.wire.id)) return null;
+        if (!inTab && !activeTrace?.wireIds.has(rw.wire.id)) return null;
         const isIsolated =
           traceMode
             ? activeTrace?.wireIds.has(rw.wire.id) ?? false

@@ -176,7 +176,7 @@ export function CanvasTooltip({
                   ? "Trace Net: click pin to highlight connected electrical path"
                   : simPowered && hoveredBoard && isPartGpioPin(hoveredBoard, hoveredPin)
                     ? "Click to wire · Shift+Click to cycle GPIO HIGH / LOW"
-                    : "Click pin to wire · Right-click pin for terminal actions"}
+                    : `Click to wire · T to trace · Right-click for connections (${computed.diagram.wires.filter(w => w.fromRef === hoveredPin.ref || w.toRef === hoveredPin.ref).length} direct)`}
           </div>
         </div>
       ) : focusedWire ? (() => {

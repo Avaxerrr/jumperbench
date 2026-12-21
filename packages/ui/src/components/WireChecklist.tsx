@@ -55,6 +55,7 @@ interface WireChecklistProps {
   activeTab?: "primary" | "bom";
   onChangeTab?: (tab: "primary" | "bom") => void;
   onToggleWired: (stableKey: string, checked?: boolean) => void;
+  onTraceConnection?: (ref: string) => void;
   onSelectWire: (wireId: string | null) => void;
   onHoverWire: (wireId: string | null) => void;
   onOpenColorPicker: (wireId: string) => void;
@@ -119,6 +120,7 @@ export function WireChecklist({
   onChangeTab,
   onToggleWired,
   onSelectWire,
+  onTraceConnection,
   onHoverWire,
   onOpenColorPicker,
   onFocusBoard,
@@ -398,7 +400,7 @@ export function WireChecklist({
             computed={computed}
             selectedBoard={selectedBoard}
             selectedCount={selectedCount}
-            connectionsView={{ wiredKeys, selectedWireId, colorOverrides, theme, onSelectWire }}
+            connectionsView={{ wiredKeys, selectedWireId, colorOverrides, theme, onSelectWire, onTraceConnection }}
             simPowered={simPowered}
             simInput={simInput}
             simulation={simulation}

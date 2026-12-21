@@ -10,6 +10,31 @@ tooltips remain available without replacing the board's connection view. Empty
 canvas or Escape clears the selection. Trace Net and the multimeter keep their
 own highlighting behavior.
 
+## Trace a pin
+
+In Workbench, right-click a pin to preview **Direct connections**, **Trace
+entire net** or an individual wire. Hover or focus a menu action to preview
+it, then select it to keep the highlight. Right-click a component for
+**Trace by pin**, or a wire for its net, endpoints and connected components.
+The Inspector groups wires by pin and offers **Trace net** beside each group.
+
+Press **T** over a pin to trace it immediately. Away from pins, **T** toggles
+the Trace tool. A normal pin click still starts wiring when no tool is active.
+
+- **Direct** shows only wires touching the selected pin.
+- **Entire net** follows shared terminals and internal connections. This
+  is the default. A wire continuing from a display's supply pin to a resistor
+  appears here even if it does not touch the starting board.
+- **Through series parts** extends the highlight through supported components
+  such as resistors. This can span several electrical nets.
+
+Open the wire count to preview or select one wire. **Show all** restores the
+selected scope. **Isolate** hides unrelated wires and **Fit** frames the
+highlighted connections. **Clear** leaves the tool ready for another pin.
+**Escape** exits Trace after any open context menu is dismissed.
+
+## Build and groups
+
 In **Build**, select a board or click a named group's heading, then use **Show all
 connections**. The button identifies the selected board or group. A group view
 includes all wires attached to its members, including connections outside the

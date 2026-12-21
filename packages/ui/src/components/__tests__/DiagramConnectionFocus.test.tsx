@@ -23,7 +23,7 @@ const computed = computeDiagram(normalizeWiringSpec({ title: "Selected board foc
 const noop = () => {};
 const props: ComponentProps<typeof DiagramCanvas> = {
   sheetId: "one", savedViewport: null, onViewportChange: noop, computed, lens: "workbench", traceMode: false,
-  simPowered: false, buildActiveWireId: null, activeTrace: null, traceThroughPassives: true, simulation: null,
+  simPowered: false, buildActiveWireId: null, activeTrace: null, traceScope: "net", traceWireId: null, simulation: null,
   simInput: DEFAULT_SIMULATION_INPUT, probeMode: false, probeRedPin: null, probeBlackPin: null, activeTab: "Other",
   visibleWireIds: new Set(["other"]), hoveredWireId: "other", selectedWireId: null,
   selectedBoardIds: new Set(["a"]), connectionBoardIds: new Set(["a"]), setSelectedBoardIds: noop,
@@ -32,7 +32,7 @@ const props: ComponentProps<typeof DiagramCanvas> = {
   onSelectSingleBoard: noop, onOpenWireActions: noop, onQuickToggleWired: noop, onMoveBoards: noop, onDeleteBoards: noop,
   onFlipBoard: noop, onBreakWire: noop, onBreakWires: noop, onOpenAddPart: noop, onToggleShortcuts: noop, onToggleLock: noop,
   onResetLayout: noop, onOpenAddPartAt: noop, onQuickAddPartAt: noop, onEditBoard: noop, onOpenBoardInfo: noop, onEditPin: noop,
-  onConnectPins: () => false, onTracePin: noop, onExitTraceMode: noop, onToggleTraceThroughPassives: noop,
+  onConnectPins: () => false, onTracePin: noop, onExitTraceMode: noop,
   onToggleSimPower: noop, onToggleProbeMode: noop, onToggleTraceMode: noop, onToggleSimSwitch: noop, onToggleSimMcuUsb: noop,
   onCycleSimGpio: noop, onPlaceSimProbePin: noop,
 };

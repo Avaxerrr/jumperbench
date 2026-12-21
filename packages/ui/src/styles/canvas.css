@@ -505,16 +505,34 @@
   z-index: 25;
 }
 
+.jb-trace-title { max-width: 200px; text-overflow: ellipsis; overflow: hidden; }
+.jb-trace-results {
+  position: absolute; top: calc(100% + 6px); right: 0; padding: 5px; max-height: 40vh;
+  max-width: 100%; overflow: auto; background: var(--jb-surface); border: 1px solid var(--jb-border);
+  border-radius: 8px; box-shadow: var(--jb-shadow);
+}
+.jb-trace-results button, .jb-trace-bar select {
+  color: var(--jb-text); background: var(--jb-surface); border: 1px solid var(--jb-border);
+  font: inherit; padding: 5px; border-radius: 5px; cursor: pointer;
+}
+.jb-trace-results button { white-space: normal; overflow-wrap: anywhere; display: block; width: 100%; text-align: left; border: 0; }
+.jb-trace-results button:hover, .jb-trace-bar button[aria-pressed="true"] {
+  background: var(--jb-surface-hover); color: var(--jb-accent-text);
+}
 .jb-trace-bar {
+  width: max-content;
+  max-width: calc(100% - 36px);
+  flex-wrap: wrap;
+  justify-content: center;
   position: absolute;
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 14px;
-  border-radius: 999px;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
   background: var(--jb-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);

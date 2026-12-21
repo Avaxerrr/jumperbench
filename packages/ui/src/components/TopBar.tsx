@@ -320,7 +320,7 @@ export function TopBar({
                 class={`jb-lens-btn ${traceMode ? "jb-lens-btn-active jb-lens-btn-trace" : ""}`}
                 style={{ padding: "3px 8px", fontSize: "11.5px" }}
                 onClick={onToggleTraceMode}
-                title="Trace Net: click any pin or wire to highlight the full connected electrical path"
+                title="Trace Net: press T over a pin or right-click for connection options"
               >
                 <IconZap size={12} />
                 <span>Trace</span>

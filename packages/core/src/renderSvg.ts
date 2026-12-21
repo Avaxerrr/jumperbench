@@ -177,12 +177,13 @@ export function renderDiagramSvg(
 
   // Layer 2: Boards (Distinct Physical Silhouettes) & Frameless Discrete Components
   lines.push('  <g id="jb-boards">');
-  for (const pb of computed.boards) {
+  for (const placed of computed.boards) {
+    const pb = placed.artwork?.local ?? placed;
     const { rect, board } = pb;
     const isFrameless = isFramelessComponentKind(board.kind);
     const silStyle = getBoardSilhouetteStyle(board, theme);
 
-    lines.push(`    <g data-board-id="${escapeXml(board.id)}">`);
+    lines.push(`    <g data-board-id="${escapeXml(board.id)}"${placed.artwork ? ` transform="${placed.artwork.transform}"` : ""}>`);
     if (isFrameless) {
       lines.push(`      <g class="jb-component-glyph">${renderFramelessComponentMarkup(pb, theme)}</g>`);
     } else {

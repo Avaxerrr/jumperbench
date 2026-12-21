@@ -115,6 +115,13 @@ try {
   await boardClick("hub"); await until("d.querySelectorAll('[data-connection-highlighted=true]').length===4", "restore all connections");
   await send({ op: "screenshot", path: path.join(out, "connections-workbench.png") }); screenshots.push(path.join(out, "connections-workbench.png"));
 
+  phase = "trace from the pin grouping in the inspector";
+  await nativeClick('button[title="Trace hub.P0"]');
+  await until("d.querySelector('[data-traced=true]')?.dataset.wireId==='a-in'", "trace from inspector");
+  await nativeClick('[aria-label="Exit Trace Net tool"]');
+  await boardClick("hub");
+  await until("d.querySelectorAll('[data-connection-highlighted=true]').length===4", "restore board after trace");
+
   phase = "create group";
   await boardClick("a", 8); // Shift adds a board without moving it.
   await until("Boolean([...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='Create group'))", "group selection action");
@@ -231,7 +238,11 @@ try {
   assert.equal(state.spec.boards.length, spec.boards.length); assert.equal(state.spec.wires.length, spec.wires.length);
   phase = "complex framed circuit";
   const boot = await (await fetch(url + "/boot")).json();
-  const complex = structuredClone(boot.fixtureSpecs["manual-complex-06"]);
+  // The standard SDK harness does not ship the private manual fixture.
+  const fixture = boot.fixtureSpecs?.["manual-complex-06"];
+  const complex = fixture ? structuredClone(fixture)
+    : JSON.parse(await fs.readFile(new URL("../examples/group-token-benchmark.json", import.meta.url), "utf8"));
+  if (!fixture) for (const board of complex.boards) board.name += " " + board.id;
   complex.id = `complex-frames-${runId}`; complex.title = `Complex frames ${runId}`;
   const layout = computeDiagram(normalizeWiringSpec(complex));
   const sortedIds = layout.boards.toSorted((a,b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y).map(board => board.board.id);
@@ -265,7 +276,7 @@ try {
     buildGroupConnections: true, activeStepOutsideGroupVisible: true, markAndNextDuringGroupOverview: true,
     groupMembershipUpdatesLive: true, deletedGroupClearsOverview: true, restoredGroupDoesNotReactivateOverview: true,
     reloadPreservesGroupsAndPositions: true, ungroupPreservesCircuit: true,
-    complexCircuit: { boards: normalized.boards.length, wires: normalized.wires.length, groups: 3, directConnections: expected.length, checklistOrderPreserved: true, compactViewport: true },
+    complexCircuit: { fixture: fixture ? "manual-complex-06" : "group-token-benchmark", boards: normalized.boards.length, wires: normalized.wires.length, groups: 3, directConnections: expected.length, checklistOrderPreserved: true, compactViewport: true },
     runtimeExceptions: 0, consoleErrors: [], screenshots };
   await fs.writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2) + "\n"); console.log(JSON.stringify(report, null, 2));
 } catch (error) {

@@ -59,6 +59,10 @@ Workbench and Build controls.
 }
 ```
 
+The optional `rotation` field accepts 0, 90, 180 or 270 clockwise degrees.
+It defaults to zero. Rotation applies to the drawing and its terminal locations,
+including SVG exports. Pin IDs and electrical properties stay the same.
+
 ### Executable behavior programs
 
 Boards may carry an optional version-1 `behaviorProgram`, preserved in circuit JSON

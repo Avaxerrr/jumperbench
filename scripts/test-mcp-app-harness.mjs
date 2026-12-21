@@ -89,7 +89,8 @@ await build({ configFile: false, root, logLevel: "error",
 const hostJs = await fs.readFile(path.join(dataDir, "host-assets", "host.js"));
 httpServer = http.createServer(async (req, res) => {
   try {
-    if (req.url === "/shutdown" && req.method === "POST") {
+    if (req.url === "/favicon.ico") { res.writeHead(204); res.end(); }
+    else if (req.url === "/shutdown" && req.method === "POST") {
       res.end("Closing acceptance harness");
       setImmediate(() => void close());
     } else if (req.url === "/") {

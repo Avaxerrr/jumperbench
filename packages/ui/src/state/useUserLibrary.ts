@@ -79,6 +79,7 @@ export function useUserLibrary(
         return next;
       });
       showToast(`Saved "${label}" to My Library`);
+      return entry;
     },
     [bridge, showToast],
   );

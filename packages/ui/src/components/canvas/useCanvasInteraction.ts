@@ -3,6 +3,7 @@ import type { ComputedDiagram, Point, Rect } from "@jumperbench/core";
 import { findWiresCrossedByPolyline, getCanvasDrawingBounds } from "@jumperbench/core";
 import type { BenchLens } from "../../state/useBenchLenses.js";
 import type { BenchViewport } from "../../state/benchTabs.js";
+import type { ComponentCommand } from "../../state/componentEdits.js";
 import { matchShortcut, shortcutEventAllowed } from "../../state/shortcuts.js";
 
 export type CanvasToolMode = "select" | "pan" | "knife";
@@ -31,6 +32,7 @@ interface UseCanvasInteractionOptions {
   onBreakWire: (wireId: string) => void;
   onBreakWires: (wireIds: string[]) => void;
   onOpenAddPart: () => void;
+  onEditParts?: (command: ComponentCommand) => boolean;
   onOpenQuickAdd?: () => void;
   onCreateGroup?: () => void;
   onUngroup?: () => void;
@@ -74,6 +76,7 @@ export function useCanvasInteraction({
   onBreakWires,
   onOpenAddPart,
   onOpenQuickAdd,
+  onEditParts,
   onCreateGroup,
   onUngroup,
   onEditSelection,
@@ -362,12 +365,12 @@ export function useCanvasInteraction({
     }
   }, [focusBoardRequest?.seq]);
 
-  const focusSelection = useCallback(() => {
-    const ids = new Set(selectedGroupId ? selectedGroupBoardIds : selectedBoardIds);
+  const focusSelection = useCallback((trace?: { boardIds: Set<string>; wireIds: Set<string> }) => {
+    const ids = trace?.boardIds ?? new Set(selectedGroupId ? selectedGroupBoardIds : selectedBoardIds);
     const boards = computed.boards.filter(board => ids.has(board.board.id));
-    const wires = selectedWireId ? computed.wires.filter(wire => wire.wire.id === selectedWireId) : [];
+    const wires = trace ? computed.wires.filter(w => trace.wireIds.has(w.wire.id)) : selectedWireId ? computed.wires.filter(wire => wire.wire.id === selectedWireId) : [];
     if (!boards.length && !wires.length) return;
-    const groups = selectedGroupId ? (computed.diagram.canvasGroups ?? []).filter(group => group.id === selectedGroupId) : [];
+    const groups = !trace && selectedGroupId ? (computed.diagram.canvasGroups ?? []).filter(group => group.id === selectedGroupId) : [];
     const bounds = getCanvasDrawingBounds(boards, wires, groups);
     const { visW, visH } = getViewportMetrics();
     const nextZoom = Math.min(1.45, visW / Math.max(160, bounds.width + 100), visH / Math.max(160, bounds.height + 100));
@@ -387,6 +390,7 @@ export function useCanvasInteraction({
         if (knifeRef.current.active) cancelCanvasInteraction();
         else if (toolMode === "knife") setToolMode("select");
         else if (wiringFromRef) setWiringFromRef(null);
+        else if (diagnosticMode === "trace") onExitDiagnostics?.();
         else if (selectedBoardIds.size || selectedGroupId || selectedWireId) {
           if (onClearConnections) onClearConnections();
           else setSelectedBoardIds(new Set());
@@ -397,6 +401,11 @@ export function useCanvasInteraction({
       // Opening another tool, menu, or view never commits a partially drawn cut.
       if (knifeRef.current.active) cancelCanvasInteraction();
       switch (command) {
+        case "duplicate": case "copy": case "paste": case "cut": case "rotate": case "rotateBack":
+          if (window.getSelection()?.toString() && (command === "copy" || command === "cut")) return;
+          if (!onEditParts?.(command)) return;
+          if (command !== "copy") activateTool("select");
+          break;
         case "quickAdd": (onOpenQuickAdd ?? onOpenAddPart)(); break;
         case "catalog": onOpenAddPart(); break;
         case "temporaryPan": setSpaceHeld(true); break;
@@ -437,7 +446,7 @@ export function useCanvasInteraction({
       window.removeEventListener("keyup", onKeyUp);
     };
   }, [computed.boards, fitToCircuit, focusSelection, lens, onBreakWire, onDeleteBoards,
-    onOpenAddPart, onOpenQuickAdd, onCreateGroup, onUngroup, onEditSelection,
+    onOpenAddPart, onOpenQuickAdd, onEditParts, diagnosticMode, onExitDiagnostics, onCreateGroup, onUngroup, onEditSelection,
     onToggleProbeMode, onToggleShortcuts, onClearConnections, onToggleSimPower,
     onToggleTraceMode, selectedBoardIds, selectedGroupId, selectedWireId, setSelectedBoardIds,
     wiringFromRef, toolMode, cancelCanvasInteraction, activateTool]);

@@ -1378,6 +1378,8 @@
 .jb-firmware-storage-item > code { display: block; margin: 6px 0; }
 .jb-firmware-storage h4 { font-size: 13px; margin: 18px 0 8px; }
 .jb-board-connections { padding: 10px; border-bottom: 1px solid var(--jb-border); font-size: 12px; }
+.jb-board-connections-list summary { cursor: pointer; line-height: 28px; font-weight: 600; }
+.jb-board-connections-list summary button { float: right; }
 .jb-board-connections-list { max-height: 180px; overflow: auto; margin-top: 6px; }
 .jb-connection-row { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 4px; border: 0; border-radius: 4px; color: var(--jb-text); background: transparent; text-align: left; cursor: pointer; font: inherit; }
 .jb-connection-row > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }

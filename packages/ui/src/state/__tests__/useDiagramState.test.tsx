@@ -102,6 +102,49 @@ it("undoes and redoes group metadata and exact board positions independently wit
   expect(current.wiredKeys.has(wireKey)).toBe(true);
 });
 
+it("copies wired selections across sheets and undoes paste and cut in their own sheets", () => {
+  const both = new Set(["battery", "r"]);
+  const original = current.spec;
+  act(() => current.editParts("copy", both));
+  act(() => switchTo("b"));
+  const target = current.spec;
+  act(() => current.editParts("paste", new Set(), { x: -100, y: 80 }));
+  const pasted = current.spec!;
+  expect(pasted.boards).toHaveLength(4);
+  expect(pasted.wires).toHaveLength(4);
+  expect(current.selectedBoardIds).toEqual(new Set(["battery_copy", "r_copy"]));
+  expect(pasted.wires![2]).toMatchObject({ from: "battery_copy.POS", to: "r_copy.A" });
+  act(() => current.undo());
+  expect(current.spec).toEqual(target);
+  act(() => current.redo());
+  expect(current.spec).toEqual(pasted);
+  act(() => switchTo("a"));
+  expect(current.spec).toEqual(original);
+  act(() => current.editParts("cut", new Set(["r"])));
+  expect(current.spec!.wires).toHaveLength(0);
+  act(() => current.undo());
+  expect(current.spec).toEqual(original);
+  act(() => current.editParts("paste", new Set()));
+  expect(current.spec!.boards).toHaveLength(3);
+  expect(current.spec!.wires).toHaveLength(2);
+});
+
+it("rotates a multi-selection as a unit and restores exact geometry through history", () => {
+  const initial = current.spec;
+  const rects = () => current.computed!.boards.map(b => b.rect);
+  const before = rects();
+  act(() => current.editParts("rotate", new Set(["battery", "r"])));
+  expect(current.spec?.boards.map(b => b.rotation)).toEqual([90, 90]);
+  expect(current.spec?.wires).toEqual(initial?.wires);
+  const after = rects();
+  act(() => current.undo());
+  expect(rects()).toEqual(before);
+  act(() => current.redo());
+  expect(rects()).toEqual(after);
+  act(() => current.editParts("rotateBack", new Set(["battery", "r"])));
+  expect(rects()).toEqual(before);
+});
+
 it("cleans deleted group membership and restores it with undo", () => {
   act(() => current.saveCanvasGroup({ id: "g", name: "Power", boardIds: ["battery", "r"] }));
   act(() => current.deleteBoard("r"));

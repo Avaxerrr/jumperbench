@@ -130,6 +130,18 @@ export function IconUnlock(p: IconProps) {
   );
 }
 
+export function IconCopy(p: IconProps) {
+  return <Svg {...p}><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" /></Svg>;
+}
+
+export function IconPaste(p: IconProps) {
+  return <Svg {...p}><path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3" /><rect x="9" y="2" width="6" height="6" rx="2" /></Svg>;
+}
+
+export function IconRotateCw(p: IconProps) {
+  return <IconRotateCcw {...p} style={{ transform: "scaleX(-1)" }} />;
+}
+
 export function IconRotateCcw(p: IconProps) {
   return (
     <Svg {...p}>

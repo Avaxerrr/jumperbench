@@ -54,7 +54,7 @@ export interface PartInspectorPanelProps {
   computed: ComputedDiagram;
   selectedBoard: NormalizedBoard | null;
   selectedCount: number;
-  connectionsView?: { wiredKeys: Set<string>; selectedWireId: string | null; colorOverrides: Record<string, string>; theme: import("@jumperbench/core").ThemeMode; onSelectWire: (id: string) => void };
+  connectionsView?: { wiredKeys: Set<string>; selectedWireId: string | null; colorOverrides: Record<string, string>; theme: import("@jumperbench/core").ThemeMode; onSelectWire: (id: string) => void; onTraceConnection?: (ref: string) => void };
   simPowered: boolean;
   simInput: SimulationInputState;
   simulation: SimulationResult | null;

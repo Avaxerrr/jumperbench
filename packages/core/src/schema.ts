@@ -136,6 +136,8 @@ export const BoardSpecSchema = z.object({
   visual: BoardVisualSchema.optional().default("auto"),
   /** Sizing strategy: official physical silhouette proportions, auto-fit to pin count, or custom WxH */
   sizeMode: BoardSizeModeSchema.optional(),
+  /** Clockwise drawing angle. Pin identity and electrical properties are unchanged. */
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
   /** Optional custom width in SVG px (used when sizeMode === "custom") */
   width: z.number().min(100).max(800).optional(),
   /** Optional custom height in SVG px (used when sizeMode === "custom") */
@@ -256,6 +258,7 @@ export function boardToLibrarySpec(board: NormalizedBoard): Omit<BoardSpec, "id"
     kind: board.kind,
     visual: board.visual,
     sizeMode: board.sizeMode,
+    rotation: board.rotation,
     width: board.customWidth,
     height: board.customHeight,
     voltage: board.voltage?.raw,
@@ -306,6 +309,7 @@ export interface NormalizedBoard {
   kind: BoardKind;
   visual: BoardVisual;
   sizeMode?: BoardSizeMode;
+  rotation?: BoardSpec["rotation"];
   customWidth?: number;
   customHeight?: number;
   voltage: VoltageRange | null;
@@ -604,6 +608,7 @@ export function normalizeWiringSpec(raw: unknown): NormalizedDiagram {
       kind: resolvedKind,
       visual: resolvedVisual,
       sizeMode: rawBoard.sizeMode,
+      rotation: rawBoard.rotation,
       customWidth: rawBoard.width,
       customHeight: rawBoard.height,
       voltage: boardVoltage,

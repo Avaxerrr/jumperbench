@@ -60,7 +60,7 @@ export function CanvasContextMenu({ x, y, label, actions, onClose, onClearPrevie
     const Icon = action.icon;
     return <div key={action.id} role="none" class="jb-canvas-menu-row">
       {action.separatorBefore && <div class="jb-canvas-menu-separator" role="separator" />}
-      <button type="button" role="menuitem" data-menu-action={action.id} disabled={action.disabled}
+      <button type="button" role="menuitem" data-menu-action={action.id} title={action.label} disabled={action.disabled}
         aria-haspopup={action.children ? "menu" : undefined}
         aria-expanded={action.children ? openSubmenu === action.id : undefined}
         aria-controls={action.children && openSubmenu === action.id ? "jb-canvas-arrange-submenu" : undefined}

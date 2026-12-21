@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { CanvasGroup, Point, SafetyIssue } from "@jumperbench/core";
+import { rememberPart } from "./state/quickParts.js";
 import { getBoardProfile, getComponentGuide, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
 import { useConnectionSelection } from "./state/useConnectionSelection.js";
 import { useDiagramState } from "./state/useDiagramState.js";
@@ -81,9 +82,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     toggleTraceMode,
     exitTraceMode,
     exitDiagnostics,
-    setTracedPinRef,
-    traceThroughPassives,
-    setTraceThroughPassives,
+    traceScope, traceWireId, startTrace,
     activeTrace,
     simInput,
     simulation,
@@ -150,6 +149,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     flipBoard,
     deleteBoard,
     deleteBoards,
+    editParts, canPaste,
     addPin,
     editPin,
     deletePin,
@@ -441,7 +441,8 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onEditGroup={group => setGroupDraft({ sheetId: activeSheetId, group })}
             onUngroup={removeCanvasGroup}
             activeTrace={activeTrace}
-            traceThroughPassives={traceThroughPassives}
+            traceScope={traceScope}
+            traceWireId={traceWireId}
             simulation={simulation}
             simInput={simInput}
             probeMode={probeMode}
@@ -471,6 +472,11 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onQuickToggleWired={checkWire}
             onMoveBoards={moveBoards}
             onDeleteBoards={deleteBoards}
+            onEditParts={(command, ids, at) => {
+              if (command !== "copy") clearConnectionView();
+              editParts(command, ids, at);
+            }}
+            canPaste={canPaste}
             onFlipBoard={flipBoard}
             onBreakWire={breakWire}
             onBreakWires={breakWires}
@@ -485,15 +491,20 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
               setPendingDropPos(worldPos);
               setAddPartOpen(true);
             }}
-            onQuickAddPartAt={(boardSpec, worldPos) => addPart(boardSpec, worldPos)}
+            onQuickAddPartAt={(boardSpec, worldPos) => {
+              addPart(boardSpec, worldPos);
+              rememberPart(boardSpec, userLibrary);
+            }}
             onEditBoard={handleSelectSingleBoard}
             onOpenBoardInfo={setInfoBoardId}
             onEditPin={(boardId, pinId) => setEditingPinRef({ boardId, pinId })}
             onConnectPins={connectPins}
-            onTracePin={setTracedPinRef}
+            onTracePin={(ref, scope, wire) => {
+              clearConnectionView();
+              startTrace(ref, scope, wire);
+            }}
             onExitTraceMode={exitTraceMode}
             onExitDiagnostics={exitDiagnostics}
-            onToggleTraceThroughPassives={() => setTraceThroughPassives((v) => !v)}
             onToggleSimPower={toggleSimPower}
             onToggleProbeMode={handleToggleProbeMode}
             onToggleTraceMode={toggleTraceMode}
@@ -579,6 +590,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onChangeTab={setSidebarTab}
             onToggleWired={checkWire}
             onSelectWire={selectWire}
+            onTraceConnection={ref => { clearConnectionView(); startTrace(ref, "net"); }}
             onHoverWire={setHoveredWireId}
             onOpenColorPicker={setColorPickerWireId}
             onFocusBoard={(boardId) => {
@@ -702,9 +714,13 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
           userLibrary={userLibrary}
           onAddPart={(boardSpec) => {
             addPart(boardSpec, pendingDropPos ?? undefined);
+            rememberPart(boardSpec, userLibrary);
             setPendingDropPos(null);
           }}
-          onSaveSpecToLibrary={saveBoardSpecToLibrary}
+          onSaveSpecToLibrary={(board, label) => {
+            const entry = saveBoardSpecToLibrary(board, label);
+            rememberPart(board, [entry]);
+          }}
           onDeleteLibraryItem={deleteLibraryItem}
           onImportLibraryJson={importLibraryJson}
           onClose={() => {

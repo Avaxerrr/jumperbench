@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ComponentCommand } from "../state/componentEdits.js";
 import { ArrangeMenu } from "./ArrangeMenu.js";
 import type {
   BoardSpec,
@@ -24,6 +25,10 @@ import type { BenchLens } from "../state/useBenchLenses.js";
 import type { BenchViewport, UiPalette } from "../state/useDiagramState.js";
 import {
   IconBoxSelect,
+  IconCopy,
+  IconPaste,
+  IconRotateCcw,
+  IconRotateCw,
   IconBookOpen,
   IconGithub,
   IconHand,
@@ -55,6 +60,9 @@ import { QuickAddPopover } from "./canvas/QuickAddPopover.js";
 import { useCanvasInteraction } from "./canvas/useCanvasInteraction.js";
 import { WireLayer } from "./canvas/WireLayer.js";
 import { CanvasContextMenu, type CanvasMenuAction } from "./canvas/CanvasContextMenu.js";
+import { traceWires, type TraceScope } from "../state/connectionTrace.js";
+import { traceActions, type StartTrace } from "./canvas/traceActions.js";
+import { TraceBar } from "./canvas/TraceBar.js";
 import { shortcutLabel } from "../state/shortcuts.js";
 
 interface DiagramCanvasProps {
@@ -75,7 +83,8 @@ interface DiagramCanvasProps {
   onEditGroup?: (group: CanvasGroup) => void;
   onUngroup?: (id: string) => void;
   activeTrace: NetTraceResult | null;
-  traceThroughPassives: boolean;
+  traceScope: TraceScope;
+  traceWireId: string | null;
   simulation: SimulationResult | null;
   simInput: SimulationInputState;
   probeMode: boolean;
@@ -104,6 +113,8 @@ interface DiagramCanvasProps {
   onOpenWireActions: (wireId: string) => void;
   onQuickToggleWired: (stableKey: string) => void;
   onMoveBoards: (moves: Record<string, Point>, persistNow?: boolean) => void;
+  canPaste?: boolean;
+  onEditParts?: (command: ComponentCommand, ids: Set<string>, at?: Point) => void;
   onDeleteBoards: (boardIds: string[]) => void;
   onFlipBoard: (boardId: string) => void;
   onBreakWire: (wireId: string) => void;
@@ -118,10 +129,9 @@ interface DiagramCanvasProps {
   onOpenBoardInfo: (boardId: string) => void;
   onEditPin: (boardId: string, pinId: string) => void;
   onConnectPins: (fromRef: string, toRef: string) => boolean;
-  onTracePin: (pinRef: string | null) => void;
+  onTracePin: StartTrace;
   onExitTraceMode: () => void;
   onExitDiagnostics?: () => void;
-  onToggleTraceThroughPassives: () => void;
   onToggleSimPower: () => void;
   onToggleProbeMode: () => void;
   onToggleTraceMode: () => void;
@@ -148,8 +158,8 @@ export function DiagramCanvas({
   onCreateGroup,
   onEditGroup,
   onUngroup,
-  activeTrace,
-  traceThroughPassives,
+  activeTrace: fullTrace,
+  traceScope, traceWireId,
   simulation,
   simInput,
   probeMode,
@@ -179,6 +189,7 @@ export function DiagramCanvas({
   onQuickToggleWired,
   onMoveBoards,
   onDeleteBoards,
+  canPaste, onEditParts,
   onFlipBoard,
   onBreakWire,
   onBreakWires,
@@ -195,7 +206,6 @@ export function DiagramCanvas({
   onTracePin,
   onExitTraceMode,
   onExitDiagnostics,
-  onToggleTraceThroughPassives,
   onToggleSimPower,
   onToggleProbeMode,
   onToggleTraceMode,
@@ -213,7 +223,15 @@ export function DiagramCanvas({
   } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; target:
     { type: "canvas"; worldPos: Point } | { type: "board"; id: string } |
-    { type: "group"; id: string } | { type: "pin"; boardId: string; pinId: string } } | null>(null);
+    { type: "wire"; id: string } | { type: "group"; id: string } | { type: "pin"; boardId: string; pinId: string } } | null>(null);
+  const [tracePreview, setTracePreview] = useState<NetTraceResult | null>(null);
+  const [isolate, setIsolate] = useState(false);
+  const wireFocus = fullTrace && traceWireId && fullTrace.wireIds.has(traceWireId)
+    ? computed.diagram.wires.find(w => w.id === traceWireId) : null;
+  const activeTrace = tracePreview ?? (wireFocus && fullTrace ? traceWires(fullTrace.startPinRef, [wireFocus]) : fullTrace);
+  const showingTrace = traceMode || !!tracePreview;
+  useEffect(() => { setTracePreview(null); }, [menu, fullTrace, sheetId]);
+  useEffect(() => { if (!fullTrace) setIsolate(false); }, [fullTrace]);
   const [disconnectPreview, setDisconnectPreview] = useState<Set<string>>(new Set());
   const lastCanvasPointer = useRef<{ x: number; y: number } | null>(null);
   const selectedGroup = computed.diagram.canvasGroups?.find(group => group.id === selectedCanvasGroupId);
@@ -250,7 +268,7 @@ export function DiagramCanvas({
     };
   }, [menu]);
   useEffect(() => {
-    setMenu(null); setQuickAdd(null); setDisconnectPreview(new Set()); lastCanvasPointer.current = null;
+    setMenu(null); setQuickAdd(null); setHoveredPin(null); setDisconnectPreview(new Set()); lastCanvasPointer.current = null;
   }, [sheetId, lens]);
   useEffect(() => { setMenu(null); setDisconnectPreview(new Set()); }, [computed.diagram]);
 
@@ -279,6 +297,14 @@ export function DiagramCanvas({
     onBreakWires,
     onOpenAddPart,
     onOpenQuickAdd: () => openQuickAdd(),
+    onEditParts: command => {
+      if (!onEditParts || (command === "paste" ? !canPaste : !selectedBoardIds.size)) return false;
+      if (effectiveDragLocked && (command === "rotate" || command === "rotateBack")) return false;
+      const at = command === "paste" ? pointerOrCenter() : null;
+      onEditParts(command, selectedBoardIds, at ? interaction.clientToWorld(at.x, at.y) : undefined);
+      interaction.svgRef.current?.focus({ preventScroll: true });
+      return true;
+    },
     onCreateGroup: () => { if (selectedBoardIds.size >= 2) onCreateGroup?.([...selectedBoardIds]); },
     onUngroup: () => { if (selectedGroup) onUngroup?.(selectedGroup.id); },
     onEditSelection: () => {
@@ -289,7 +315,10 @@ export function DiagramCanvas({
     onToggleShortcuts,
     onToggleSimPower,
     onToggleProbeMode,
-    onToggleTraceMode,
+    onToggleTraceMode: () => {
+      if (hoveredPin) onTracePin(hoveredPin.ref, "net");
+      else onToggleTraceMode?.();
+    },
   });
 
   useEffect(() => {
@@ -330,18 +359,18 @@ export function DiagramCanvas({
   const focusWireId =
     lens === "build"
       ? buildActiveWireId
-      : traceMode
+      : showingTrace
         ? null
         : selectedWireId ?? (connectionBoardIds?.size ? null : hoveredWireId);
 
   const focusedWire = focusWireId
     ? computed.wires.find((w) => w.wire.id === focusWireId) ?? null
     : null;
-  const tooltipWire = focusedWire ?? (lens === "workbench" && !traceMode && hoveredWireId
+  const tooltipWire = focusedWire ?? (lens === "workbench" && !showingTrace && hoveredWireId
     ? computed.wires.find(w => w.wire.id === hoveredWireId) ?? null : null);
 
-  const connectionWires = useMemo(() => connectionBoardIds?.size && !traceMode && !probeMode
-    ? getBoardConnections(computed, connectionBoardIds) : null, [computed, connectionBoardIds, traceMode, probeMode]);
+  const connectionWires = useMemo(() => connectionBoardIds?.size && !showingTrace && !probeMode
+    ? getBoardConnections(computed, connectionBoardIds) : null, [computed, connectionBoardIds, showingTrace, probeMode]);
   const connectionWireIds = connectionWires && (lens === "build" || !focusWireId)
     ? new Set(connectionWires.map(wire => wire.wire.id)) : null;
   const connectionRelatedBoardIds = connectionWires ? new Set([
@@ -399,11 +428,13 @@ export function DiagramCanvas({
         })()
       : null;
 
-  const openQuickAdd = (position = lastCanvasPointer.current, worldPos?: Point) => {
-    if (lens !== "workbench") return;
+  const pointerOrCenter = () => {
     const bounds = interaction.svgRef.current?.getBoundingClientRect();
-    const screen = position ?? { x: (bounds?.left ?? 0) + (bounds?.width ?? window.innerWidth) / 2,
+    return lastCanvasPointer.current ?? { x: (bounds?.left ?? 0) + (bounds?.width ?? window.innerWidth) / 2,
       y: (bounds?.top ?? 0) + (bounds?.height ?? window.innerHeight) / 2 };
+  };
+  const openQuickAdd = (screen = pointerOrCenter(), worldPos?: Point) => {
+    if (lens !== "workbench") return;
     setMenu(null); setDisconnectPreview(new Set());
     setQuickAdd({ screenX: screen.x, screenY: screen.y,
       worldPos: worldPos ?? interaction.clientToWorld(screen.x, screen.y) });
@@ -439,15 +470,32 @@ export function DiagramCanvas({
   let menuLabel = "Canvas actions";
   if (menu) {
     const target = menu.target;
+    const actions = traceActions(computed.diagram, onTracePin, setTracePreview);
     const fit: CanvasMenuAction = { id: "fit", label: "Fit circuit", icon: IconMaximize, shortcut: "fit", run: interaction.fitToCircuit };
     if (target.type === "canvas") {
       if (lens === "workbench") menuActions.push(
         { id: "add", label: "Add component", icon: IconPlus, shortcut: "quickAdd", run: () => openQuickAdd({ x: menu.x, y: menu.y }, target.worldPos) },
         { id: "catalog", label: "Component catalog", icon: IconBookOpen, shortcut: "catalog", run: () => onOpenAddPartAt(target.worldPos) },
+        { id: "paste", label: "Paste components", icon: IconPaste, shortcut: "paste", disabled: !canPaste,
+          run: () => { interaction.activateTool("select"); onEditParts?.("paste", new Set(), target.worldPos); } },
         { id: "arrange", label: "Arrange circuit", icon: IconGrid, separatorBefore: true, disabled: effectiveDragLocked || !computed.boards.length,
           run: () => { onResetLayout("grid"); setArrangeFitPending(true); } },
       );
       menuActions.push(fit);
+    } else if (target.type === "wire") {
+      const wire = computed.diagram.wires.find(w => w.id === target.id);
+      menuLabel = "Wire actions";
+      if (wire) menuActions.push(
+        { id: "edit-wire", label: "Wire properties", icon: IconPencil, run: () => {
+          interaction.activateTool("select"); onSelectWire(wire.id); onOpenWireActions(wire.id);
+        } },
+        ...actions.wire(wire, () => {
+          interaction.activateTool("select");
+          onSelectWire(null);
+          setSelectedBoardIds(new Set([wire.fromBoardId, wire.toBoardId]));
+        }),
+        { id: "disconnect", label: "Disconnect wire", icon: IconScissors, separatorBefore: true, danger: true,
+          preview: () => setDisconnectPreview(new Set([wire.id])), run: () => onBreakWire(wire.id) });
     } else {
       const group = target.type === "group" ? computed.diagram.canvasGroups?.find(item => item.id === target.id) : null;
       const board = target.type === "board" ? computed.diagram.boardMap.get(target.id) : null;
@@ -468,6 +516,21 @@ export function DiagramCanvas({
           } else if (board) {
             menuActions.push({ id: "edit", label: "Properties", icon: IconPencil, shortcut: "edit", run: () => onEditBoard(board.id) },
               { id: "info", label: "Component info", icon: IconInfo, run: () => onOpenBoardInfo(board.id) });
+            menuActions.push(...actions.board(board, () => {
+              interaction.activateTool("select"); onSelectSingleBoard(board.id);
+            }));
+            const commands: [ComponentCommand, string, CanvasMenuAction["icon"]][] = [
+              ["duplicate", "Duplicate", IconLayers], ["copy", "Copy", IconCopy], ["cut", "Cut", IconScissors],
+              ["rotate", "Rotate clockwise", IconRotateCw], ["rotateBack", "Rotate counterclockwise", IconRotateCcw],
+            ];
+            for (const [id, label, icon] of commands) menuActions.push({
+              id, label, icon, shortcut: id, separatorBefore: id === "duplicate" || id === "rotate",
+              disabled: effectiveDragLocked && (id === "rotate" || id === "rotateBack"),
+              run: () => {
+                if (id !== "copy") interaction.activateTool("select");
+                onEditParts?.(id, new Set(ids));
+              },
+            });
             if (ids.length >= 2) menuActions.push({ id: "group", label: "Create group", icon: IconLayers, shortcut: "group", run: () => onCreateGroup?.(ids) });
           }
           for (const scope of (group ? ["external", "all"] : ["all"]) as Array<"all" | "external">) {
@@ -484,6 +547,7 @@ export function DiagramCanvas({
           const ref = `${target.boardId}.${target.pinId}`;
           const wires = computed.wires.filter(w => w.wire.fromRef === ref || w.wire.toRef === ref).map(w => w.wire.id);
           menuActions.push({ id: "edit", label: "Edit terminal", icon: IconPencil, run: () => onEditPin(target.boardId, target.pinId) },
+            ...actions.pin(ref),
             { id: "disconnect-all", label: "Disconnect all", icon: IconScissors, count: wires.length, separatorBefore: true, danger: true, disabled: !wires.length,
               preview: () => setDisconnectPreview(new Set(wires)), run: () => onBreakWires(wires) });
         } else menuActions.push(fit);
@@ -572,55 +636,16 @@ export function DiagramCanvas({
       })()}
 
       {lens === "workbench" && traceMode && (
-        <div class="jb-trace-bar" onClick={(e) => e.stopPropagation()}>
-          <IconZap size={14} style={{ color: "#f59e0b" }} />
-          <span>
-            {activeTrace
-              ? `Traced ${activeTrace.startPinRef}: ${activeTrace.wireIds.size} wire(s), ${activeTrace.pinRefs.size} pin(s)`
-              : "Trace Net: Click any pin hole or wire to highlight its electrical path"}
-          </span>
-          <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "5px",
-              fontSize: "11px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              class="jb-checkbox"
-              checked={traceThroughPassives}
-              onChange={onToggleTraceThroughPassives}
-            />
-            <span>Through series parts</span>
-          </label>
-          {activeTrace && (
-            <button
-              type="button"
-              class="jb-btn jb-btn-sm"
-              onClick={() => onTracePin(null)}
-            >
-              Clear
-            </button>
-          )}
-          <button
-            type="button"
-            class="jb-btn jb-btn-ghost jb-btn-icon-sm"
-            onClick={onExitTraceMode}
-            title="Exit Trace Net tool"
-            aria-label="Exit Trace Net tool"
-          >
-            <IconX size={13} />
-          </button>
-        </div>
+        <TraceBar diagram={computed.diagram} trace={fullTrace} scope={traceScope} wireId={wireFocus?.id ?? null}
+          isolate={isolate} onIsolate={() => setIsolate(!isolate)} onPreview={setTracePreview}
+          onFit={() => { if (activeTrace) interaction.focusSelection(activeTrace); }}
+          onTrace={onTracePin} onExit={onExitTraceMode} />
       )}
 
       <svg
         ref={interaction.svgRef}
         class="jb-canvas-svg"
-        tabIndex={0}
+        tabindex={0}
         aria-label="Circuit canvas"
         onPointerDownCapture={event => {
           interaction.svgRef.current?.focus({ preventScroll: true });
@@ -644,7 +669,9 @@ export function DiagramCanvas({
           <WireLayer
             computed={computed}
             lens={lens}
-            traceMode={traceMode}
+            traceMode={showingTrace}
+            isolateTrace={isolate && !tracePreview}
+            onContextWire={(id, e) => openMenu(e, { type: "wire", id })}
             simPowered={simPowered}
             activeTrace={activeTrace}
             simulation={simulation}
@@ -696,7 +723,7 @@ export function DiagramCanvas({
           <BoardLayer
             computed={computed}
             lens={lens}
-            traceMode={traceMode}
+            traceMode={showingTrace}
             simPowered={simPowered}
             activeTrace={activeTrace}
             simulation={simulation}
@@ -980,7 +1007,7 @@ export function DiagramCanvas({
       </div>
 
       {menu && <CanvasContextMenu x={menu.x} y={menu.y} label={menuLabel} actions={menuActions}
-        onClose={closeMenu} onClearPreview={() => setDisconnectPreview(new Set())} />}
+        onClose={closeMenu} onClearPreview={() => { setDisconnectPreview(new Set()); setTracePreview(null); }} />}
 
       {/* Keyboard search and the canvas menu share the same quick-add UI. */}
       {quickAdd && (

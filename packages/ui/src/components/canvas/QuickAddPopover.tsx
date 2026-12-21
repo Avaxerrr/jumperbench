@@ -12,6 +12,7 @@ import {
   IconRotateCcw,
   PartKindIcon,
 } from "../Icons.js";
+import { quickPreferences, saveQuickPreferences } from "../../state/quickParts.js";
 import { shortcutLabel } from "../../state/shortcuts.js";
 import { useDialogKeyboard } from "../useDialogKeyboard.js";
 
@@ -63,6 +64,7 @@ export function QuickAddPopover({
   onResetLayout,
   onClose,
 }: QuickAddPopoverProps) {
+  const [prefs, setPrefs] = useState(quickPreferences);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -86,7 +88,7 @@ export function QuickAddPopover({
     for (const tpl of getAllComponentTemplates()) {
       const category = getPartCategoryLabel(resolvePartCategory(tpl.category, tpl.spec.kind));
       items.push({
-        key: tpl.spec.template ? `db:${tpl.spec.template}` : `cmp:${tpl.templateId}`,
+        key: `cmp:${tpl.templateId}`,
         label: tpl.label, sublabel: category, kind: tpl.spec.kind ?? "custom",
         searchText: getPartSearchText(tpl), spec: { ...tpl.spec, catalogId: tpl.templateId },
       });
@@ -102,10 +104,12 @@ export function QuickAddPopover({
         (i) => i.key.startsWith("cmp:") && DEFAULT_QUICK_COMPONENT_IDS.has(i.key.slice(4)),
       );
       const quickBoards = allItems.filter(
-        (i) => i.key.startsWith("db:") && DEFAULT_QUICK_BOARD_IDS.has(i.key.slice(3)),
+        (i) => !i.isLibrary && DEFAULT_QUICK_BOARD_IDS.has(i.spec.template ?? ""),
       );
       const quickLib = allItems.filter((i) => i.isLibrary).slice(0, 2);
-      return [...quickLib, ...quickComponents, ...quickBoards];
+      const byId = new Map(allItems.map(item => [item.key, item]));
+      const keys = new Set([...prefs.favorites, ...prefs.recent, ...[...quickLib, ...quickComponents, ...quickBoards].map(i => i.key)]);
+      return [...keys].flatMap(key => byId.get(key) ?? []);
     }
 
     const tokens = q.split(/\s+/).filter(Boolean);
@@ -119,7 +123,14 @@ export function QuickAddPopover({
       return aStarts - bStarts;
     });
     return matches.slice(0, 10);
-  }, [allItems, query]);
+  }, [allItems, query, prefs]);
+
+  const section = (item: QuickAddItem) => prefs.favorites.includes(item.key) ? "Favorites"
+    : prefs.recent.includes(item.key) ? "Recently used" : "Quick Drop";
+
+  useEffect(() => {
+    dialog.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -188,7 +199,12 @@ export function QuickAddPopover({
       <div class="jb-quickadd-section-label">
         {query.trim()
           ? `Matches (${displayedItems.length})`
-          : "Quick Drop"}
+          : "Quick components"}
+        {!query.trim() && prefs.recent.length > 0 &&
+          <button type="button" class="jb-clear-recent" onClick={() => {
+            setPrefs(saveQuickPreferences({ ...prefs, recent: [] }));
+            setActiveIndex(0);
+          }}>Clear recent</button>}
       </div>
 
       <div class="jb-quickadd-list" role="listbox">
@@ -197,23 +213,37 @@ export function QuickAddPopover({
             No parts match "{query.trim()}". Press Enter to open full catalog.
           </div>
         ) : (
-          displayedItems.map((item, idx) => (
-            <button
-              key={item.key}
-              type="button"
-              role="option"
-              aria-selected={idx === activeIndex}
-              class={`jb-quickadd-row ${idx === activeIndex ? "jb-quickadd-row-active" : ""}`}
-              onMouseEnter={() => setActiveIndex(idx)}
-              onClick={() => selectItem(item)}
-            >
-              <span class="jb-quickadd-row-main">
-                <PartKindIcon kind={item.kind} part={item.spec} />
-                <span class="jb-quickadd-row-title">{item.label}</span>
-              </span>
-              <span class="jb-quickadd-row-sub">{item.sublabel}</span>
-            </button>
-          ))
+          displayedItems.map((item, idx) => {
+            const pinned = prefs.favorites.includes(item.key);
+            const action = (pinned ? "Unpin " : "Pin ") + item.label;
+            return <div key={item.key}>
+              {!query.trim() && (!idx || section(displayedItems[idx - 1]!) !== section(item)) &&
+                <div class="jb-quickadd-section-label">{section(item)}</div>}
+              <div class="jb-quickadd-choice">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={idx === activeIndex}
+                  class={`jb-quickadd-row ${idx === activeIndex ? "jb-quickadd-row-active" : ""}`}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => selectItem(item)}
+                >
+                  <span class="jb-quickadd-row-main">
+                    <PartKindIcon kind={item.kind} part={item.spec} />
+                    <span class="jb-quickadd-row-title">{item.label}</span>
+                  </span>
+                  <span class="jb-quickadd-row-sub">{item.sublabel}</span>
+                </button>
+                <button type="button" class="jb-pin-part" aria-pressed={pinned} aria-label={action} title={action}
+                  onClick={() => {
+                    const favorites = pinned ? prefs.favorites.filter(key => key !== item.key) : [item.key, ...prefs.favorites];
+                    setPrefs(saveQuickPreferences({ ...prefs, favorites }));
+                    setActiveIndex(0);
+                    inputRef.current?.focus();
+                  }}>{pinned ? "★" : "☆"}</button>
+              </div>
+            </div>;
+          })
         )}
       </div>
 

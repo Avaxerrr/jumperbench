@@ -123,7 +123,8 @@ export function BoardLayer({
 }: BoardLayerProps) {
   return (
     <g>
-      {computed.boards.map((pb) => {
+      {computed.boards.map((placed) => {
+        const pb = placed.artwork?.local ?? placed;
         const { rect, board } = pb;
         const isFrameless = isFramelessComponentKind(board.kind);
         const accent = resolveBoardAccent(board.kind, board.color, theme);
@@ -158,14 +159,14 @@ export function BoardLayer({
           hasPartControl(board, "switch");
 
         const dragOff = dragOffsets?.[board.id];
-        const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, rect, e);
+        const handleDrag = (e: PointerEvent) => onStartBoardDrag(board.id, placed.rect, e);
 
         return (
           <g
             key={board.id}
             data-board-id={board.id}
             class={isFrameless ? "jb-frameless-part" : undefined}
-            transform={dragOff ? `translate(${dragOff.x}, ${dragOff.y})` : undefined}
+            transform={[(dragOff && `translate(${dragOff.x}, ${dragOff.y})`), placed.artwork?.transform].filter(Boolean).join(" ") || undefined}
             onContextMenu={event => {
               event.preventDefault(); event.stopPropagation();
               if (onContextBoard) onContextBoard(board.id, event);
@@ -496,7 +497,7 @@ export function BoardLayer({
             )}
 
             {/* Terminal Pin Contact Holes with Tactile Hover Halo & Live Guardrail Verdict */}
-            {pb.pins.map((pp) => {
+            {pb.pins.map((pp, index) => {
               const isUnused = pp.pin.unused;
               const isHighlighted = highlightedPins.has(pp.pin.ref);
               const isHovered = hoveredPinRef === pp.pin.ref;
@@ -611,7 +612,7 @@ export function BoardLayer({
                       return;
                     }
                     if (!wiringFromRef) {
-                      onSetWiringFrom(pp.pin.ref, { x: pp.x, y: pp.y });
+                      onSetWiringFrom(pp.pin.ref, placed.pins[index]!);
                     } else if (wiringFromRef === pp.pin.ref) {
                       onSetWiringFrom(null);
                     } else {
