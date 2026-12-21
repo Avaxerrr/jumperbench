@@ -1,6 +1,6 @@
 {
   "name": "jumperbench-workspace",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "JumperBench — Universal, vendor-neutral interactive wiring diagram tool & MCP App for AI agents",
   "author": {
