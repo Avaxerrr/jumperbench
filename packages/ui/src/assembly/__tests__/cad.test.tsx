@@ -135,6 +135,31 @@ describe("CAD preview", () => {
     expect(api).toHaveBeenCalledWith("test", { action: "saveLayout", expectedRevision: 2, layout: defaultLayout("Test") });
   });
 
+  it("drops old evidence when Lift changes to zero, including after sharing the layout", async () => {
+    const measured = { lift: 2, accuracy: "verified", source: "Calipers" };
+    const storage = "jumperbench.assembly.v1.test";
+    localStorage.setItem(storage, JSON.stringify({ version: 1, ...layout, edits: { r: measured } }));
+    const api = vi.fn(async (_id: string, req: CadRequest) => req.action === "profiles"
+      ? { version: 0, defaultId: "generic", profiles: [] } : { ...initial, preview: undefined });
+    await open(api as CadTransport);
+    await click("Parts 1");
+    await act(async () => { root.querySelector<HTMLButtonElement>('.jb-assembly-parts button[title="r"]')!.click(); });
+    const lift = [...root.querySelectorAll("label")].find(l => l.textContent === "Lift")!.querySelector("input")!;
+    expect(lift.value).toBe("2");
+    await act(async () => { lift.value = "0"; lift.dispatchEvent(new Event("change")); });
+    const saved = () => JSON.parse(localStorage.getItem(storage)!).edits.r;
+    expect(saved()).toEqual({ lift: 0, accuracy: "estimated" });
+    await act(async () => { root.querySelector<HTMLButtonElement>('[aria-label="Undo layout change"]')!.click(); });
+    expect(saved()).toEqual(measured);
+    await act(async () => { root.querySelector<HTMLButtonElement>('[aria-label="Redo layout change"]')!.click(); });
+    await click("CAD");
+    await click("Files");
+    await click("Share browser layout");
+    await click("Replace shared layout");
+    expect(api).toHaveBeenCalledWith("test", { action: "saveLayout", expectedRevision: 2,
+      layout: { ...layout, edits: { r: { lift: 0, accuracy: "estimated" } } } });
+  });
+
   it("keeps standalone previews independent of the CAD service", async () => {
     await open();
     expect(root.querySelector("nav")!.textContent).not.toContain("CAD");

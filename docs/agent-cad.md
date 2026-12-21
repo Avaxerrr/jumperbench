@@ -202,6 +202,13 @@ lid fasteners. The interior is centered, and standoff is the space below the boa
   STEP preserves its source coordinates. Use a local offset to align its datum,
   and define the anchors in the replacement frame. A STEP file supplies solids
   without the author's parametric history.
+- A replacement retains its `"binding": "component"` when its circuit part is
+  removed. Review `resolutionError` in `inspect`. Generation stays blocked until
+  you restore the component or fix the reference. To remap the model, remove
+  the old ID and upsert the body with the new component ID in one patch. To
+  detach it, explicitly upsert the body with `"binding": "standalone"` and
+  board-relative coordinates. Review dependent openings and attachments too.
+  Older designs with unmatched references may need this confirmation.
 - Use a new ID and role `printable` for custom parts. Body features run in order.
   Start with an add or a STEP asset. Add, cut or intersect boxes, cylinders,
   extruded polygon sketches, lofts between profiles and revolved radius/Z profiles.
@@ -213,6 +220,8 @@ lid fasteners. The interior is centered, and standoff is the space below the boa
   its children and anchored case cuts. A missing parent or cycle is rejected.
 - `estimated` is the default confidence for generated parts. Other labels
   (`reconstructed`, `measured`, `manufacturer`, `verified`) require a source.
+  Changing the model, size or lift resets the placement to `estimated` unless
+  new evidence is supplied. Moving or rotating a part preserves its label.
   These labels describe supplied evidence. They do not independently verify it.
   Check the exact board revision, pin alignment, connector center and dimensions
   against the hardware or a dimensioned drawing. A photo alone is insufficient.
@@ -230,7 +239,10 @@ and print a small fit sample before committing to a complete enclosure.
 
 The 32 MiB `.jbcad` backup contains the design, mechanical undo and redo
 history, and STEP assets required by those designs. Restore requires the
-same saved circuit ID, specification and board placements. Restoring replaces
+same saved circuit ID, specification and board placements. Renaming the
+circuit is fine if the board dimensions inferred from its title stay the same.
+For backups made before this change, keep the original title in circuit history
+or temporarily rename the circuit back before restoring. Restoring replaces
 the CAD history and clears generated files. Run the review again. Keep a
 separate copy of the circuit and the library of reusable references.
 

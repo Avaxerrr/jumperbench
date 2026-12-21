@@ -3,7 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   printerSchema, cadProbeSchema, cadBodySchema, cadCaseSchema, cadDesignSchema, cadLayoutSchema, computeDiagram, defaultLayout,
-  normalizeWiringSpec, resolveCadAssembly, worldCadAnchors, type CadDesign,
+  measuredPlacementFields, normalizeWiringSpec, resolveCadAssembly, worldCadAnchors, type CadBody, type CadDesign,
 } from "@jumperbench/core";
 import type { DiagramSnapshot, DiagramStateStore } from "./store.js";
 import { artifactPath, atomicWrite, readStep, runCad, sha, type CadFile } from "./cadWorker.js";
@@ -43,7 +43,7 @@ function reference() {
   return {
     coordinates: "Millimetres from board top center. X right, Y back, Z up. Angles clockwise around Z. Body and feature origins are base centers. Box width X, depth Y. Height extrudes along axis (default +Z). X extrusion maps width to -Z and depth to Y. Y extrusion maps width to X and depth to -Z. Apply yaw after axis alignment.",
     editing: "Inspect first. Supply expectedRevision for mutations. edit.patch merges board fields and per-component edits (null resets one). upsert replaces whole bodies by id, remove takes body IDs. enclosure replaces the case or null removes it. Pass patch to validate, measure or render to try edits without saving. Preview publishes meshes to the viewer. Undo and redo affect mechanical edits only.",
-    references: "Components default to estimated boxes or cylinders. A reference body with matching component id replaces it relative to the component pose. Other IDs use letters/digits/_/- and may attach via attachedTo and optional anchor. Anchor coordinates are local. Case openings can also follow anchors. For STEP use importStep with path relative to linked workspace or base64, then its assetId. Imported origin is retained.",
+    references: "Components default to estimated boxes or cylinders. A reference with matching component id replaces it relative to the component pose. Binding is retained if the component disappears. To detach, upsert with binding standalone and a board-relative pose. Other IDs use letters/digits/_/- and may attach via attachedTo and optional anchor. Anchor coordinates are local. Case openings can also follow anchors. For STEP use importStep with path relative to linked workspace or base64, then its assetId. Imported origin is retained.",
     limitations: "Accuracy labels require evidence except estimated. Verify physical dimensions, connector access and printer allowances. Geometry checks do not certify a physical print.",
     example: { action: "edit", expectedRevision: 0, patch: { upsert: [
       { id: "washer", role: "printable", label: "Spacer", x: 0, y: 0, z: 10, angle: 0, accuracy: "estimated",
@@ -71,7 +71,38 @@ interface Record3D {
   exports?: CadFile[];
   review?: Review;
 }
-const circuitKey = (snap: DiagramSnapshot) => sha(JSON.stringify([snap.spec, snap.savedState?.boardPositions]));
+function circuitKey(snap: DiagramSnapshot) {
+  // A title can supply initial perfboard dimensions. Ignore only its display text.
+  const { title, ...spec } = snap.spec;
+  const { width, depth } = defaultLayout(title ?? "").board;
+  return "v2:" + sha(JSON.stringify([spec, width, depth, snap.savedState?.boardPositions]));
+}
+
+async function matchesCircuit(key: string, snap: DiagramSnapshot, store: DiagramStateStore) {
+  const current = circuitKey(snap);
+  if (key.startsWith("v2:")) return key === current;
+  // Pre-release archives included the full title. Try known names against the
+  // current spec and positions, never substituting an earlier circuit or layout.
+  const legacy = (spec: DiagramSnapshot["spec"]) => sha(JSON.stringify([spec, snap.savedState?.boardPositions]));
+  if (key === legacy(snap.spec)) return true;
+  return (await store.historicalTitles(snap.diagramId)).some(title => {
+    const spec = { ...snap.spec, title };
+    return key === legacy(spec) && circuitKey({ ...snap, spec }) === current;
+  });
+}
+
+function bindReference(body: CadBody, component: boolean) {
+  if (body.role === "reference" && !body.attachedTo && !body.binding)
+    body.binding = component ? "component" : "standalone";
+}
+
+function bindJournal(state: Pick<Record3D, "design" | "past" | "future">, snap: DiagramSnapshot, stale: boolean) {
+  const ids = new Set(snap.spec.boards.map(b => b.id));
+  // Older designs inferred binding from id. If the original circuit is unavailable,
+  // require confirmation before interpreting a possible local offset as a world pose.
+  for (const design of [state.design, ...state.past, ...state.future])
+    for (const body of design.bodies) bindReference(body, stale || ids.has(body.id));
+}
 const computed = (snap: DiagramSnapshot) => computeDiagram(normalizeWiringSpec(snap.spec),
   { boardPositionOverrides: snap.savedState?.boardPositions });
 const stateFile = (root: string) => path.join(root, "assembly.json");
@@ -120,7 +151,7 @@ function edited(previous: CadDesign, snap: DiagramSnapshot, input: unknown): Cad
     if (!snap.spec.boards.some(b => b.id === id)) throw Error("Unknown circuit component: " + id);
     const next = { ...edits.get(id), ...update };
     // A past measurement does not establish the dimensions of newly edited geometry.
-    if (!update.accuracy && ["model", "width", "depth", "height", "lift"].some(field => field in update)) {
+    if (!update.accuracy && measuredPlacementFields.some(field => field in update)) {
       next.accuracy = "estimated";
       if (!update.source) delete next.source;
     }
@@ -129,9 +160,26 @@ function edited(previous: CadDesign, snap: DiagramSnapshot, input: unknown): Cad
   layout.edits = Object.fromEntries(edits);
   const bodies = new Map(previous.bodies.map(b => [b.id, b]));
   for (const id of patch.remove ?? []) if (!bodies.delete(id)) throw Error("Unknown custom body: " + id);
-  for (const body of patch.upsert ?? []) bodies.set(body.id, body);
+  for (const body of patch.upsert ?? []) {
+    const prior = bodies.get(body.id)?.binding;
+    bindReference(body, prior ? prior === "component" : snap.spec.boards.some(b => b.id === body.id));
+    bodies.set(body.id, body);
+  }
   const enclosure = patch.enclosure === undefined ? previous.enclosure : patch.enclosure ?? undefined;
   return cadDesignSchema.parse({ layout, bodies: [...bodies.values()], enclosure, probes: patch.probes ?? previous.probes });
+}
+
+function sharedLayout(previous: CadDesign["layout"], input: unknown) {
+  const layout = cadLayoutSchema.parse(input);
+  for (const [id, next] of Object.entries(layout.edits)) {
+    const prior = previous.edits[id];
+    if (prior?.source && prior.source === next.source && prior.accuracy === next.accuracy &&
+        measuredPlacementFields.some(field => prior[field] !== next[field])) {
+      next.accuracy = "estimated";
+      delete next.source;
+    }
+  }
+  return layout;
 }
 
 async function assetsFor(root: string, design: CadDesign) {
@@ -161,9 +209,13 @@ export class CadAssemblyService {
     const snap = await this.store.getSnapshot(diagramId);
     if (!snap) throw Error("Open a saved circuit before editing its assembly.");
     const state = await load(root, snap);
+    const matches = await matchesCircuit(state.circuit, snap, this.store);
+    if (matches) state.circuit = circuitKey(snap);
+    // Preserve unbound legacy references until restore can match the original circuit.
+    if (action === "backup") return backupCad(root, diagramId, state);
+    bindJournal(state, snap, !matches);
     if (action === "inspect" || action === "poll") return describe(snap, state, action === "poll");
     if (action === "references") return cadReferences(this.store, diagramId, req.reference);
-    if (action === "backup") return backupCad(root, diagramId, state);
     if (action === "importStl") return importStl(root, req.base64);
     if (action === "mesh") {
       const file = [...(state.preview?.meshes ?? []), ...(state.exports ?? []), ...(state.review?.images ?? []), state.review?.bundle].find(f => f && f.token === req.token);
@@ -191,8 +243,9 @@ export class CadAssemblyService {
     };
     if (action === "restore") {
       const archive = await readCadBackup(root, req.base64);
-      if (archive.diagramId !== diagramId || archive.circuit !== circuitKey(snap))
+      if (archive.diagramId !== diagramId || !await matchesCircuit(archive.circuit, snap, this.store))
         throw Error("Restore the matching circuit and placements first. This archive belongs to another circuit state.");
+      bindJournal(archive.journal, snap, false);
       resolveCadAssembly(computed(snap), archive.journal.design);
       Object.assign(state, archive.journal);
       delete state.preview;
@@ -211,7 +264,7 @@ export class CadAssemblyService {
         state.design = cadDesignSchema.parse(target);
       } else {
         state.design = action === "edit" ? edited(previous, snap, req.patch)
-          : { ...previous, layout: cadLayoutSchema.parse(req.layout) };
+          : { ...previous, layout: sharedLayout(previous.layout, req.layout) };
         state.past = [...state.past.slice(-9), previous];
         state.future = [];
       }

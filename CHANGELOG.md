@@ -4,6 +4,30 @@ Application release versions are separate from circuit schemas, saved-data
 formats and device firmware. An unreleased entry describes a prepared release
 batch; it does not mean packages or a Git tag have been published.
 
+## [0.4.0] - Unreleased
+
+### Added
+
+- Inspect perfboard layouts in 3D with orthographic and perspective views,
+  adjust component dimensions and placement, and check enclosure clearances.
+- Build and review solid models with an AI assistant. Import STEP or closed
+  STL references, check fit and connector access, and export STEP, STL or 3MF.
+- Save printer profiles and review layer and fit estimates. Profile changes
+  leave the exported dimensions unchanged.
+
+### Fixed
+
+- Flag replacement models whose circuit components were removed. Keep the
+  model available for recovery and block generation until the link is fixed.
+- Allow CAD backups to be restored after a circuit rename that preserves board
+  dimensions. Clear outdated measurement labels when mounting height changes.
+
+### Compatibility
+
+- Existing circuits require no migration. Browser layouts work without Python.
+  [Solid modeling](docs/agent-cad.md) needs a local server and the optional
+  Python dependencies. PrusaSlicer is optional for native toolpath checks.
+
 ## [0.3.0] - Unreleased
 
 ### Added

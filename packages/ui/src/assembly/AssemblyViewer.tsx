@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ComputedDiagram } from "@jumperbench/core";
+import { measuredPlacementFields, type ComputedDiagram } from "@jumperbench/core";
 import { IconBox, IconDownload, IconGrid, IconLayers, IconLogoMark, IconMaximize, IconMoon, IconRedo, IconRotateCw, IconRuler, IconSun, IconUndo, IconX } from "../components/Icons.js";
 import { useDialogKeyboard } from "../components/useDialogKeyboard.js";
 import { defaultLayout, gridOffset, inspectFit, limits, models, placeParts, restoreLayout, round, updateBoard,
@@ -128,7 +128,7 @@ export function AssemblyViewer({ computed, initialPart, onClose, cad, diagramId,
   };
   const edit = (id: string, patch: Partial<Placement>) => {
     const next = { ...layout.edits[id], ...patch };
-    if (patch.width || patch.height || patch.depth || patch.model) {
+    if (measuredPlacementFields.some(field => field in patch)) {
       next.accuracy = "estimated";
       delete next.source;
     }

@@ -144,11 +144,14 @@ export type CadFeature = z.infer<typeof cadFeatureSchema>;
 
 export const cadBodySchema = z.strictObject({
   id: objectId, label: z.string().trim().min(1).max(256), role: z.enum(["reference", "printable"]),
+  binding: z.enum(["component", "standalone"]).optional(),
   ...cadPoseShape, ...attachment, ...cadReferenceShape, accuracy: cadAccuracySchema,
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   assetId: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   features: z.array(cadFeatureSchema).max(128),
 }).refine(hasCadEvidence, evidenceMessage)
+  .refine(b => !b.binding || (b.role === "reference" && !b.attachedTo),
+    "Only references without attachedTo use a component or standalone binding.")
   .refine(b => b.assetId || b.features[0]?.op === "add", "Start with an add feature or an imported asset.")
   .refine(b => b.features.every(f => !f.attachedTo), "Attach the body, not individual features. Only case openings can follow another body.")
   .refine(b => !b.anchor || b.attachedTo, "An anchor requires attachedTo.");
@@ -271,6 +274,12 @@ export function resolveCadAssembly(computed: ComputedDiagram, design: CadDesign)
   const explicit = new Map(bodies.map(b => [b.id, b]));
   const resolved = new Map<string, CadResolvedBody>();
   const visiting = new Set<string>();
+  for (const body of bodies) {
+    if (body.binding === "component" && !components.has(body.id))
+      throw Error(`Missing circuit component for reference "${body.id}". Restore the component, remove the body, or upsert it with binding "standalone" and a board-relative pose.`);
+    if (body.binding === "standalone" && components.has(body.id))
+      throw Error(`Standalone reference "${body.id}" conflicts with a circuit component. Rename the reference or explicitly bind it to the component.`);
+  }
   for (const p of parts) {
     if (reserved.has(p.id)) throw Error("Circuit component uses reserved CAD ID: " + p.id);
     const body = explicit.get(p.id);

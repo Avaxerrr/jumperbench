@@ -14,6 +14,7 @@ The screenshot shows the shared interface in the local companion view. MCP hosts
 
 - **Circuit design:** board/component catalog, physical artwork, pin information, manual wiring, automatic routing, guided assembly and parts lists.
 - **AI collaboration:** compact declarative specs, targeted reads/edits, revision checks and shared circuit undo/redo through MCP.
+- **3D perfboard and enclosure design** lets you position parts in millimetres, check clearances and review printable models with an AI assistant.
 - **Layout choices:** hover over the grid icon (**Arrange parts**) in the canvas toolbar for a grid/box, horizontal row, vertical column or connected auto-layout. Click or use the keyboard to open it too. Arrangement moves all parts and reroutes attached wires without changing pin assignments. The result is fitted into view automatically.
 - **Canvas organization:** named groups, component/group connection views, scoped arrangement, contextual disconnect actions and a wire-cutting tool with previews and undo.
 - **Code and files:** optional linked-folder browser, lightweight syntax-highlighted editor and formatted Markdown preview. Use the code icon beside the bottom new-tab button.
@@ -34,6 +35,27 @@ node packages/server/dist/cli.js serve examples/simple-uno-led-button.json --por
 ```
 
 Open the printed URL. Add `--workspace /absolute/path/to/project` to expose project files. Firmware operations additionally require Python and a one-time private tool installation; installing bundled images does not require a C++ compiler.
+
+## Inspect a board in 3D
+
+Open a circuit and select **3D → Layout**. Set the board size and hole spacing,
+then use **Parts** to check each component's dimensions and mounting height.
+Use the orthographic top and side views to check alignment, or orbit in
+perspective to inspect the assembly. The [browser layout](docs/perfboard-3d.md)
+works without Python.
+
+For solid models, follow the [local CAD setup](docs/agent-cad.md#local-setup)
+to install the Python 3.12 environment with CadQuery and set
+`JUMPERBENCH_CAD_PYTHON` before starting the server. In **CAD → Files**, use
+**Share browser layout** to give the agent your placements. Ask it to model
+an enclosure with `manage_cad_assembly`, check connector access and publish
+a preview. Review the results in **Checks** and **Print** before exporting.
+
+[Printer profiles](docs/cad-manufacturing.md#choose-a-printer-profile) estimate
+fit and print behavior while preserving the model's dimensions. Set
+`JUMPERBENCH_SLICER` to the optional PrusaSlicer executable for native toolpath
+checks. Verify estimated component sizes against your own hardware and confirm
+the final scale in your slicer.
 
 ## Connect an AI assistant
 

@@ -5,8 +5,9 @@ import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { printerSettings } from "@jumperbench/core";
+import { cadBodySchema, defaultLayout, printerSettings } from "@jumperbench/core";
 import { CadAssemblyService } from "../cadAssembly.js";
+import { sha } from "../cadWorker.js";
 import { createJumperBenchMcpServer } from "../mcpServer.js";
 import { DiagramStateStore } from "../store.js";
 import { LiveViewerServer } from "../liveServer.js";
@@ -115,8 +116,94 @@ describe("saved mechanical assemblies", () => {
       revision: 3, design: { bodies: [spacer] }, canUndo: true, canRedo: false, hasPreview: false,
     });
     expect(await store.getSnapshot(diagramId)).toEqual(before);
-    await store.openDiagram({ ...spec, title: "Another state" }, 1);
-    await expect(call("restore", { expectedRevision: 3, base64 })).rejects.toThrow("matching circuit");
+    await store.manageCircuit(diagramId, 1, "rename", "Another name");
+    expect(await call("poll")).toMatchObject({ stale: false });
+    expect(await call("restore", { expectedRevision: 3, base64 })).toMatchObject({
+      revision: 4, design: { bodies: [spacer] }, canUndo: true,
+    });
+    await store.manageCircuit(diagramId, 2, "rename", "Another size 80 × 90 mm");
+    await expect(call("restore", { expectedRevision: 4, base64 })).rejects.toThrow("matching circuit");
+    await store.manageCircuit(diagramId, 3, "rename", "Another name");
+    await store.saveState(diagramId, { wiredKeys: [], colorOverrides: {}, boardPositions: { cpu: { x: 100, y: 20 } } }, 4);
+    await expect(call("restore", { expectedRevision: 4, base64 })).rejects.toThrow("matching circuit");
+  });
+
+  it("matches a legacy backup to a prior title without rolling back placement changes", async () => {
+    const { call, store, before } = await setup();
+    const { base64 } = await call("backup");
+    const archive = JSON.parse(Buffer.from(String(base64), "base64").toString());
+    delete archive.digest;
+    archive.circuit = sha(JSON.stringify([before.spec, before.savedState?.boardPositions]));
+    archive.journal.design.bodies = [cadBodySchema.parse({ ...spacer, role: "reference", id: "cpu" })];
+    archive.digest = sha(JSON.stringify(archive));
+    const legacy = Buffer.from(JSON.stringify(archive)).toString("base64");
+    await store.manageCircuit(diagramId, 1, "rename", "New title");
+    expect(await call("restore", { expectedRevision: 0, base64: legacy })).toMatchObject({
+      revision: 1, design: { bodies: [{ binding: "component" }] },
+    });
+    await store.saveState(diagramId, { wiredKeys: [], colorOverrides: {}, boardPositions: { cpu: { x: 20, y: 10 } } }, 2);
+    await expect(call("restore", { expectedRevision: 1, base64: legacy })).rejects.toThrow("matching circuit");
+  });
+
+  it("backs up a stale legacy design without reclassifying standalone references", async () => {
+    const { call, store, dataDir, before } = await setup();
+    const directory = path.join(dataDir, "cad", sha(diagramId));
+    await fs.mkdir(directory, { recursive: true });
+    const bodies = ["cpu", "external"].map(id => ({ ...spacer, role: "reference", id }));
+    await fs.writeFile(path.join(directory, "assembly.json"), JSON.stringify({
+      version: 1, revision: 1, circuit: sha(JSON.stringify([before.spec, before.savedState?.boardPositions])),
+      design: { layout: defaultLayout(""), bodies }, past: [], future: [],
+    }));
+    await store.openDiagram({ ...spec, boards: [{ id: "r", kind: "resistor", value: "100" }] }, 1);
+    await expect(call("preview", { expectedRevision: 1 })).rejects.toThrow(/Missing circuit component.*cpu/);
+    const { base64 } = await call("backup");
+    await store.openDiagram(spec, 2);
+    expect(await call("restore", { expectedRevision: 1, base64 })).toMatchObject({
+      design: { bodies: [{ binding: "component" }, { binding: "standalone" }] },
+    });
+  });
+
+  it("keeps replacement poses bound across backup and history, and blocks orphaned previews", async () => {
+    const { call, store } = await setup();
+    const replacement = { ...spacer, role: "reference", id: "cpu", z: 0 };
+    const separate = { ...spacer, role: "reference", id: "external", x: 20 };
+    await call("edit", { expectedRevision: 0, patch: { upsert: [replacement, separate],
+      edits: { cpu: { x: 12, y: 13, lift: 2 } } } });
+    const { base64 } = await call("backup");
+    await call("undo", { expectedRevision: 1 });
+    await call("restore", { base64, expectedRevision: 2 });
+    const changed = { ...spec, boards: [{ id: "r", kind: "resistor", value: "100" }] };
+    await store.openDiagram(changed, 1);
+    const error = /Missing circuit component.*cpu/;
+    expect(await call("inspect")).toMatchObject({ stale: true, hasPreview: false,
+      resolutionError: expect.stringMatching(error), design: { bodies: [
+        { binding: "component" }, { binding: "standalone" },
+      ] } });
+    for (const action of ["edit", "workflow", "preview", "validate"]) {
+      const patch = action === "edit" ? { edits: { r: { x: 4 } } } : undefined;
+      await expect(call(action, { expectedRevision: 3, patch })).rejects.toThrow(error);
+    }
+    await expect(call("edit", { expectedRevision: 3, patch: { upsert: [replacement] } })).rejects.toThrow(error);
+    const repaired = await call("edit", { expectedRevision: 3, patch: { remove: ["cpu"] } });
+    expect(repaired.components).toMatchObject([{ id: "r" }, { id: "external", x: 20 }]);
+    await expect(call("undo", { expectedRevision: 4 })).rejects.toThrow(error);
+    await store.openDiagram(spec, 2);
+    expect((await call("undo", { expectedRevision: 4 })).components).toMatchObject([
+      { id: "cpu", x: 12, y: 13, z: 2 }, { id: "external", x: 20 },
+    ]);
+    await store.openDiagram(changed, 3);
+    const detached = await call("edit", { expectedRevision: 5, patch: {
+      upsert: [{ ...replacement, binding: "standalone", x: -10, y: 4 }] } });
+    expect(detached.components).toContainEqual(expect.objectContaining({ id: "cpu", x: -10, y: 4 }));
+    await store.openDiagram(spec, 4);
+    expect((await call("inspect")).resolutionError).toMatch(/Standalone reference.*cpu/);
+  });
+
+  it("rejects a different component even when circuit title and dimensions match", async () => {
+    const { call, store } = await setup();
+    const { base64 } = await call("backup");
+    await store.openDiagram({ ...spec, boards: [{ id: "cpu", kind: "resistor", value: "100" }] }, 1);
+    await expect(call("restore", { expectedRevision: 0, base64 })).rejects.toThrow("matching circuit");
   });
 
   it("rejects invalid settings before publishing a review", async () => {
@@ -163,7 +250,7 @@ describe("saved mechanical assemblies", () => {
     expect(await call("undo", { expectedRevision: 1 })).toMatchObject({ revision: 2, design: { bodies: [] } });
     expect(await call("redo", { expectedRevision: 2 })).toMatchObject({ revision: 3, design: { bodies: [spacer] } });
     expect(await store.getSnapshot(diagramId)).toEqual(before);
-    await store.openDiagram({ ...spec, title: "Edited" }, 1);
+    await store.openDiagram({ ...spec, title: "Edited 90 x 80 mm" }, 1);
     expect(await call("poll")).toMatchObject({ revision: 3, stale: true });
     await expect(call("export", { expectedRevision: 3 })).rejects.toThrow("changed");
   });
@@ -175,6 +262,22 @@ describe("saved mechanical assemblies", () => {
     expect(moved.components).toMatchObject([{ accuracy: "measured" }]);
     const resized = await call("edit", { expectedRevision: 2, patch: { edits: { cpu: { height: 8 } } } });
     expect(resized.components).toMatchObject([{ accuracy: "estimated" }]);
+  });
+
+  it("invalidates stale mounting measurements for both shared layouts and agent edits", async () => {
+    const { call } = await setup();
+    const measured = { lift: 3, accuracy: "verified", source: "Calipers" };
+    const share = (expectedRevision: number, lift: number) => call("saveLayout", { expectedRevision,
+      layout: { ...defaultLayout(""), edits: { cpu: { ...measured, x: expectedRevision, lift } } } });
+    await share(0, 3);
+    expect((await share(1, 3)).components).toMatchObject([{ accuracy: "verified", source: "Calipers" }]);
+    expect((await share(2, 0)).design).toMatchObject({ layout: { edits: {
+      cpu: { lift: 0, accuracy: "estimated" },
+    } } });
+    expect(JSON.stringify((await call("inspect")).design)).not.toContain("Calipers");
+    await call("undo", { expectedRevision: 3 });
+    const changed = await call("edit", { expectedRevision: 4, patch: { edits: { cpu: { lift: 0 } } } });
+    expect(changed.components).toMatchObject([{ accuracy: "estimated", z: 0 }]);
   });
 
   it("rejects broken references, unknown fields, missing evidence and unlinked STEP paths", async () => {

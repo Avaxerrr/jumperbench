@@ -24,6 +24,8 @@ export interface Placement extends MechanicalPreset {
   // Body centre from board centre. +X right, +Y towards the top row, in mm.
   x: number; y: number; angle: number; excluded: boolean;
 }
+// These fields change the geometry or mounting dimensions covered by a measurement.
+export const measuredPlacementFields = ["model", "width", "depth", "height", "lift"] as const;
 export interface Part extends Placement {
   id: string; name: string; value?: string; hint?: string; contacts: number; leadSpan?: number;
 }

@@ -216,6 +216,10 @@ export class DiagramStateStore {
     const data = await this.read();
     return data.diagrams[id] ? this.snapshot(data, id) : undefined;
   }
+  async historicalTitles(id: string) {
+    const record = (await this.read()).diagrams[id];
+    return record ? [...new Set([...record.past, ...record.future].map(entry => entry.spec.title))] : [];
+  }
   async listDiagrams(): Promise<SavedCircuitInfo[]> {
     await this.backend.tail;
     let index: StoreIndex | StoreFile;
