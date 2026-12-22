@@ -26,12 +26,12 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
+    "@codemirror/view": "^6.44.3",
     "@jumperbench/core": "^0.5.1",
     "@lezer/highlight": "^1.2.5",
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "markdown-it": "^15.0.3",
-    "preact": "^11.2.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "markdown-it": "^15.1.1",
+    "preact": "^11.3.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
@@ -39,7 +39,7 @@
     "@types/markdown-it": "^14.2.0",
     "@types/three": "^0.188.0",
     "happy-dom": "^21.0.4",
-    "vite": "^8.4.1",
+    "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
