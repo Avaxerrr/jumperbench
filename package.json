@@ -48,7 +48,7 @@
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^22.0.0",
     "js-tiktoken": "1.0.21",
-    "typescript": "^5.8.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
