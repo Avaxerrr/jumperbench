@@ -287,6 +287,14 @@
 .jb-software .jb-modal-body { overflow-wrap: anywhere; padding-block: 18px; }
 .jb-software .jb-modal-body > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .jb-software-controls { justify-content: space-between; align-items: center; }
+.jb-software-controls a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--jb-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .jb-software label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }
 .jb-software input { margin: 0; accent-color: var(--jb-accent); }
 .jb-software p { margin: 0; }

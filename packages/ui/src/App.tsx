@@ -181,7 +181,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     deleteLibraryItem,
     importLibraryJson,
   } = useDiagramState({ initialSidebarOpen });
-  const updates = useSoftwareUpdates(bridge.software, checklistOpen, bridge.mode);
+  const updates = useSoftwareUpdates(bridge.software, checklistOpen, bridge.mode, bridge.openLink);
   // The sidebar floats over the canvas on small screens. Leave Add Part
   // accessible on first launch and when a desktop window becomes narrow.
   useLayoutEffect(() => {

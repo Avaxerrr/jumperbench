@@ -99,6 +99,10 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    openLink: app ? url => {
+      if (!app.getHostCapabilities()?.openLinks) return undefined;
+      return app.openLink({ url }, { timeout: 10000 }).then(result => !result.isError);
+    } : undefined,
     async cad(diagramId, request) {
       const args = { diagramId, ...request };
       const result = app ? dataOf(await call("manage_cad_assembly", { ...args, detail: "full" }))
