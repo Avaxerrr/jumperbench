@@ -1,4 +1,4 @@
-// Only the manually dispatched publish job gets a token with contents:write.
+// Only the manually dispatched release job gets a token with contents:write.
 // Keep publication independent of installed npm packages and build scripts.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -36,7 +36,7 @@ export function checkDispatch(env, version) {
   assert.equal(env.GITHUB_REPOSITORY?.toLowerCase(), repo.toLowerCase());
   assert.equal(env.GITHUB_REF, "refs/heads/main", "Dispatch the release workflow from main");
   assert.match(env.GITHUB_SHA, /^[a-f0-9]{40}$/);
-  assert.ok(["verify", "publish"].includes(env.RELEASE_MODE));
+  assert.ok(["verify", "draft", "publish"].includes(env.RELEASE_MODE));
   assert.equal(env.RELEASE_VERSION, version, "Requested version differs from package metadata");
 }
 
@@ -62,7 +62,8 @@ function newer(version, previous) {
   return i >= 0 && a[i] > b[i];
 }
 
-export async function publishRelease({ version, sha, notes, assets, token }, request = fetch) {
+export async function createRelease({ mode, version, sha, notes, assets, token }, request = fetch) {
+  assert.ok(mode === "draft" || mode === "publish", "Explicit release mode required");
   assert.ok(token, "GitHub release token missing");
   assert.match(version, stable);
   const tag = "v" + version;
@@ -96,17 +97,23 @@ export async function publishRelease({ version, sha, notes, assets, token }, req
     if (releases.length < 100) break;
   }
 
+  // The tag does not exist during review. Pin guide links to the tested source.
+  const body = mode === "draft"
+    ? notes.replaceAll("https://github.com/" + repo + "/blob/" + tag + "/docs/",
+        "https://github.com/" + repo + "/blob/" + sha + "/docs/")
+    : notes;
   const draft = await api("/releases", "POST", {
-    tag_name: tag, target_commitish: sha, name: "JumperBench " + tag, body: notes, draft: true, prerelease: false,
+    tag_name: tag, target_commitish: sha, name: "JumperBench " + tag, body, draft: true, prerelease: false,
   });
   assert.ok(draft.draft && Number.isSafeInteger(draft.id) && draft.tag_name === tag);
   const route = "/releases/" + draft.id;
-  console.log("Created draft for " + tag + ". If publication fails, review this draft before retrying.");
+  console.log("Created draft for " + tag + ". If verification fails, review this draft before retrying.");
   for (const asset of assets) {
     await api(route + "/assets?name=" + encodeURIComponent(asset.name), "POST", asset.bytes);
   }
   const uploaded = await api(route);
   assert.ok(uploaded.draft && !uploaded.prerelease && uploaded.tag_name === tag && uploaded.target_commitish === sha);
+  assert.equal(uploaded.body?.replaceAll("\r\n", "\n").trim(), body.trim(), "Uploaded notes differ");
   assert.equal(uploaded.assets.length, assets.length);
   for (const asset of assets) {
     const remote = uploaded.assets.find(a => a.name === asset.name);
@@ -114,17 +121,21 @@ export async function publishRelease({ version, sha, notes, assets, token }, req
       remote.digest === "sha256:" + asset.digest, "Missing or mismatched upload digest for " + asset.name);
   }
   await checkTarget();
+  if (mode === "draft") {
+    console.log("Verified draft " + uploaded.html_url + ". Review it before publishing.");
+    return;
+  }
   const published = await api(route, "PATCH", { draft: false, make_latest: "true" });
   assert.ok(!published.draft && !published.prerelease && published.tag_name === tag);
   console.log("Published " + published.html_url);
 }
 
 async function main(command) {
-  assert.ok(["preflight", "prepare", "publish"].includes(command));
+  assert.ok(["preflight", "prepare", "draft", "publish"].includes(command));
   const { version } = await checkVersions(root, { built: command === "prepare" });
   const env = process.env;
   if (command !== "prepare") checkDispatch(env, version);
-  if (command === "publish") assert.equal(env.RELEASE_MODE, "publish");
+  if (command === "publish" || command === "draft") assert.equal(env.RELEASE_MODE, command);
   const notes = releaseNotes(await fs.readFile(path.join(root, "CHANGELOG.md"), "utf8"), version,
     command !== "prepare" && env.RELEASE_MODE === "publish");
   if (command === "preflight") return;
@@ -137,7 +148,7 @@ async function main(command) {
     return;
   }
   assert.equal(await fs.readFile(file, "utf8"), notes, "Release notes differ from the reviewed commit");
-  await publishRelease({ version, sha: env.GITHUB_SHA, notes, assets, token: env.GITHUB_TOKEN });
+  await createRelease({ mode: command, version, sha: env.GITHUB_SHA, notes, assets, token: env.GITHUB_TOKEN });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

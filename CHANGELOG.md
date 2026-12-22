@@ -6,49 +6,57 @@ batch; it does not mean packages or a Git tag have been published.
 
 ## [0.4.0] - Unreleased
 
-### Added
+You can now take a wiring diagram into 3D and check how the parts will fit
+before you print a case. For example, place a barrel jack near the edge of a
+perfboard and check how much space remains between the jack and the case wall.
 
-- A manual release workflow checks three operating systems, prepares the installation package and update ZIP, and verifies their checksums before publication.
-- CI now tests an installed launcher against a separately built next patch and verifies rollback using a simulated GitHub feed.
-- Added 62 catalog entries including configurable and manufacturer-specific brushless motors, flight controllers, ESCs, DC barrel inputs, four-lead RGB LEDs, starter-kit parts, ICs and displays. The catalog now has 252 entries.
-- Added an ICs tab, manufacturer references, searches for drone and robotics projects, and double-click placement in Add Part and My Library. Single selection and the Add button remain available.
-- Added package settings and 3D previews for motors, jacks, trimmers and common discrete parts. Focused MCP searches report effective terminals and source links.
+### From perfboard to enclosure
 
-- Agents can rotate existing parts, duplicate selections and copy between
-  circuits with revision checks, internal wires and shared undo.
-- The inspector and MCP can flag altered stock geometry and restore compatible
-  terminal layouts. Intentional custom packages remain supported.
-- Compact CAD replies include change summaries, targeted part reads,
-  topic-specific references and validation results.
-- Packaged installations can check GitHub Releases, stage a verified update
-  with confirmation and roll back. The launcher uses the selected version on
-  the next start.
-- Inspect perfboard layouts in 3D with orthographic and perspective views,
-  adjust component dimensions and placement, and check enclosure clearances.
-- Build and review solid models with an AI assistant. Import STEP or closed
-  STL references, check fit and connector access, and export STEP, STL or 3MF.
-- Save printer profiles and review layer and fit estimates. Profile changes
-  leave the exported dimensions unchanged.
+- Start with an isometric [3D view](docs/perfboard-3d.md) or switch to
+  perspective. Adjust
+  component dimensions and mounting heights, then check clearances.
+- Work with an AI assistant to build an enclosure around the board. Import
+  STEP or closed STL references, check connector access and export STEP, STL
+  or 3MF. See the [solid modeling guide](docs/agent-cad.md).
+- Save printer profiles to compare fit and layer estimates. Exports keep
+  the dimensions you designed. Physical fit still depends on your printer,
+  material and slicer settings.
 
-### Fixed
+### Parts and wiring
 
-- Flag replacement models whose circuit components were removed. Keep the
-  model available for recovery and block generation until the link is fixed.
-- Allow CAD backups to be restored after a circuit rename that preserves board
-  dimensions. Clear outdated measurement labels when mounting height changes.
+- The catalog grows by 62 entries to 252. New parts include brushless motors,
+  flight controllers, ESCs, barrel jacks, four-lead RGB LEDs, ICs and displays.
+  Double-click a part in Add Part or My Library to place it immediately.
+- Agents can rotate and duplicate existing parts or copy a selection between
+  circuits with its internal wires. You can undo those edits on the canvas.
+- If a stock part has pins in unexpected places, check the inspector.
+  You or your agent can restore a compatible stock layout and keep intentional
+  custom packages.
 
-### Compatibility
+### Installation and updates
 
-- Existing Git checkouts remain source installations. See the
-  [update guide](docs/software-updates.md) to switch to the managed launcher.
-- For intentional changes to stock pin geometry, pass
-  `allowCustomGeometry: true` when creating the override. Older drawings open
-  unchanged. Unsupported MCP editing fields now produce errors.
-- Scripts written against the 3D preview can request `detail: "full"` for
-  the original CAD response shape, including binary transfers.
-- Existing circuits require no migration. Browser layouts work without Python.
-  [Solid modeling](docs/agent-cad.md) needs a local server and the optional
-  Python dependencies. PrusaSlicer is optional for native toolpath checks.
+- Existing circuits open without migration. The browser supports 3D layout
+  without Python. Solid modeling requires the local server and optional Python
+  dependencies. PrusaSlicer is optional for native toolpath checks.
+- For a new managed installation, use the attached `jumperbench-0.4.0.tgz`.
+  The ZIP is for the updater. Git checkouts stay on the source workflow unless
+  you [switch to the managed launcher](docs/software-updates.md).
+- Click the version in the right sidebar to check for updates. After you
+  confirm an update, the launcher verifies and stages it. Restart JumperBench
+  in your MCP host to use the new version. You can roll back if needed.
+
+### Fixes and compatibility
+
+- If a component is deleted, JumperBench keeps its replacement model for
+  recovery and blocks generation until you repair the link. CAD backups
+  survive circuit renames when board dimensions match. Changing mounting
+  height clears stale measurements.
+- MCP searches include effective terminals and source links. CAD replies
+  summarize changes and validation by default. Scripts that need the original
+  response, including binary transfers, can request `detail: "full"`.
+- Older drawings keep their geometry. To override stock pin positions
+  deliberately, pass `allowCustomGeometry: true`. Unsupported MCP editing
+  fields now return errors.
 
 ## [0.3.0] - Unreleased
 

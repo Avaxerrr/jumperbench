@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { checkDispatch, publishRelease, readAssets, releaseNotes } from "../release-github.mjs";
+import { checkDispatch, createRelease, readAssets, releaseNotes } from "../release-github.mjs";
 
 const version = "0.4.0", sha = "b".repeat(40);
 const changelog = "## [0.4.0] - Unreleased\n\n- Read [this](docs/example.md)\n\n## [0.3.0] - Unreleased\n- Old";
@@ -13,7 +13,7 @@ describe("GitHub Release preparation", () => {
   it("requires the right version, main and a manual dispatch", () => {
     const env = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REPOSITORY: "Avaxerrr/jumperbench",
       GITHUB_REF: "refs/heads/main", GITHUB_SHA: sha, RELEASE_MODE: "verify", RELEASE_VERSION: version };
-    checkDispatch(env, version);
+    for (const mode of ["verify", "draft", "publish"]) checkDispatch({ ...env, RELEASE_MODE: mode }, version);
     for (const change of [{ GITHUB_EVENT_NAME: "push" }, { RELEASE_MODE: "preview" }, { GITHUB_REF: "refs/heads/dev" },
       { GITHUB_REPOSITORY: "fork/jumperbench" }, { RELEASE_VERSION: "0.4.1" }]) {
       expect(() => checkDispatch({ ...env, ...change }, version)).toThrow();
@@ -73,7 +73,9 @@ function fixture(failure) {
         digest: failure === "digest" && name.endsWith(".zip") ? "bad" : "sha256:" + digest(options.body) });
       return Response.json(uploaded.at(-1));
     }
-    if (pathname.endsWith("/releases/23") && method === "GET") return Response.json({ ...draft, assets: uploaded });
+    if (pathname.endsWith("/releases/23") && method === "GET") return Response.json({
+      ...draft, body: failure === "notes" ? "Changed" : draft.body, assets: uploaded, html_url: "fixture",
+    });
     if (pathname.endsWith("/releases/23") && method === "PATCH") {
       expect(JSON.parse(options.body)).toEqual({ draft: false, make_latest: "true" });
       return Response.json({ ...draft, draft: false, html_url: "fixture" });
@@ -82,17 +84,35 @@ function fixture(failure) {
   };
   const assets = ["jumperbench-0.4.0.tgz", "jumperbench-0.4.0.zip", "SHA256SUMS"]
     .map(name => ({ name, bytes: Buffer.from(name), digest: digest(name) }));
-  return { changes, run: () => publishRelease({ version, sha, notes: "Example", assets, token: "fixture" }, request) };
+  return {
+    changes, draft: () => draft,
+    run: mode => createRelease({ mode, version, sha, notes: releaseNotes(changelog, version), assets, token: "fixture" }, request),
+  };
 }
 
 it("publishes only after the three uploads have been verified", async () => {
   const f = fixture();
-  await f.run();
+  await f.run("publish");
   expect(f.changes).toEqual(["POST", "POST", "POST", "POST", "PATCH"]);
 });
-it.each(["tag", "draft", "downgrade", "moved", "upload", "digest"])("blocks publication on %s", async failure => {
-  const f = fixture(failure);
-  await expect(f.run()).rejects.toThrow();
-  expect(f.changes).not.toContain("PATCH");
-  if (["tag", "draft", "downgrade"].includes(failure)) expect(f.changes).toEqual([]);
+it("leaves a verified draft with working guide links and no publication request", async () => {
+  const f = fixture();
+  await f.run("draft");
+  expect(f.changes).toEqual(["POST", "POST", "POST", "POST"]);
+  expect(f.draft().body).toContain("/blob/" + sha + "/docs/example.md");
+});
+
+it.each([undefined, "verify", "unknown"])("refuses to write for mode %s", async mode => {
+  const f = fixture();
+  await expect(f.run(mode)).rejects.toThrow(/mode/);
+  expect(f.changes).toEqual([]);
+});
+
+describe.each(["draft", "publish"])("%s safeguards", mode => {
+  it.each(["tag", "draft", "downgrade", "moved", "upload", "digest", "notes"])("stops on %s", async failure => {
+    const f = fixture(failure);
+    await expect(f.run(mode)).rejects.toThrow();
+    expect(f.changes).not.toContain("PATCH");
+    if (["tag", "draft", "downgrade"].includes(failure)) expect(f.changes).toEqual([]);
+  });
 });
