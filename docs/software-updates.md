@@ -72,7 +72,11 @@ Automatic checks back off after network errors. The request uses the server's
 internet connection and sends no circuits, files, models or prompts to GitHub.
 Standalone HTML has no server update controls.
 
-For a managed installation, read the notes and choose **Install update** and **Confirm install**, or
+Expand **Release notes** to read the summary or choose **View on GitHub** for
+the full release and downloads. Before a release is known, **GitHub releases**
+opens the list. Viewing a release does not install it.
+
+For a managed installation, choose **Install update** and **Confirm install**, or
 choose **Remind tomorrow** or **Skip this version**. A manual check can
 show a skipped version again. After confirmation, JumperBench downloads
 and verifies the release automatically. Once it's ready, save your work, restart the MCP process in

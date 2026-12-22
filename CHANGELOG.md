@@ -4,6 +4,23 @@ Application release versions are separate from circuit schemas, saved-data
 formats and device firmware. An unreleased entry describes a prepared release
 batch; it does not mean packages or a Git tag have been published.
 
+## [0.5.1] - 2026-12-22
+
+Click the **JumperBench version** at the bottom of the right sidebar to open
+**Software updates**.
+
+- Choose **View on GitHub** to read the full release and see its downloads
+  without starting an installation. Before your first check, **GitHub releases**
+  opens the release list. Some AI hosts restrict external links.
+- Revisit **Release notes** while a restart is pending or after updating.
+  Headings, lists and commands stay formatted in the viewer.
+
+To upgrade a managed installation, choose **Check for updates**, **Install
+update** and **Confirm install**. Save your work and restart the server. In
+Codex Desktop, fully quit and reopen Codex. The new link appears once v0.5.1
+is running. No circuit migration is required. See the
+[update guide](docs/software-updates.md#check-and-install) for details.
+
 ## [0.5.0] - 2026-12-22
 
 Open JumperBench directly from a terminal or a Windows shortcut, configure

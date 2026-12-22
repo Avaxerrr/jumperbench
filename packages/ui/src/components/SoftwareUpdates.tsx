@@ -3,13 +3,15 @@ import type { SoftwareRequest, SoftwareStatus } from "@jumperbench/core";
 import type { JumperBenchBridge } from "../bridge/types.js";
 import { APP_VERSION } from "../version.js";
 import { MarkdownPreview } from "./MarkdownPreview.js";
-import { IconChevronRight, IconX } from "./Icons.js";
+import { IconChevronRight, IconGithub, IconX } from "./Icons.js";
 import { useDialogKeyboard } from "./useDialogKeyboard.js";
 
 type Confirm = Extract<SoftwareRequest, { digest: string }> | { action: "rollback"; version: string };
+const releasesUrl = "https://github.com/Avaxerrr/jumperbench/releases";
 
 // Keep scheduled checks and in-flight downloads alive when the sidebar closes.
-export function useSoftwareUpdates(request: JumperBenchBridge["software"], sidebarOpen: boolean, mode: JumperBenchBridge["mode"] = "mcp-app") {
+export function useSoftwareUpdates(request: JumperBenchBridge["software"], sidebarOpen: boolean,
+  mode: JumperBenchBridge["mode"] = "mcp-app", openLink?: JumperBenchBridge["openLink"]) {
   const [status, setStatus] = useState<SoftwareStatus>();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>();
@@ -56,12 +58,13 @@ export function useSoftwareUpdates(request: JumperBenchBridge["software"], sideb
       {notice && <span class="jb-update-dot" aria-hidden="true" />}
       <IconChevronRight size={13} />
     </button>,
-    dialog: open && sidebarOpen && <SoftwareUpdatesDialog {...{ mode, status, confirm, setConfirm, busy, error, show, run, close, version }} />,
+    dialog: open && sidebarOpen && <SoftwareUpdatesDialog {...{ mode, openLink, status, confirm, setConfirm, busy, error, show, run, close, version }} />,
   };
 }
 
-function SoftwareUpdatesDialog({ mode, status, confirm, setConfirm, busy, error, show, run, close, version }: {
+function SoftwareUpdatesDialog({ mode, openLink, status, confirm, setConfirm, busy, error, show, run, close, version }: {
   mode: JumperBenchBridge["mode"];
+  openLink?: JumperBenchBridge["openLink"];
   status?: SoftwareStatus;
   confirm?: Confirm;
   setConfirm: (next?: Confirm) => void;
@@ -75,6 +78,11 @@ function SoftwareUpdatesDialog({ mode, status, confirm, setConfirm, busy, error,
   const dialog = useDialogKeyboard(close, ".jb-check-updates");
   const release = status?.release;
   const pending = status && status.next !== status.running;
+  const offer = !pending && status?.available && (status.notify || show);
+  const visibleRelease = offer || release?.version === status?.next ? release : undefined;
+  const url = visibleRelease && /^\d+\.\d+\.\d+$/.test(visibleRelease.version)
+    ? releasesUrl + "/tag/v" + visibleRelease.version : releasesUrl;
+  const [failedUrl, setFailedUrl] = useState<string>();
   const checked = status?.checkedAt ? "Last checked " + new Date(status.checkedAt).toLocaleString() : undefined;
   return <div class="jb-popover-backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div class="jb-modal jb-software" ref={dialog} role="dialog" tabIndex={-1} aria-modal="true" aria-label="Software updates">
@@ -100,9 +108,24 @@ function SoftwareUpdatesDialog({ mode, status, confirm, setConfirm, busy, error,
               If your AI host started this server, restart JumperBench in the host.</p>}
         </section>}
         {status?.warning && show && <p role="status">{status.warning}</p>}
-        {!pending && status?.available && release && (status.notify || show) && <>
-          <p role="status"><b>v{release.version} available</b></p>
-          {release.notes && <details><summary>Release notes</summary><div class="jb-release-notes"><MarkdownPreview text={release.notes} /></div></details>}
+        <div class="jb-software-controls">
+          {visibleRelease && <b role="status">v{visibleRelease.version} {offer ? "available" : "release"}</b>}
+          <a href={url} target="_blank" rel="noopener noreferrer"
+            onClick={async e => {
+              const opening = openLink?.(url);
+              if (!opening) return;
+              e.preventDefault();
+              const opened = await opening.catch(() => false);
+              setFailedUrl(opened ? undefined : url);
+            }}>
+            <IconGithub size={15} />{url === releasesUrl ? "GitHub releases" : "View on GitHub"}
+          </a>
+        </div>
+        {failedUrl === url && <small role="status">Your host could not open GitHub.</small>}
+        {visibleRelease?.notes && <details key={visibleRelease.version}><summary>Release notes</summary>
+          <div class="jb-release-notes"><MarkdownPreview text={visibleRelease.notes} /></div>
+        </details>}
+        {offer && status && release && <>
           {!status.managed ? <p>Source installation. Update your checkout and rebuild, or use the packaged launcher.</p>
             : !release.digest && <p>No verified installer is available for this release.</p>}
           {!confirm && <div>

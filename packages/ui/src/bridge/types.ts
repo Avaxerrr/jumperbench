@@ -42,6 +42,8 @@ export interface ViewerRelease { build: string; version: string; html?: string }
 export interface JumperBenchBridge {
   viewerGuide?: (acknowledge?: boolean) => Promise<"welcome" | "news" | "none">;
   software?: (request: import("@jumperbench/core").SoftwareRequest) => Promise<import("@jumperbench/core").SoftwareStatus>;
+  // Return undefined synchronously to let the browser follow the anchor.
+  openLink?: (url: string) => Promise<boolean> | undefined;
   cad?: import("../assembly/cad.js").CadTransport;
   deviceFirmware?: (request: import("@jumperbench/core").FirmwareRequest) => Promise<import("@jumperbench/core").FirmwareReply>;
   viewerRelease?: () => Promise<ViewerRelease>;

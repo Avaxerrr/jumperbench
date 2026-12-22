@@ -39,6 +39,19 @@ it("uses the shared package-derived app version in the MCP Apps handshake", () =
 });
 afterEach(() => { bridge?.stop?.(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+it("opens links through the MCP host only when supported and reports refusals", async () => {
+  bridge = createSharedBridge("mcp-app", { readState: () => null, writeState() {}, readLibrary: () => [], writeLibrary() {} });
+  const app = host.apps[0];
+  const url = "https://github.com/Avaxerrr/jumperbench/releases";
+  app.openLink = vi.fn().mockResolvedValueOnce({}).mockResolvedValueOnce({ isError: true });
+  expect(bridge.openLink!(url)).toBeUndefined();
+  expect(app.openLink).not.toHaveBeenCalled();
+  app.getHostCapabilities = () => ({ openLinks: {} });
+  expect(await bridge.openLink!(url)).toBe(true);
+  expect(app.openLink).toHaveBeenCalledWith({ url }, expect.any(Object));
+  expect(await bridge.openLink!(url)).toBe(false);
+});
+
 it("reads the walkthrough invitation on startup and acknowledges it through the app-only tool", async () => {
   host.calls.mockImplementation(async ({name,arguments:args}) => name === "manage_viewer_guide"
     ? {structuredContent:{offer:args.acknowledge ? "none" : "welcome"}}
