@@ -1,17 +1,49 @@
-# Component catalog coverage
+# Component catalog and presets
 
-This is an **implementation checklist** for the local v0.4.0 release batch.
-Checked items describe implemented catalog coverage in the expansion checkout;
-unchecked items are research or implementation work. These statuses do not claim
-that a prepared change has been published or loaded into an existing installation.
-The scope is representative project coverage, rather than every board revision,
-memory option, clone, breakout or component sold under a similar name.
+In v0.5.0, **217 cards** cover **252 stock presets**. Click a card to
+configure a part and choose **Add**, or double-click for quick placement.
+Try searching for `blue LED` or `10k resistor` to start with a specific
+setting. Search also includes matching saved parts from **My Library**.
+
+| Card | Choices |
+| --- | --- |
+| LED | Color swatches, custom color, diameter, forward voltage and maximum current |
+| Resistor | Resistance, tolerance and power rating |
+| Capacitor | Capacitance, type and voltage rating. The type determines polarity. |
+| LiPo battery | 1S through 6S and capacity |
+| RGB LED | Common anode or cathode, side terminals or four bottom leads |
+| DC barrel jack | 5.5 × 2.1 or 5.5 × 2.5 mm, standard or switched |
+| Terminal block and DIP switch | 2, 3 or 4 positions for blocks, 4 or 8 for switches |
+| iFlight XING2 2207, EMAX ECO II 2207 and BETAFPV 1103 | Model-specific KV choices and ratings |
+| Kingbright 1-digit and 4-digit displays | Common anode or cathode with the exact part number |
+| LM78xx | LM7805 or LM7812 |
+
+Select a manufacturer preset to load the specifications for that exact
+variant. LED color and package size are starting estimates. Check the actual
+dimensions and electrical ratings for the part you have.
+
+To change a placed part, select it on the canvas and choose another
+**Catalog preset** in the inspector. Review the details and choose
+**Apply preset** to load its stock settings and pin layout. This replaces
+custom settings on that part. JumperBench blocks changes that would
+disconnect a wire. For example, a switched jack with a wire on its switch
+terminal cannot become a standard jack until you move or remove that wire.
+
+### For MCP clients
+
+Use `get_jumperbench_reference` with the `components` topic. A broad lookup
+groups presets under `variants`. Query an exact part for details. Keep the
+individual template ID as the board's `catalogId`. Existing diagrams retain
+their original IDs. To switch an existing stock part to another preset in the
+same family, use an `edit_wiring_diagram` revision-checked edit such as
+`"updateBoards": [{"id":"motor","catalogId":"emax/eco-ii-2207-1900kv"}]`.
+Review the new preset's properties. A change that would drop a connected
+terminal is rejected.
 
 ## Implemented coverage
 
-The prepared catalog contains **252 selectable entries** across **51 component
-families**, including **131 board/module profiles**. Value presets share families.
-A manufacturer profile can also supply a historical palette entry.
+The catalog includes 131 board and module profiles. Different board revisions
+and clones can have different pinouts. Match the model and revision before wiring.
 
 Search **Add Part** or **Quick Add** for `drone`, `FPV`, `robotics`, `IoT`, a
 part number or a motor size and winding. A manufacturer name identifies a linked

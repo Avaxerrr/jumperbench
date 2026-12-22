@@ -268,7 +268,7 @@ export function TopBar({
           <button
             type="button"
             role="tab"
-            aria-selected={lens === "build"}
+            data-guide="build" aria-selected={lens === "build"}
             class={`jb-lens-btn ${lens === "build" ? "jb-lens-btn-active" : ""}`}
             onClick={() => onChangeLens("build")}
             title="Step-by-step physical desk wiring guide (Space to advance)"
@@ -279,7 +279,7 @@ export function TopBar({
         </div>
 
         {onOpenAssembly && <button type="button" class="jb-btn jb-btn-ghost jb-open-assembly"
-          aria-label="3D perfboard" title="Preview parts and enclosure fit in 3D" onClick={onOpenAssembly}>
+          data-guide="layout" aria-label="3D perfboard" title="Preview parts and enclosure fit in 3D" onClick={onOpenAssembly}>
           <IconBox size={15} /> 3D
         </button>}
 
@@ -291,7 +291,7 @@ export function TopBar({
             <button
               type="button"
               class={`jb-sim-power-btn ${simPowered ? "jb-sim-power-on" : ""}`}
-              onClick={onToggleSimPower}
+              data-guide="power" onClick={onToggleSimPower}
               title={
                 simPowered
                   ? "Turn bench power OFF (stop live DC simulation)"
@@ -356,7 +356,7 @@ export function TopBar({
               setThemeMenuOpen(false);
               setFileMenuOpen((v) => !v);
             }}
-            aria-expanded={fileMenuOpen}
+            data-guide="file" aria-expanded={fileMenuOpen}
             title="Saved circuits, import and export"
           >
             <IconDownload size={13} />
@@ -526,6 +526,7 @@ export function TopBar({
             type="button"
             class={`jb-lens-btn ${checklistOpen && sidebarTab === "primary" ? "jb-lens-btn-active" : ""}`}
             style={{ padding: "3px 8px", fontSize: "11.5px" }}
+            data-guide={lens === "workbench" ? "inspect" : undefined}
             onClick={() => onSelectSidebarTab("primary")}
             title={
               lens === "build"

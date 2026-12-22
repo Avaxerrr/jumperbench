@@ -39,6 +39,18 @@ it("uses the shared package-derived app version in the MCP Apps handshake", () =
 });
 afterEach(() => { bridge?.stop?.(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+it("reads the walkthrough invitation on startup and acknowledges it through the app-only tool", async () => {
+  host.calls.mockImplementation(async ({name,arguments:args}) => name === "manage_viewer_guide"
+    ? {structuredContent:{offer:args.acknowledge ? "none" : "welcome"}}
+    : {structuredContent:{snapshots:[]}});
+  bridge = createSharedBridge("mcp-app", {readState:()=>null,writeState:vi.fn(),readLibrary:()=>[],writeLibrary:vi.fn()});
+  const pending = bridge.viewerGuide!();
+  await bridge.start({onDiagram:vi.fn(),onTheme:vi.fn()});
+  await expect(pending).resolves.toBe("welcome");
+  await expect(bridge.viewerGuide!(true)).resolves.toBe("none");
+  expect(host.calls.mock.calls.map(([args]) => args.name)).not.toContain("save_diagram_state");
+});
+
 it("hydrates the existing MCP app from metadata and applies background edits without another render", async () => {
   const received: IncomingDiagramPayload[] = [];
   host.calls.mockImplementation(async ({ name, arguments: args }) => {

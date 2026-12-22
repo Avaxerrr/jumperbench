@@ -45,6 +45,8 @@ it("requires a second click bound to the reviewed artifact and shows the pending
   await click("Install update"); await click("Confirm install");
   expect(request).toHaveBeenCalledWith({ action: "install", version, digest });
   expect(root.textContent).toContain("Restart the MCP server");
+  expect(root.textContent).toContain("Running v0.4.0 · Next start v0.5.0");
+  expect(root.textContent).toContain("fully quit and reopen Codex");
   await click("Roll back to v0.4.0"); await click("Confirm rollback");
   expect(request).toHaveBeenCalledWith({ action: "rollback", version: "0.4.0" });
 });
@@ -79,6 +81,17 @@ it("keeps update status while the sidebar is closed and clears unconfirmed insta
   expect(request).toHaveBeenCalledTimes(1);
   await act(async () => { root.querySelector("input")!.click(); });
   expect(request).toHaveBeenCalledWith({ action: "automatic", enabled: false });
+});
+
+it("formats release notes without loading remote images or rendering raw HTML", async () => {
+  const notes = "### Updates\n\n- **New** [guide](https://example.org/docs)\n- ![Image](https://example.org/p.png) <img>";
+  const request = vi.fn().mockResolvedValue({ ...initial, release: { ...initial.release, notes } });
+  await act(async () => { render(<Sidebar request={request} />, root); });
+  await openUpdates();
+  expect(root.querySelector("details h3")?.textContent).toBe("Updates");
+  expect(root.querySelector("details strong")?.textContent).toBe("New");
+  expect(root.querySelector("details a")?.getAttribute("href")).toBe("https://example.org/docs");
+  expect(root.querySelector("details img")).toBeNull();
 });
 
 it("omits update controls in standalone HTML", () => {

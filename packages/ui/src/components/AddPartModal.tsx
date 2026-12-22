@@ -11,6 +11,11 @@ import type {
 import {
   getAllComponentTemplates,
   getCatalogReference,
+  groupCatalogTemplates,
+  getCatalogOptions,
+  getCatalogVariantLabel,
+  getCatalogVariantDetails,
+  configureCatalogPart,
   searchComponentTemplates,
   getBoardSilhouetteOptions,
   PART_CATEGORIES,
@@ -28,6 +33,7 @@ import {
   PartKindIcon,
   PartCategoryIcon,
 } from "./Icons.js";
+import { CatalogChoices, CatalogOptionField, type CatalogValues } from "./CatalogChoices.js";
 import { ThemedSelect } from "./FormControls.js";
 import { PartIconPicker } from "./PartIconPicker.js";
 import { PowerProfileEditor } from "./PowerProfileEditor.js";
@@ -69,8 +75,11 @@ export function AddPartModal({
     allTemplates.find((t) => resolvePartCategory(t.category, t.spec.kind) === (activeCategories[0]?.id ?? "mcu")) ??
       allTemplates[0]!,
   );
-  const [customName, setCustomName] = useState(selected.spec.name ?? selected.label);
+  const [customName, setCustomName] = useState<string>();
   const [customValue, setCustomValue] = useState(selected.defaultValue ?? selected.spec.value ?? "");
+
+  const [overrides, setOverrides] = useState<CatalogValues>({});
+  const [libraryId, setLibraryId] = useState<string>();
 
   // Custom module builder fields
   const [modName, setModName] = useState("Custom Board");
@@ -86,22 +95,23 @@ export function AddPartModal({
 
   const libFileRef = useRef<HTMLInputElement | null>(null);
 
-  const selectTemplate = (tpl: ComponentTemplate) => {
-    if (selected.templateId === tpl.templateId) return;
+  const selectTemplate = (tpl: ComponentTemplate, preset = false) => {
+    setLibraryId(undefined);
+    if (!preset && selected.templateId === tpl.templateId) return;
     setSelected(tpl);
-    setCustomName(tpl.spec.name ?? tpl.label);
+    if (!preset) setCustomName(undefined);
     setCustomValue(tpl.defaultValue ?? tpl.spec.value ?? "");
+    if (!preset) return setOverrides({});
+    // Changing the main preset should preserve unrelated edits such as wattage or LED diameter.
+    const next = getCatalogOptions(tpl);
+    const baseline = getCatalogOptions(selectedCard?.variants.find(t => t.templateId !== tpl.templateId) ?? selected);
+    const changed = new Set(next.filter((opt, i) =>
+      opt.value !== baseline[i]?.value || opt.value !== options[i]?.value).map(opt => opt.key));
+    if (next[0]?.type === "color" && overrides.color !== undefined) changed.add("forwardVoltageV");
+    setOverrides(Object.fromEntries(Object.entries(overrides).filter(([key]) => !changed.has(key))));
   };
 
-  const handleAddTemplate = (tpl: ComponentTemplate) => {
-    if (!filteredTemplates.some(template => template.templateId === tpl.templateId)) return;
-    const current = selected.templateId === tpl.templateId;
-    const spec: Omit<BoardSpec, "id"> = {
-      ...tpl.spec,
-      catalogId: tpl.templateId,
-      name: (current && customName.trim()) || tpl.spec.name || tpl.label,
-      value: (current ? customValue.trim() : tpl.defaultValue) || tpl.spec.value,
-    };
+  const add = (spec: Omit<BoardSpec, "id">) => {
     onAddPart(spec);
     onClose();
   };
@@ -171,17 +181,43 @@ export function AddPartModal({
     : allTemplates.filter((t) => resolvePartCategory(t.category, t.spec.kind) === tab);
   const matchesPower = (spec: Omit<BoardSpec, "id">) => powerFilter === "all" || getPartPowerSupport(spec).status === powerFilter;
   const filteredTemplates = templateMatches.filter(t => matchesPower(t.spec));
-  const selectedIsVisible = filteredTemplates.some(template => template.templateId === selected.templateId);
+  const cards = groupCatalogTemplates(filteredTemplates);
+  const visibleLibrary = userLibrary.filter(item => matchesPower(item.spec) && (!q ||
+    q.split(/\s+/).every(term => [item.label, item.description, item.spec.name, item.spec.kind, item.spec.value]
+      .some(value => value?.toLowerCase().includes(term)))));
+  const saved = q ? visibleLibrary.find(item => item.id === libraryId) : undefined;
+  const selectedCard = !saved && matchesPower(selected.spec) ? cards.find(card => card.variants.some(t => t.templateId === selected.templateId)) : undefined;
+  const selectedIsVisible = !!selectedCard;
   const selectedSource = selectedIsVisible ? getCatalogReference(selected) : undefined;
-
-  const filteredLibrary = q
-    ? userLibrary.filter(
-        (item) =>
-          item.label.toLowerCase().includes(q) ||
-          (item.description ?? "").toLowerCase().includes(q),
-      )
-    : userLibrary;
-  const visibleLibrary = filteredLibrary.filter(item => matchesPower(item.spec));
+  const options = selectedCard?.family ? getCatalogOptions(selected) : [];
+  let configured: Omit<BoardSpec, "id"> | undefined;
+  let error = "";
+  if (selectedIsVisible) {
+    try {
+      const part = configureCatalogPart(selected, overrides);
+      configured = {
+        ...part,
+        name: customName?.trim() || part.name || selected.label,
+        ...(!selectedCard?.family && customValue.trim() ? { value: customValue.trim() } : {}),
+      };
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Check the part settings.";
+    }
+  }
+  const readyPart = saved ? saved.spec : configured;
+  const addLabel = saved ? saved.label : configured?.name ?? selectedCard?.label ?? "Part";
+  const selectedLabel = selectedCard?.family && configured
+    ? [selectedCard.label, getCatalogVariantLabel({ ...selected, spec: configured })].join(" · ")
+    : selected.label;
+  const changeSearch = (value: string) => {
+    setSearchQuery(value);
+    setLibraryId(undefined);
+    // A new search can select a different preset of the same family.
+    if (value.trim()) {
+      const first = groupCatalogTemplates(searchComponentTemplates(value).filter(t => matchesPower(t.spec)))[0];
+      if (first) selectTemplate(first.template);
+    }
+  };
 
   return (
     <div
@@ -235,10 +271,10 @@ export function AddPartModal({
               onClick={() => {
                 setSearchQuery("");
                 setTab(cat.id);
-                const first = allTemplates.find(
-                  (t) => resolvePartCategory(t.category, t.spec.kind) === cat.id,
-                );
-                if (first) selectTemplate(first);
+                const first = groupCatalogTemplates(allTemplates.filter(
+                  t => resolvePartCategory(t.category, t.spec.kind) === cat.id && matchesPower(t.spec),
+                ))[0];
+                if (first) selectTemplate(first.template);
               }}
             >
               <PartCategoryIcon category={cat.id} />
@@ -267,7 +303,7 @@ export function AddPartModal({
                 class="jb-search-input" aria-label="Search components"
                 value={searchQuery}
                 placeholder="Filter parts & boards (e.g. resistor, ESP32, XIAO, MOSFET, 9V)..."
-                onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+                onInput={(e) => changeSearch(e.currentTarget.value)}
               />
             </div>
             <label class="jb-catalog-power-filter"><span>Power support</span><select class="jb-input" aria-label="Power support filter" value={powerFilter}
@@ -385,25 +421,48 @@ export function AddPartModal({
           ) : tab !== "custom" || q ? (
             <>
               <div class="jb-template-grid">
-                {filteredTemplates.map((tpl) => {
-                  const active = selected.templateId === tpl.templateId;
+                {q && visibleLibrary.map(item => <button key={"lib:" + item.id} type="button"
+                  class={`jb-template-card ${item === saved ? "jb-template-card-active" : ""}`}
+                  aria-pressed={item === saved}
+                  onClick={() => setLibraryId(item.id)}
+                  onDblClick={() => add(item.spec)}>
+                  <div class="jb-part-icon-box"><PartKindIcon kind={item.spec.kind} part={item.spec} /></div>
+                  <div style={{ minWidth: 0 }}>
+                    <div class="jb-template-title">{item.label}</div>
+                    <div class="jb-template-description">{item.description ?? item.spec.kind}</div>
+                    <span class="jb-part-origin">My Library</span><PowerSupportBadge part={item.spec} />
+                  </div>
+                </button>)}
+                {cards.map(card => {
+                  const active = card === selectedCard;
+                  const tpl = active ? selected : card.template;
                   const source = getCatalogReference(tpl);
                   return (
                     <button
-                      key={tpl.templateId}
+                      key={card.id}
+                      data-catalog-id={card.id}
                       type="button"
                       class={`jb-template-card ${active ? "jb-template-card-active" : ""}`}
+                      aria-pressed={active}
                       title="Click to select or double-click to add"
                       onClick={() => selectTemplate(tpl)}
-                      onDblClick={() => handleAddTemplate(tpl)}
+                      onDblClick={() => {
+                        const part = active ? configured : configureCatalogPart(tpl);
+                        if (part) add(part);
+                      }}
                     >
                       <div class="jb-part-icon-box">
                         <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div class="jb-template-title">{tpl.label}</div>
+                        <div class="jb-template-title">{card.label}
+                          {card.family && <span class="jb-family-count">
+                            {getCatalogOptions(tpl).find(o => o.type === "color")?.options?.length ?? card.variants.length} presets
+                          </span>}
+                        </div>
                         <div class="jb-template-description" title={tpl.shortDesc}>
-                          {tpl.shortDesc}
+                          {card.family ? getCatalogVariantLabel(active && configured ? { ...tpl, spec: configured } : tpl) + " · " : ""}
+                          {card.family ? getCatalogVariantDetails(tpl) : tpl.shortDesc}
                         </div>
                         <span class="jb-part-origin" title={source?.datasheetUrl}>{source?.manufacturer ?? "Generic"}</span>
                         <PowerSupportBadge part={tpl.spec} />
@@ -411,36 +470,37 @@ export function AddPartModal({
                     </button>
                   );
                 })}
-                {filteredTemplates.length === 0 && (
+                {!cards.length && !(q && visibleLibrary.length) && (
                   <div style={{ gridColumn: "1 / -1", padding: "18px", textAlign: "center", color: "var(--jb-text-subtle)", fontSize: "12px" }}>
                     {q ? `No parts match "${searchQuery}" with this power support filter.` : "No parts in this category match this power support filter."}
                   </div>
                 )}
               </div>
 
-              <div class="jb-field-row">
-                <div class="jb-field">
-                  <label class="jb-label">Part Name</label>
-                  <input
-                    type="text"
-                    class="jb-input"
-                    disabled={!selectedIsVisible}
-                    value={selectedIsVisible ? customName : ""}
-                    onInput={(e) => setCustomName((e.target as HTMLInputElement).value)}
-                  />
-                </div>
-                <div class="jb-field">
-                  <label class="jb-label">Value / Rating</label>
-                  <input
-                    type="text"
-                    class="jb-input"
-                    disabled={!selectedIsVisible}
-                    value={selectedIsVisible ? customValue : ""}
-                    placeholder="e.g. 220Ω, 10kΩ, Blue, 100µF, 9V"
-                    onInput={(e) => setCustomValue((e.target as HTMLInputElement).value)}
-                  />
-                </div>
-              </div>
+              {selectedCard?.family && <CatalogChoices
+                variants={selectedCard.variants.filter(t => matchesPower(t.spec))}
+                selected={selected} onSelect={t => selectTemplate(t, true)}
+                values={overrides} onChange={setOverrides} />}
+              {saved ? <span class="jb-field-hint">My Library · {saved.label}</span> :
+                <div class={`jb-field-row ${selectedCard?.family ? "jb-catalog-fields" : ""}`}>
+                  <label class="jb-field">
+                    <span class="jb-label">Part Name</span>
+                    <input class="jb-input" type="text" disabled={!selectedIsVisible}
+                      value={selectedIsVisible ? customName ?? configured?.name ?? selected.spec.name ?? selected.label : ""}
+                      onInput={e => setCustomName(e.currentTarget.value)} />
+                  </label>
+                  {selectedCard?.family ? options.filter(o => o.type !== "color").map(option =>
+                    <CatalogOptionField key={option.key} option={option} value={overrides[option.key] ?? option.value}
+                      onChange={value => setOverrides({ ...overrides, [option.key]: value })} />
+                  ) : <label class="jb-field">
+                    <span class="jb-label">Value / Rating</span>
+                    <input class="jb-input" type="text" disabled={!selectedIsVisible}
+                      value={selectedIsVisible ? customValue : ""}
+                      placeholder="e.g. 220Ω, 10kΩ, Blue, 100µF, 9V"
+                      onInput={e => setCustomValue(e.currentTarget.value)} />
+                  </label>}
+                </div>}
+              {error && <span class="jb-catalog-error" role="alert">{error}</span>}
             </>
           ) : (
             <form id="jb-custom-board-form" onSubmit={handleAddCustomModule} onKeyDown={handleLocalFormKeyDown} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -539,14 +599,14 @@ export function AddPartModal({
             ) : (
               <>
                 <span style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
-                  {selectedIsVisible ? <><strong style={{ color: "var(--jb-text)" }}>{selected.label}</strong>
+                  {saved ? "My Library" : selectedIsVisible ? <><strong style={{ color: "var(--jb-text)" }}>{selectedLabel}</strong>
                     {selectedSource?.datasheetUrl.startsWith("https://") && <> · <a href={selectedSource.datasheetUrl}
                       target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Manufacturer reference</a></>}</>
                     : "Select a part or double-click to add"}
                 </span>
-                <button type="button" class="jb-btn jb-btn-primary" disabled={!selectedIsVisible} onClick={() => handleAddTemplate(selected)}>
+                <button type="button" class="jb-btn jb-btn-primary" disabled={!readyPart} onClick={() => readyPart && add(readyPart)}>
                   <IconPlus size={14} />
-                  <span>Add {selectedIsVisible ? customName || selected.label : "Part"}</span>
+                  <span>Add {addLabel}</span>
                 </button>
               </>
             )}

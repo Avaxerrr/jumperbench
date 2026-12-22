@@ -6,8 +6,8 @@ The five named circuit sections show power distribution, a shared I2C bus, analo
 
 The numbers labeled **In this greenhouse circuit** describe the original example:
 22 parts, 46 wire connections and five sections. The separate **Full stock catalog**
-count comes from the component registry and updates when stock components are
-added. Open **Add Part** to browse that catalog. Editing the circuit does not
+counts show how many cards and stock presets are available. A single LED card
+can contain several colors. Open **Add Part** to browse that catalog. Editing the circuit does not
 change the website's original-example counts.
 
 The website follows the workbench's light/dark mode and color palette. Website and app headers and both browser favicons use the same canonical `assets/logo.svg`; the single-file builds embed it without external image requests.

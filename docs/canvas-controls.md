@@ -1,5 +1,24 @@
 # Canvas controls
 
+## Take a tour or see what's new
+
+On your first visit, choose **Start tour** for a guided look at the
+workbench or **What's new** for feature highlights. You can start working
+immediately. Clicking elsewhere hides the invitation without using up your click.
+**Maybe later** hides it for this tab session. The **×** dismisses the
+invitation for this feature release.
+
+Open **?** in the zoom controls or press **?** on the canvas to find
+**Take a tour** and **What's new** again. Use **Back** and **Next** or
+the arrow keys. **Skip** or **Escape** exits without changing the circuit.
+The guide only points to available controls.
+
+The local server remembers your choice in the data folder shared by the
+workbench and MCP. The browser demo uses browser storage. A new major or
+minor release can offer fresh highlights. Patch updates keep your choice.
+
+## Workbench controls
+
 Pin labels follow each board's naming: an ESP32 `4` is GPIO4, while a Nucleo
 `D4` is its Arduino-style header name. The NUCLEO-G431KB maps D4 to PB7 at
 connector position CN4.7. These names are not interchangeable. Hover a pin for
@@ -39,7 +58,9 @@ right of the circuit, with the canvas panning to reveal the part when needed.
 Opening the catalog from a canvas context menu places it at the chosen point.
 
 Quick Add remembers the last eight distinct catalog or library entries placed
-from Quick Add or the full catalog. Star a result to pin it above recent parts.
+from Quick Add or the full catalog. Configured parts keep their selected preset
+and custom catalog settings so you can reuse a value or LED color. Star a
+result to pin it above recent parts.
 **Clear recent** keeps favorites. These preferences stay in this browser when
 local storage is available. Search still covers the entire catalog and library.
 
@@ -66,7 +87,9 @@ control hints use `packages/ui/src/state/shortcuts.ts` as their source.
 ### Copy, paste and rotate
 
 Select one or more components and use the shortcuts or right-click a selected
-component. **Duplicate** offsets a copy and leaves the clipboard intact.
+component. **Duplicate** moves the copy into free space and leaves the clipboard intact.
+When a paste would overlap an existing part, the whole selection moves together
+to a nearby clear position. Existing components stay in place.
 **Copy** and **Cut** use the workbench clipboard, which is shared between
 circuit tabs in the current viewer until you reload or close it. Right-click
 empty canvas to paste there, or press **Ctrl+V** at the pointer. With no

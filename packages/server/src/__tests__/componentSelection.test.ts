@@ -86,7 +86,10 @@ it("duplicates stock parts, preserving placement, terminal identity and only int
   } });
   const more = await edit(2, { duplicateBoards: { ...patch.duplicateBoards, includeInternalWires: false } });
   expect(more.copied).toEqual({ boardIds: { a: "a_copy_2", b: "b_copy_2" }, wireIds: [] });
-  expect((await store.getSnapshot(diagramId))!.savedState!.boardPositions!.a_copy_2).toEqual({ x: 540, y: 30 });
+  const repeated = (await store.getSnapshot(diagramId))!;
+  // Moving down would crowd c at y=250. Place the pair above the first copy.
+  expect(repeated.savedState!.boardPositions!.a_copy_2).toEqual({ x: 500, y: -150 });
+  expect(repeated.savedState!.boardPositions!.b_copy_2).toEqual({ x: 700, y: -150 });
   await history(3, "undo");
   expect((await store.getSnapshot(diagramId))!.savedState!.boardPositions).toEqual(after.savedState!.boardPositions);
 });
@@ -99,8 +102,8 @@ it("turns and duplicates one section in a single transaction without moving neig
   expect(result.spec.boards.map(b => b.rotation ?? 0)).toEqual([180, 270, 0, 180, 270]);
   const p = result.savedState!.boardPositions!;
   expect(p.a!.x).toBeGreaterThan(p.b!.x);
-  expect(p.a_copy).toEqual({ x: p.a!.x + 40, y: p.a!.y + 40 });
-  expect(p.b_copy).toEqual({ x: p.b!.x + 40, y: p.b!.y + 40 });
+  expect(p.a_copy).toEqual({ x: p.a!.x, y: p.a!.y + 140 });
+  expect(p.b_copy).toEqual({ x: p.b!.x, y: p.b!.y + 140 });
   expect(p.c).toEqual(positions.c);
   await history(2, "undo");
   expect(await store.getSnapshot(diagramId)).toMatchObject({ spec, savedState: { boardPositions: positions } });

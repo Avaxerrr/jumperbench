@@ -1,3 +1,4 @@
+import { InspectorPreset } from "./CatalogChoices.js";
 import { BehaviorProgramEditor } from "./BehaviorProgramEditor.js";
 import { PartSimulationControls } from "./PartSimulationControls.js";
 import { DynamicPowerBudgetCard } from "./PowerBudgetCard.js";
@@ -69,6 +70,7 @@ export interface PartInspectorPanelProps {
   onToggleProbeMode: () => void;
   onClearProbes: () => void;
   onResetSimControls: () => void;
+  onChangePreset?: (boardId: string, catalogId: string) => void;
   onRestoreGeometry?: (boardId: string) => void;
   onEditBoardInline: (
     boardId: string,
@@ -119,6 +121,7 @@ export function PartInspectorPanel({
   onClearProbes,
   onResetSimControls,
   onEditBoardInline,
+  onChangePreset,
   onRestoreGeometry,
   onSaveBoardToLibrary,
   onAddPin,
@@ -352,6 +355,9 @@ export function PartInspectorPanel({
         {partSubTab === "settings" ? (
           <>
             <div class="jb-insp-section"><PowerSupportBadge part={board} expanded /></div>
+            {board.catalogId && !board.template && onChangePreset && !stock?.differences &&
+              <InspectorPreset key={board.id + "/" + board.catalogId} catalogId={board.catalogId}
+                onApply={preset => onChangePreset(board.id, preset)} />}
             {/* Compact inline Live Status strip (only when Power ON) */}
             {simPowered && simState && (() => {
               const statusLabel =

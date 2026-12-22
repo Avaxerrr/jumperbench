@@ -347,6 +347,20 @@ export class DiagramStateStore {
       return data.diagrams[id] ? this.snapshot(data, id) : undefined;
     });
   }
+  /** A manual launch needs an initial canvas even before an agent opens one.
+   * Check inside the store lock so simultaneous launches share one bench. */
+  async ensureActiveBench(): Promise<void> {
+    if (await this.getLastSpec()) return;
+    await this.transact(data => {
+      if (data.lastSpec) return;
+      const recent = Object.values(data.diagrams).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      if (recent) { data.lastSpec = recent.spec; return; }
+      const id = "bench-" + randomUUID();
+      const spec = { id, title: "Bench 1", boards: [], wires: [] };
+      data.diagrams[id] = this.record(spec, { source: "user", label: "Created bench" });
+      data.lastSpec = spec;
+    });
+  }
   async getLastSpec(): Promise<WiringSpecInput | undefined> {
     const data = await this.read();
     return data.lastSpec ? clone(data.diagrams[normalizeWiringSpec(data.lastSpec).id]?.spec ?? data.lastSpec) : undefined;

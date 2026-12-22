@@ -1,4 +1,5 @@
 import { getPartDefinition } from "./parts/registry.js";
+import { catalogFamilyOf } from "./parts/catalogFamilies.js";
 import type {
   BoardKind,
   BoardSizeMode,
@@ -12,7 +13,7 @@ import type {
   WiringSpecInput,
 } from "./schema.js";
 import { getAllComponentTemplates, getDefaultPinsForKind } from "./components.js";
-import { formatValueFromProps, getComponentPropertyPatch, resolveComponentProps } from "./componentSpecs.js";
+import { formatValueFromProps, getComponentPropertyPatch, inferLedForwardVoltage, resolveComponentProps } from "./componentSpecs.js";
 import { getBoardDatabaseEntry } from "./boardDatabase.js";
 import { inferPinRole, isUartRole, normalizeWiringSpec, resolvePinRef } from "./schema.js";
 import { canFlipBoardPins, canSwapComponentPolarity } from "./componentSettings.js";
@@ -207,9 +208,23 @@ export function updateBoardInSpec(
   const target = next.boards.find((b) => b.id === boardId);
   if (!target) return spec;
 
-  const kind = patch.kind ?? target.kind ?? getBoardDatabaseEntry(target.template)?.spec.kind ?? "module";
+  // Compact boards often specify only a catalogId. Use the same effective kind as the renderer.
+  const effective = normalizeWiringSpec({ title: next.title, boards: [{ ...target, kind: patch.kind ?? target.kind }], wires: [] }).boards[0]!;
+  const kind = patch.kind ?? effective.kind;
   const definition = getPartDefinition({ kind, template: target.template });
-  const effective = normalizeWiringSpec({ title: next.title, boards: [{ ...target, kind }], wires: [] }).boards[0]!;
+  if (patch.value && patch.value !== effective.value && target.props && target.catalogId &&
+      catalogFamilyOf(target.catalogId)?.keys && !target.template) {
+    // A shorthand value edit must not leave the previous preset's explicit properties
+    // shadowing the new resistance, capacitance or LED color in the simulator.
+    const fromValue = definition?.hydrateProps?.({ ...effective, props: undefined, value: patch.value });
+    if (fromValue && Object.keys(fromValue).some(key => Object.hasOwn(target.props!, key)))
+      patch = { ...patch, props: { ...fromValue, ...patch.props } };
+  }
+  if (definition?.controls?.ledColor && typeof patch.props?.color === "string" && patch.props.color !== resolveComponentProps(effective).color) {
+    patch = { ...patch, value: patch.value ?? patch.props.color, props: {
+      forwardVoltageV: inferLedForwardVoltage(patch.props.color), ...patch.props,
+    } };
+  }
   if (patch.props && Object.keys(patch.props).length > 0) {
     patch = { ...getComponentPropertyPatch({ kind, template: target.template }, { ...resolveComponentProps(effective), ...patch.props }), ...patch };
   }

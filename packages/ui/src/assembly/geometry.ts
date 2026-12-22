@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { parseResistorColorBands } from "@jumperbench/core";
+import { parseResistorColorBands, resolveLedColorPalette } from "@jumperbench/core";
 import type { BoardSettings, Part } from "./layout.js";
 
 const brass = 0xe9ac53, silver = 0xb7c1ce, black = 0x222732;
@@ -223,7 +223,7 @@ export function partModel(p: Part) {
       mesh(body, new THREE.SphereGeometry(0.5, 24, 16), stock(0xe88429), 0, 0.5, 0);
       break;
     case "led": {
-      const color = /green/i.test(p.value ?? "") ? 0x22ba76 : /blue/i.test(p.value ?? "") ? 0x3977ed : p.contacts > 2 ? 0xddd7ee : 0xe13e34;
+      const color = p.contacts > 2 ? 0xddd7ee : resolveLedColorPalette(p.value).main;
       cylinder(body, color, 0.5, 0.12, 0, 0.06, 0);
       cylinder(body, color, 0.44, 0.56, 0, 0.4, 0);
       mesh(body, new THREE.SphereGeometry(0.44, 32, 20), stock(color), 0, 0.68, 0).scale.y = 0.72;

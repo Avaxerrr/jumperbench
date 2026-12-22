@@ -156,6 +156,50 @@ describe("topic-specific MCP references", () => {
     }));
   });
 
+  it("summarizes each family once and expands all matching options in a focused search", async () => {
+    const broad = await reference({ topic: "components" });
+    expect(broad.data.components).toContainEqual(expect.objectContaining({ label: "Resistor",
+      variants: ["resistor-220", "resistor-330", "resistor-1k", "resistor-4k7", "resistor-10k", "resistor-100k"] }));
+    const resistors = await reference({ topic: "components", query: "resistor" });
+    const cap = await reference({ topic: "components", query: "capacitor-100nf" });
+    expect(cap.text).toContain("Ceramic · open circuit at steady-state DC");
+    expect(cap.text).toContain("Electrolytic is polarized");
+    for (const templateId of ["resistor-220", "resistor-4k7", "resistor-100k"]) {
+      expect(resistors.data.components).toContainEqual(expect.objectContaining({ templateId,
+        props: expect.objectContaining({ resistanceOhms: [1, 10000000] }) }));
+    }
+    const led = await reference({ topic: "components", query: "blue LED" });
+    expect(led.data.components).toContainEqual(expect.objectContaining({ templateId: "led-blue", pinIds: ["A", "K"],
+      props: expect.objectContaining({ color: expect.arrayContaining(["Blue", "#RRGGBB"]), diameterMm: ["3", "5", "10"] }) }));
+    const exact = await reference({ topic: "components", query: "barrel-jack-5521" });
+    expect(exact.data.components).toEqual([expect.objectContaining({ templateId: "barrel-jack-5521",
+      pinIds: ["DC_IN", "CENTER", "SLEEVE"] })]);
+  });
+
+  it("creates configured presets, switches variants safely and preserves connected terminals", async () => {
+    const diagramId = "switch-preset";
+    const create = await client.callTool({ name: "render_wiring_diagram", arguments: { spec: {
+      id: diagramId, title: "Presets", boards: [
+        { id: "l", catalogId: "led-red", props: { color: "#ABCDEF", diameterMm: 10 } },
+        { id: "r", catalogId: "resistor-220", props: { resistanceOhms: 8200 } },
+        { id: "j", catalogId: "barrel-jack-5521-switched" },
+      ], wires: [{ from: "j.NC", to: "r.A" }],
+    } } });
+    expect(create.isError).toBeFalsy();
+    const base = (await fixture.store.getSnapshot(diagramId))!;
+    expect(base.spec.boards[0]).toMatchObject({ value: "#ABCDEF" });
+    expect(base.spec.boards[1]).toMatchObject({ value: "8.2kΩ" });
+    const edit = (catalogId: string) => client.callTool({ name: "edit_wiring_diagram", arguments: {
+      diagramId, expectedRevision: base.revision, updateBoards: [{ id: "j", catalogId }],
+    } });
+    expect((await edit("barrel-jack-5521")).isError).toBe(true);
+    expect((await fixture.store.getSnapshot(diagramId))!.revision).toBe(base.revision);
+    expect((await edit("barrel-jack-5525-switched")).isError).toBeFalsy();
+    const changed = (await fixture.store.getSnapshot(diagramId))!;
+    expect(changed.spec.boards[2]).toMatchObject({ catalogId: "barrel-jack-5525-switched", props: { innerMm: 2.5 } });
+    expect(changed.spec.wires).toEqual(base.spec.wires);
+  });
+
   it("preserves saved-part search and leaves the saved library unchanged", async () => {
     const saved = await reference({ topic: "components", query: "reference sensor" });
     expect(saved.data.userLibrary).toEqual([libraryItem]);

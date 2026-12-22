@@ -13,6 +13,7 @@ import {
   renderMarkdownSummary,
 } from "@jumperbench/core";
 import { buildStandaloneHtml } from "./htmlBuilder.js";
+import { cliDataDirectory, configureCad, runStandalone } from "./open.js";
 import { LiveViewerServer } from "./liveServer.js";
 import { createJumperBenchMcpServer } from "./mcpServer.js";
 import { DiagramStateStore } from "./store.js";
@@ -36,6 +37,17 @@ function printHelp(): void {
   console.log(`JumperBench — Universal Interactive Wiring Diagram Tool & MCP App
 
 Usage:
+  jb [options]                                 Short for jumperbench open (npm install v0.5.0+)
+  jumperbench open [options]                   Open or reuse the local browser workbench
+    --data-dir <dir>                      Same circuit directory as MCP
+    --port <number>                       Choose a local port (0 requests a new one)
+    --no-browser                          Print the URL without opening a browser
+    --cad-python <path>                   Python executable with CadQuery
+    --slicer <path>                       Optional native slicer executable
+
+  jumperbench shortcut [options]               Create a Windows desktop shortcut
+    --output <path.lnk>                   Optional destination. Accepts open options except --no-browser.
+
   jumperbench mcp [options]                    Start MCP Apps server (stdio by default)
     --http                                Serve over Streamable HTTP instead of stdio
     --port <number>                       HTTP port when using --http (default: 3333)
@@ -68,7 +80,7 @@ async function readSpecFile(filePath: string): Promise<WiringSpecInput> {
 }
 
 async function runMcpCommand(args: string[]): Promise<void> {
-  const dataDir = parseFlagValue(args, "--data-dir");
+  const dataDir = cliDataDirectory(parseFlagValue(args, "--data-dir"));
   const workspacePath = parseFlagValue(args, "--workspace");
   const defaultHtmlDir = parseFlagValue(args, "--html-dir");
   const useHttp = hasFlag(args, "--http");
@@ -185,7 +197,7 @@ async function runServeCommand(args: string[]): Promise<void> {
 
   const port = Number(parseFlagValue(args, "--port") ?? "4173");
   const shouldWatch = hasFlag(args, "--watch");
-  const dataDir = parseFlagValue(args, "--data-dir");
+  const dataDir = cliDataDirectory(parseFlagValue(args, "--data-dir"));
 
   const store = new DiagramStateStore(dataDir);
   const viewer = new LiveViewerServer({ port, store });
@@ -246,7 +258,12 @@ async function main(): Promise<void> {
     return;
   }
 
+  configureCad();
   switch (command) {
+    case "open":
+    case "shortcut":
+      await runStandalone(command, rest);
+      break;
     case "doctor":
     case "update":
     case "rollback":

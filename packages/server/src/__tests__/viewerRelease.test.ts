@@ -10,6 +10,33 @@ import { LiveViewerServer } from "../liveServer.js";
 import { DiagramStateStore } from "../store.js";
 const cleanup: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for(const run of cleanup.splice(0).reverse()) await run(); vi.unstubAllEnvs(); });
+it("keeps tour preferences across local ports and MCP without touching diagrams", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jb-guide-"));
+  cleanup.push(() => fs.rm(dir, {recursive:true,force:true}));
+  const store = new DiagramStateStore(dir);
+  const live = new LiveViewerServer({store,port:0});
+  const url = await live.start();
+  cleanup.push(() => live.stop());
+  const request = (body: object, origin = url) => fetch(url + "/api/guide", {
+    method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  expect((await request({acknowledge:true}, "http://other.invalid")).ok).toBe(false);
+  expect((await request({acknowledge:"yes"})).ok).toBe(false);
+  expect(await (await request({})).json()).toEqual({offer:"welcome"});
+  await fs.mkdir(path.join(dir, "viewer-guides", "0.0"), {recursive:true});
+  expect(await (await request({})).json()).toEqual({offer:"news"});
+  const {server} = createJumperBenchMcpServer({dataDir:dir});
+  const client = new Client({name:"guide-test",version:"1"});
+  const [a,b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(a),server.connect(b)]);
+  cleanup.push(() => client.close(), () => server.close());
+  const name = "manage_viewer_guide";
+  expect((await client.listTools()).tools.find(t => t.name === name)?._meta).toMatchObject({ui:{visibility:["app"]}});
+  expect((await client.callTool({name,arguments:{}})).structuredContent).toEqual({offer:"news"});
+  expect((await client.callTool({name,arguments:{acknowledge:true}})).structuredContent).toEqual({offer:"none"});
+  expect(await (await request({})).json()).toEqual({offer:"none"});
+  expect(await store.listDiagrams()).toHaveLength(0);
+});
 it("returns fresh build metadata and only sends UI HTML when explicitly requested", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jumperbench-build-"));
   cleanup.push(() => fs.rm(dir, {recursive:true,force:true}));

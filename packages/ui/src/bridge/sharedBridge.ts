@@ -109,6 +109,11 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
     async deviceFirmware(request) {
       return app ? dataOf(await call("device_firmware", { ...request })) as unknown as import("@jumperbench/core").FirmwareReply : http("/api/firmware", request);
     },
+    async viewerGuide(acknowledge = false) {
+      const result = app ? dataOf(await call("manage_viewer_guide", { acknowledge }))
+        : await http("/api/guide", { acknowledge });
+      return result.offer === "welcome" || result.offer === "news" ? result.offer : "none";
+    },
     async viewerRelease() {
       return app ? dataOf(await call("get_viewer_release", {})) as unknown as import("./types.js").ViewerRelease : http("/api/viewer");
     },

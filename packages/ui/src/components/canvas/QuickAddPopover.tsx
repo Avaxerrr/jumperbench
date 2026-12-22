@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardSpec, Point, SavedLibraryItem } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
+  configureCatalogPart,
+  groupCatalogTemplates,
+  getCatalogVariantLabel,
   getPartCategoryLabel,
   getPartSearchText,
   matchesPartSearch,
@@ -13,7 +16,7 @@ import {
   IconRotateCcw,
   PartKindIcon,
 } from "../Icons.js";
-import { quickPreferences, saveQuickPreferences } from "../../state/quickParts.js";
+import { configuredQuickPart, quickPreferences, saveQuickPreferences } from "../../state/quickParts.js";
 import { shortcutLabel } from "../../state/shortcuts.js";
 import { useDialogKeyboard } from "../useDialogKeyboard.js";
 
@@ -25,6 +28,7 @@ interface QuickAddItem {
   searchText: string;
   category?: string;
   isLibrary?: boolean;
+  template?: ReturnType<typeof getAllComponentTemplates>[number];
   spec: Omit<BoardSpec, "id">;
 }
 
@@ -73,6 +77,7 @@ export function QuickAddPopover({
   const dialog = useDialogKeyboard(onClose, ".jb-quickadd-input");
 
   const allItems = useMemo<QuickAddItem[]>(() => {
+    const templates = getAllComponentTemplates();
     const items: QuickAddItem[] = [];
 
     for (const lib of userLibrary) {
@@ -81,23 +86,35 @@ export function QuickAddPopover({
         label: lib.label,
         sublabel: "My Library",
         kind: lib.spec.kind ?? "custom",
-        searchText: `${lib.label} ${lib.spec.name ?? ""} ${lib.spec.kind ?? ""} library`.toLowerCase(),
+        searchText: `${lib.label} ${lib.description ?? ""} ${lib.spec.name ?? ""} ${lib.spec.value ?? ""} ${lib.spec.kind ?? ""} library`.toLowerCase(),
         isLibrary: true,
         spec: lib.spec,
       });
     }
 
-    for (const tpl of getAllComponentTemplates()) {
+    for (const key of new Set([...prefs.favorites, ...prefs.recent])) {
+      const choice = configuredQuickPart(key, templates);
+      if (!choice) continue;
+      const { spec, template, summary } = choice;
+      const card = groupCatalogTemplates([template])[0]!;
+      const label = [card.label, spec.value].filter(Boolean).join(" · ");
+      items.push({
+        key, label, sublabel: summary, kind: spec.kind ?? "custom",
+        searchText: [label, summary].join(" ").toLowerCase(), category: template.category, spec,
+      });
+    }
+
+    for (const tpl of templates) {
       const category = getPartCategoryLabel(resolvePartCategory(tpl.category, tpl.spec.kind));
       items.push({
-        key: `cmp:${tpl.templateId}`,
+        key: `cmp:${tpl.templateId}`, template: tpl,
         label: tpl.label, sublabel: category, kind: tpl.spec.kind ?? "custom",
         searchText: getPartSearchText(tpl), category: tpl.category, spec: { ...tpl.spec, catalogId: tpl.templateId },
       });
     }
 
     return items;
-  }, [userLibrary]);
+  }, [userLibrary, prefs]);
 
   const displayedItems = useMemo<QuickAddItem[]>(() => {
     const q = query.trim().toLowerCase();
@@ -118,13 +135,23 @@ export function QuickAddPopover({
     const matches = allItems.filter((item) =>
       matchesPartSearch(item.searchText, tokens, item.category),
     );
+    // The best matching preset remains one keystroke away, even in a grouped family.
+    const cards = groupCatalogTemplates(matches.flatMap(item => item.template ?? []));
+    const best = new Map(cards.map(card => [card.template.templateId, card]));
+    const rows = matches.flatMap(item => {
+      if (!item.template) return [item];
+      const card = best.get(item.template.templateId);
+      if (!card) return [];
+      const label = card.family ? card.label + " · " + getCatalogVariantLabel(item.template) : item.label;
+      return [{ ...item, label }];
+    });
     // Prioritize prefix matches on label
-    matches.sort((a, b) => {
+    rows.sort((a, b) => {
       const aStarts = a.label.toLowerCase().startsWith(q) ? 0 : 1;
       const bStarts = b.label.toLowerCase().startsWith(q) ? 0 : 1;
       return aStarts - bStarts;
     });
-    return matches.slice(0, 10);
+    return rows.slice(0, 10);
   }, [allItems, query, prefs]);
 
   const section = (item: QuickAddItem) => prefs.favorites.includes(item.key) ? "Favorites"
@@ -140,7 +167,7 @@ export function QuickAddPopover({
 
   const selectItem = (item: QuickAddItem) => {
     onClose();
-    onQuickAddPartAt(item.spec, worldPos);
+    onQuickAddPartAt(item.template ? configureCatalogPart(item.template) : item.spec, worldPos);
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -225,6 +252,7 @@ export function QuickAddPopover({
                 <button
                   type="button"
                   role="option"
+                  title={item.label + " · " + item.sublabel}
                   aria-selected={idx === activeIndex}
                   class={`jb-quickadd-row ${idx === activeIndex ? "jb-quickadd-row-active" : ""}`}
                   onMouseEnter={() => setActiveIndex(idx)}

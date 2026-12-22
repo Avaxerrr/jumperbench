@@ -1,5 +1,6 @@
 import { CadAssemblyService } from "./cadAssembly.js";
 import { SoftwareUpdates, updateRequest } from "./softwareUpdates.js";
+import { guideRequest, viewerGuide } from "./viewerGuide.js";
 import { DeviceFirmware } from "./deviceFirmware.js";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -15,6 +16,7 @@ export interface LiveViewerOptions {
   host?: string;
   store: DiagramStateStore;
   updates?: SoftwareUpdates;
+  standaloneId?: string;
 }
 
 /**
@@ -31,9 +33,11 @@ export class LiveViewerServer {
   private readonly updates: SoftwareUpdates;
   private readonly host: string;
   private readonly requestedPort: number;
+  private readonly standaloneId?: string;
 
   constructor(options: LiveViewerOptions) {
     this.store = options.store;
+    this.standaloneId = options.standaloneId;
     this.updates = options.updates ?? new SoftwareUpdates();
     this.firmware = new DeviceFirmware(this.store);
     this.host = options.host ?? "127.0.0.1";
@@ -109,16 +113,24 @@ export class LiveViewerServer {
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const reqUrl = new URL(req.url ?? "/", `http://${this.host}`);
-    if (req.method === "POST" && reqUrl.pathname === "/api/software") {
+    if (this.standaloneId && req.method === "HEAD" && reqUrl.pathname === "/api/standalone") {
+      res.writeHead(204, { "X-JumperBench-Instance": this.standaloneId, "Cache-Control": "no-store" });
+      res.end();
+      return;
+    }
+    if (req.method === "POST" && (reqUrl.pathname === "/api/software" || reqUrl.pathname === "/api/guide")) {
       if (req.headers.origin !== this.url || req.headers.host !== new URL(this.url).host ||
           !req.headers["content-type"]?.startsWith("application/json"))
-        throw Error("Use the local viewer for software updates.");
+        throw Error("Use the local viewer for viewer preferences and software updates.");
       let body = "";
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 1024) throw Error("Invalid software request.");
+        if (body.length > 1024) throw Error("Invalid viewer request.");
       }
-      const result = await this.updates.run(updateRequest.parse(JSON.parse(body)));
+      const request = JSON.parse(body);
+      const result = reqUrl.pathname === "/api/guide"
+        ? await viewerGuide(this.store.dataDirectory, guideRequest.parse(request))
+        : await this.updates.run(updateRequest.parse(request));
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(result)); return;
     }
