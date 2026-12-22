@@ -196,7 +196,7 @@ export function FilterTabs({
         <button
           type="button"
           class="jb-btn jb-btn-primary jb-btn-sm"
-          onClick={onOpenAddPart}
+          data-guide="add" onClick={onOpenAddPart}
           title="Add a part, board, or custom board from My Library (or right-click empty canvas)"
         >
           <IconPlus size={13} />

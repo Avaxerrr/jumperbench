@@ -16,6 +16,11 @@ npm install --global --ignore-scripts ./jumperbench-X.Y.Z.tgz
 jumperbench doctor
 ```
 
+Starting with v0.5.0, the npm package also registers `jb` to
+[open the workbench](standalone.md). An in-app update changes the runtime
+and keeps the original launch commands. If you upgraded from v0.4.0 this
+way, use `jumperbench open` or install the newer package above to add `jb`.
+
 The package includes the core library, viewer, CAD worker scripts, firmware
 assets and Node dependencies. Install the [optional Python environment](agent-cad.md#local-setup)
 separately for solids. Keep your Python and slicer paths. The requirements
@@ -30,9 +35,11 @@ and release ZIP in `.local-artifacts/release`.
 
 Keep your existing absolute data directory, including any `--data-dir`
 argument or `JUMPERBENCH_DATA_DIR` setting. Back it up before switching.
-Without an explicit path, the development server defaults to
-`jumperbench-data` under the OS temporary directory. For persistent storage,
-copy your data to a permanent location with the server stopped.
+Starting with v0.5.0, the CLI defaults to `~/.jumperbench-data` for new
+installations. It respects an existing `jumperbench-data/state.json` in the
+OS temporary directory for compatibility. For persistent storage, copy that
+directory to a permanent location with all servers stopped. Pass the same
+absolute path to [standalone mode](standalone.md) and your MCP host.
 
 ```json
 {
@@ -72,12 +79,17 @@ and verifies the release automatically. Once it's ready, save your work, restart
 your host and reopen the viewer. **Refresh this view** only loads the
 viewer from the running server.
 
+In Codex Desktop, fully quit and reopen Codex, then open JumperBench. For
+standalone mode, stop the original terminal with Ctrl+C and run
+`jumperbench open` or use your shortcut again. Confirm the running version
+on the sidebar. Other open sessions keep their own version until restarted.
+
 | Command | Effect |
 | --- | --- |
 | `jumperbench update --check` | Show release information without installing. |
 | `jumperbench update` | Review and confirm installation for the next start. |
 | `jumperbench rollback` | Confirm the previous installation, including while offline. |
-| `jumperbench doctor` | Check versions, viewer metadata, required assets and selection. Report optional tool configuration. |
+| `jumperbench doctor` | Check versions, viewer metadata, required assets and selection. Build a small test solid with the configured CAD worker and report the optional slicer path. |
 
 For intentionally unattended CLI operation, use `--yes` with update or
 rollback. Updates leave firmware and your circuit directory alone. Rollback
@@ -122,10 +134,11 @@ node scripts/release-github.mjs prepare
 The distribution test installs the current package offline. It uses a
 synthetic older version label to exercise the current ZIP. The second test
 builds the next patch in a temporary copy of tracked sources. For example,
-v0.4.0 installs the v0.4.1 test ZIP, starts it through the original launcher,
-then rolls back to v0.4.0. The test simulates GitHub's release metadata and
+v0.5.0 installs the v0.5.1 test ZIP, starts it through the original launcher,
+then rolls back to v0.5.0. The test simulates GitHub's release metadata and
 downloads. It checks consent, rejects corrupt bytes, verifies the active version
-on restart and compares the circuit file before and after. It removes the
+on restart and compares the saved circuit, custom library and CAD files
+byte for byte before and after the upgrade and rollback. It removes the
 temporary build and leaves the real version, tags and update feed untouched.
 
 ### Verify, draft or publish from main

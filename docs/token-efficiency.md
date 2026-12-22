@@ -11,6 +11,19 @@ payloads using `js-tiktoken` 1.0.21. Tables use `o200k_base`; the JSON reports a
 contain `cl100k_base`. These are reference token counts, not billed usage or a
 guarantee of a particular model's tokenizer, host serialization or caching.
 
+## Find a part without loading the whole catalog
+
+In v0.5.0 a broad component reference lists 217 cards covering 252 stock
+presets. The `variants` field lists the exact IDs for a grouped family.
+Query a specific ID such as `capacitor-100nf` to get the preset description,
+editable property options and effective pin IDs. Use that ID as `catalogId`
+when placing the part. See the [catalog guide](component-catalog.md).
+
+The reference acceptance checks compare responses with the historical
+server across five topic selections. They verify that each ID is still
+discoverable and that focused lookups preserve individual descriptions,
+pin order and manufacturer references.
+
 ## What is counted
 
 | Payload | Treatment |
@@ -179,6 +192,11 @@ in full mode and **25,530** in compact mode, a **70.9% reduction**. Totals
 include the tool name, arguments, and both model-facing result fields in
 `o200k_base`. They exclude tool discovery, images, model output and host
 processing. Generated file hashes can cause small differences across runs.
+
+A v0.5.0 development run with CadQuery and the built-in slicer measured
+**87,615** tokens in full mode and **25,570** in compact mode, a **70.8%
+reduction**. The benchmark checked that both runs returned the same modeled
+outcomes. The per-operation breakdown below is from the earlier v0.4.0 run.
 
 | Operation | Full response tokens | Compact response tokens |
 | --- | ---: | ---: |

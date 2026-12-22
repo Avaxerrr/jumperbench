@@ -40,10 +40,42 @@ try {
   assert.equal(pkg.jumperbenchLauncher, 1);
   const launcher = path.resolve(app, pkg.bin.jumperbench);
   await fs.mkdir(data);
-  const original = JSON.stringify({ version: 2, diagrams: {
-    sample: { spec: { id: "sample", title: "Preserve me", boards: [{ id: "r", kind: "resistor", value: "1kΩ" }] }, revision: 1 },
-  }, deleted: {}, userLibrary: [] });
-  await fs.writeFile(path.join(data, "state.json"), original);
+  // Generate the actual on-disk formats with the installed version. Verify
+  // that both versions can reopen the circuit, library and separate CAD history.
+  async function inspectData(directory, create = false) {
+    const module = file => import(pathToFileURL(path.join(directory, "dist", file)).href);
+    const { DiagramStateStore } = await module("store.js");
+    const { CadAssemblyService } = await module("cadAssembly.js");
+    const store = new DiagramStateStore(data);
+    const cad = new CadAssemblyService(store);
+    const diagramId = "sample";
+    if (create) {
+      await store.openDiagram({ id: diagramId, title: "Preserve me", boards: [
+        { id: "r", catalogId: "resistor-1k", rotation: 90 }, { id: "d", catalogId: "led-green" },
+      ], wires: [{ from: "r.B", to: "d.A" }] });
+      await store.saveUserLibrary([{ id: "example", label: "Saved module", savedAt: new Date().toISOString(),
+        spec: { name: "Custom board", kind: "module", pins: { left: ["A", "B"] } } }]);
+      await cad.request({ action: "edit", diagramId, expectedRevision: 0, patch: { upsert: [
+        { id: "spacer", label: "Spacer", role: "printable", accuracy: "estimated", x: 0, y: 0, z: 12,
+          angle: 0, features: [{ op: "add", shape: "cylinder", radius: 4, height: 3 }] },
+      ] } });
+    }
+    const model = await cad.request({ action: "inspect", diagramId });
+    const circuit = await store.getSnapshot(diagramId);
+    const library = await store.getUserLibrary();
+    assert.equal(circuit?.spec.wires[0].to, "d.A");
+    assert.equal(library[0].label, "Saved module");
+    assert.equal(model.revision, 1);
+    assert.match(JSON.stringify(model), /spacer/);
+    return { spec: circuit.spec, library, revision: model.revision };
+  }
+  const original = await inspectData(app, true);
+  const dataHashes = async () => {
+    const files = await fs.readdir(data, { recursive: true, withFileTypes: true });
+    return Promise.all(files.filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name)).sort()
+      .map(async file => [file, createHash("sha256").update(await fs.readFile(file)).digest("hex")]));
+  };
+  const before = await dataHashes();
 
   // Every CLI invocation, including child verification, gets this isolated endpoint.
   // A missing dependency in the packages must not silently resolve from the checkout.
@@ -72,11 +104,22 @@ try {
       throw Error("Unexpected request in offline fixture");
     };`);
   env.NODE_OPTIONS = "--import=" + pathToFileURL(mock).href;
-  const invoke = (args, extra = {}) => execFileSync(process.execPath, [launcher, ...args], {
+  const invoke = (args, extra = {}, entry = launcher) => execFileSync(process.execPath, [entry, ...args], {
     cwd: temp, input: "", encoding: "utf8", windowsHide: true, stdio: "pipe", timeout: 120000,
     env: { ...env, ...extra },
   }).trim();
-  const verify = expected => assert.equal(invoke(["doctor", "--verify-release"]), expected);
+  // Older installations keep their original npm launchers across in-app updates.
+  if (!next) assert.ok(pkg.bin.jb, "Missing short command in the npm package");
+  const short = pkg.bin.jb && path.resolve(app, pkg.bin.jb);
+  if (short) {
+    await fs.access(path.join(temp, "node_modules", ".bin", process.platform === "win32" ? "jb.cmd" : "jb"));
+    assert.equal(invoke(["--help"], {}, short), invoke(["--help"]));
+    assert.throws(() => invoke(["--port", "65536"], {}, short), /Expected a port/);
+  }
+  const verify = expected => {
+    assert.equal(invoke(["doctor", "--verify-release"]), expected);
+    if (short) assert.equal(invoke(["doctor", "--verify-release"], {}, short), expected);
+  };
   const fails = (args, message, extra) => assert.throws(() => invoke(args, extra), error =>
     error.status === 1 && message.test(error.stderr));
   verify(installed);
@@ -108,6 +151,8 @@ try {
   verify(version);
   assert.doesNotMatch(invoke(["update", "--check"]), /Local release fixture/);
   const folder = path.join(home, base);
+  assert.deepEqual(await inspectData(path.join(folder, version)), original);
+  assert.deepEqual(await dataHashes(), before);
   assert.deepEqual(await read(path.join(folder, version, "receipt.json")), { version, digest });
   assert.deepEqual(await read(path.join(folder, "selection.json")), { active: version, previous: base });
   assert.equal((await read(path.join(app, "package.json"))).version, base);
@@ -117,9 +162,9 @@ try {
   invoke(["rollback", "--yes"]);
   verify(base);
   assert.deepEqual(await read(path.join(folder, "selection.json")), { active: base, previous: version });
-  assert.equal(await fs.readFile(path.join(data, "state.json"), "utf8"), original);
-  assert.deepEqual(await fs.readdir(data), ["state.json"]);
-  console.log("PASS rollback restored v" + base + " and preserved circuit data");
+  assert.deepEqual(await inspectData(app), original);
+  assert.deepEqual(await dataHashes(), before);
+  console.log("PASS rollback restored v" + base + " and preserved circuit, library and CAD files");
 } finally {
   await fs.rm(temp, { recursive: true, force: true, maxRetries: 5 });
 }

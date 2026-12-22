@@ -4,7 +4,55 @@ Application release versions are separate from circuit schemas, saved-data
 formats and device firmware. An unreleased entry describes a prepared release
 batch; it does not mean packages or a Git tag have been published.
 
-## [0.4.0] - Unreleased
+## [0.5.0] - 2026-12-22
+
+Open JumperBench directly from a terminal or a Windows shortcut, configure
+parts before placing them and pick up the same circuit with an AI assistant.
+
+### Open the workbench yourself
+
+- Run `jumperbench open` to work in your browser without an AI host.
+  On Windows, run `jumperbench shortcut` once to add a desktop shortcut.
+  Use the same [data directory](docs/standalone.md) as your MCP host
+  to share saved circuits and your component library.
+- Take the optional first-run tour, see **What's new** or start working
+  immediately. Click **?** beside the zoom controls to reopen either
+  [walkthrough](docs/canvas-controls.md). Guides leave your circuit untouched.
+
+### Choose a part and configure it
+
+- Browse 217 catalog cards covering the same 252 presets. Choose a color
+  for an LED, a resistor value or a motor KV rating before placing it.
+  Search still finds individual variants, including manufacturer models.
+- Change a placed part from **Catalog preset** in the inspector or through
+  an AI edit. Review the stock settings before applying. JumperBench blocks
+  a change that would disconnect a wire.
+- Quick Add remembers configured parts. Searching My Library now shows
+  matching saved parts. Existing circuits retain their original template
+  IDs and terminal layouts.
+
+### Fixes and diagnostics
+
+- Duplicate and paste now find clear space for the entire selection,
+  including rotated boards and components copied by an AI assistant.
+- Software updates show formatted release notes, which version is running
+  and how to start the staged version. Save your work before restarting.
+- `jumperbench doctor` checks the optional CAD engine by building a test
+  solid. Basic wiring and 3D layout still work without Python.
+
+### Install or upgrade
+
+- [Install the attached npm package](docs/software-updates.md) to register
+  both `jumperbench open` and `jb`. A managed v0.4.0 installation can
+  update from the version button in the right sidebar. Restart the MCP
+  server after installing. The in-app update keeps your original launcher,
+  so use `jumperbench open` until you install the new npm package for `jb`.
+- No circuit conversion or firmware update is required. For MCP clients,
+  broad catalog results now group related IDs under `variants`. Query a
+  specific preset for its pins, properties and manufacturer information.
+  See the [catalog guide](docs/component-catalog.md).
+
+## [0.4.0] - 2026-12-22
 
 You can now take a wiring diagram into 3D and check how the parts will fit
 before you print a case. For example, place a barrel jack near the edge of a

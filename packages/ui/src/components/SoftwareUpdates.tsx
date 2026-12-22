@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { SoftwareRequest, SoftwareStatus } from "@jumperbench/core";
 import type { JumperBenchBridge } from "../bridge/types.js";
 import { APP_VERSION } from "../version.js";
+import { MarkdownPreview } from "./MarkdownPreview.js";
 import { IconChevronRight, IconX } from "./Icons.js";
 import { useDialogKeyboard } from "./useDialogKeyboard.js";
 
 type Confirm = Extract<SoftwareRequest, { digest: string }> | { action: "rollback"; version: string };
 
 // Keep scheduled checks and in-flight downloads alive when the sidebar closes.
-export function useSoftwareUpdates(request: JumperBenchBridge["software"], sidebarOpen: boolean) {
+export function useSoftwareUpdates(request: JumperBenchBridge["software"], sidebarOpen: boolean, mode: JumperBenchBridge["mode"] = "mcp-app") {
   const [status, setStatus] = useState<SoftwareStatus>();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>();
@@ -48,18 +49,19 @@ export function useSoftwareUpdates(request: JumperBenchBridge["software"], sideb
   const notice = status && status.next !== status.running ? "Restart for v" + status.next
     : status?.notify && status.release ? "v" + status.release.version + " available" : "";
   return {
-    button: <button type="button" class="jb-btn jb-btn-sm jb-version-button" aria-haspopup="dialog"
+    button: <button type="button" data-guide="updates" class="jb-btn jb-btn-sm jb-version-button" aria-haspopup="dialog"
       title={notice || "Software updates"} aria-label={`JumperBench v${version}, software updates${notice ? ", " + notice : ""}`}
       onClick={() => setOpen(true)}>
       JumperBench v{version}
       {notice && <span class="jb-update-dot" aria-hidden="true" />}
       <IconChevronRight size={13} />
     </button>,
-    dialog: open && sidebarOpen && <SoftwareUpdatesDialog {...{ status, confirm, setConfirm, busy, error, show, run, close, version }} />,
+    dialog: open && sidebarOpen && <SoftwareUpdatesDialog {...{ mode, status, confirm, setConfirm, busy, error, show, run, close, version }} />,
   };
 }
 
-function SoftwareUpdatesDialog({ status, confirm, setConfirm, busy, error, show, run, close, version }: {
+function SoftwareUpdatesDialog({ mode, status, confirm, setConfirm, busy, error, show, run, close, version }: {
+  mode: JumperBenchBridge["mode"];
   status?: SoftwareStatus;
   confirm?: Confirm;
   setConfirm: (next?: Confirm) => void;
@@ -89,11 +91,18 @@ function SoftwareUpdatesDialog({ status, confirm, setConfirm, busy, error, show,
           <button class="jb-btn jb-btn-primary jb-check-updates" disabled={!!busy || !!confirm}
             onClick={() => void run({ action: "check" })}>Check for updates</button>
         </div>
-        {pending && <p role="status">v{status.next} is ready. Restart the MCP server and reopen JumperBench to switch versions.</p>}
+        {pending && <section class="jb-update-ready" role="status">
+          <strong>Running v{status.running} · Next start v{status.next}</strong>
+          <p>Save your work first. Refreshing the viewer keeps the current version.</p>
+          {mode === "mcp-app"
+            ? <p>Restart the MCP server in your host. In Codex Desktop, fully quit and reopen Codex, then open JumperBench.</p>
+            : <p>Stop the server with Ctrl+C in its terminal, then run your launch command or open the shortcut again.
+              If your AI host started this server, restart JumperBench in the host.</p>}
+        </section>}
         {status?.warning && show && <p role="status">{status.warning}</p>}
         {!pending && status?.available && release && (status.notify || show) && <>
           <p role="status"><b>v{release.version} available</b></p>
-          {release.notes && <details><summary>Release notes</summary><div class="jb-release-notes">{release.notes}</div></details>}
+          {release.notes && <details><summary>Release notes</summary><div class="jb-release-notes"><MarkdownPreview text={release.notes} /></div></details>}
           {!status.managed ? <p>Source installation. Update your checkout and rebuild, or use the packaged launcher.</p>
             : !release.digest && <p>No verified installer is available for this release.</p>}
           {!confirm && <div>

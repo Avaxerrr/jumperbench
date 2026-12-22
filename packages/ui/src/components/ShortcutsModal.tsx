@@ -5,6 +5,7 @@ import { SHORTCUTS } from "../state/shortcuts.js";
 
 interface ShortcutsModalProps {
   onClose: () => void;
+  onGuide?: (mode: "tour" | "news") => void;
 }
 
 interface ShortcutRow {
@@ -94,7 +95,7 @@ const GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
   },
 ];
 
-export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
+export function ShortcutsModal({ onClose, onGuide }: ShortcutsModalProps) {
   const [tab, setTab] = useState<"guide" | "shortcuts">("guide");
 
   const dialog = useDialogKeyboard(onClose, '[aria-label="Close help"]');
@@ -158,6 +159,10 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
         </div>
 
         <div class="jb-modal-body" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          {onGuide && <div class="jb-guide-actions">
+            <button type="button" class="jb-btn jb-btn-primary" onClick={() => onGuide("tour")}>Take a tour</button>
+            <button type="button" class="jb-btn" onClick={() => onGuide("news")}>What's new</button>
+          </div>}
           {tab === "guide"
             ? GUIDE_SECTIONS.map((section) => (
                 <div key={section.kicker}>

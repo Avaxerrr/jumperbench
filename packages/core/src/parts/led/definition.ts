@@ -7,7 +7,12 @@ import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { inferLedForwardVoltage } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
-    mechanical: { model: "led", width: 5, depth: 5, height: 8.5 },
+    mechanical: board => {
+        // Generic through-hole envelope estimates. Users can override measured dimensions in 3D.
+        const size = Number(board.props?.diameterMm);
+        const width = size === 3 || size === 10 ? size : 5;
+        return { model: "led", width, depth: width, height: width === 3 ? 5 : width === 10 ? 13 : 8.5 };
+    },
     icon: PART_ICONS.led,
     kind: "led", label: "LED", category: "active",
     renderGlyph: renderArtwork,
@@ -71,10 +76,15 @@ export const definition: ComponentDefinition = {
             "Blue and White LEDs have Vf ≈ 3.2V, so they appear dim or barely turn on from a 3.3V pin with a large resistor.",
         ],
         properties: [
+            { key: "diameterMm", label: "Diameter", unit: "mm", type: "select", defaultValue: "5",
+              options: ["3", "5", "10"].map(value => ({ value, label: value + " mm" })) },
             { key: "forwardVoltageV", label: "Forward Voltage (Vf)", unit: "V", type: "number", min: 1.0, max: 5.0, step: 0.05, defaultValue: 2.0 },
             { key: "maxCurrentMa", label: "Max Current (If)", unit: "mA", type: "number", min: 1, max: 100, step: 1, defaultValue: 20 },
         ],
     },
-    hydrateProps: (board): ComponentPropsMap => ({ forwardVoltageV: inferLedForwardVoltage(board.value), ...(board.value ? { color: board.value } : {}) }),
+    hydrateProps: (board): ComponentPropsMap => ({
+        forwardVoltageV: inferLedForwardVoltage(String(board.props?.color ?? board.value ?? "Red")),
+        ...(board.value ? { color: board.value } : {}),
+    }),
     trace: "pair", firmwareTarget: true, controls: { ledColor: true },
 };

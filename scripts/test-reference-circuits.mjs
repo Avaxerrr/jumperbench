@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import * as core from "../packages/core/dist/index.js";
 
 const args = process.argv.slice(2);
 assert.ok(args.length === 0 || args.length === 2 && args[0] === "--output", "Usage: test-reference-circuits.mjs [--output report.json]");
@@ -64,7 +65,23 @@ async function discover(id) {
     assert.ok(manufacturer && new URL(datasheetUrl).protocol === "https:", `Invalid reference for ${id}`);
     if (template) assert.equal(manufacturer, template.manufacturer);
   }
-  assert.deepEqual(metadata, fullReference.structuredContent.components.find(item => item.templateId === component.templateId), `Filtered lookup changed ${id} metadata`);
+  const rows = fullReference.structuredContent.components.filter(item =>
+    (item.variants ?? [item.templateId]).includes(component.templateId));
+  assert.equal(rows.length, 1, `Expected one catalog card for ${id}`);
+  let expected = rows[0];
+  if (expected.variants) {
+    // Verify expanded preset metadata independently. Terminal IDs for wiring
+    // still come exclusively from the reference returned by the MCP server.
+    const preset = core.getAllComponentTemplates().find(t => t.templateId === component.templateId);
+    assert.ok(preset, `Unknown preset ${id}`);
+    const options = core.getCatalogOptions(preset);
+    const [instance] = core.normalizeWiringSpec({ title: "Preset", boards: [{ ...preset.spec, id: "part", catalogId: preset.templateId }] }).boards;
+    expected = { templateId: preset.templateId, kind: preset.spec.kind, label: preset.label,
+      defaultValue: preset.defaultValue ?? null, capabilities: core.getPartCapabilities(instance) };
+    if (options.length) expected.props = Object.fromEntries(options.map(field => [field.key,
+      field.type === "color" ? [...field.options, "#RRGGBB"] : field.options ?? [field.min, field.max]]));
+  }
+  assert.deepEqual(metadata, expected, `Filtered lookup changed ${id} metadata`);
   if (template) assert.deepEqual(template, fullReference.structuredContent.boardTemplates.find(item => item.template === id));
   const entry = { id, pinIds, component, template, result };
   references.set(id, entry); return entry;

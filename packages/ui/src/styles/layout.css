@@ -1414,6 +1414,11 @@
     order: 3;
     width: 100%;
     justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .jb-topbar-right {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 }
 /* Project controls stay compact until the user hovers or opens them. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeDiagram, normalizeWiringSpec } from "@jumperbench/core";
-import { Box3, Vector3 } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { defaultLayout, footprint, holeHints, inspectFit, placeParts, restoreLayout, updateBoard, type Part } from "../layout.js";
 import { disposeObject, partModel } from "../geometry.js";
 
@@ -20,6 +20,18 @@ const cpu = original.find(p => p.id === "cpu")!;
 const generic: Part = { ...cpu, width: 10, depth: 20, x: 0, y: 0, lift: 0, height: 5 };
 
 describe("mechanical planning", () => {
+  it("uses the configured two-lead LED diameter and color in the 3D model", () => {
+    const spec = normalizeWiringSpec({ title: "LED", boards: [
+      { id: "d1", catalogId: "led-blue", value: "#47BD93", props: { color: "#47BD93", diameterMm: "10" } },
+    ] });
+    const part = placeParts(computeDiagram(spec), layout)[0]!;
+    expect(part).toMatchObject({ model: "led", width: 10, depth: 10 });
+    const model = partModel(part);
+    const lens = model.children[0]!.children[0] as Mesh;
+    expect((lens.material as MeshStandardMaterial).color.getHexString()).toBe("47bd93");
+    disposeObject(model);
+  });
+
   it.each(["iflight/xing2-2207-1855kv", "barrel-jack-5521-switched", "ti/lm7805-to220",
     "potentiometer-10k", "trimmer-10k"])("keeps the %s illustration inside its millimeter envelope", catalogId => {
       const spec = normalizeWiringSpec({ title: "Scale", boards: [{ id: "p", catalogId }] });

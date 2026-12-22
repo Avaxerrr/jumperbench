@@ -9,6 +9,7 @@ export interface ComponentClip {
   parts: { spec: BoardSpec; offset: Point }[];
   wires: { spec: WireSpec; fromBoardId: string; fromPinId: string; toBoardId: string; toPinId: string }[];
   origin: Point;
+  size: { width: number; height: number };
 }
 
 // Freeze auto-placed neighbours so a change in the anchor board cannot move the whole sheet.
@@ -34,7 +35,42 @@ export function copyParts(spec: WiringSpecInput, computed: ComputedDiagram, ids:
     const raw = spec.wires![index]!;
     return [{ spec: { ...raw, color: colors[wire.stableKey] ?? raw.color }, fromBoardId, fromPinId, toBoardId, toPinId }];
   });
-  return structuredClone({ parts, wires, origin });
+  const bounds = computed.boards.filter(p => ids.has(p.board.id));
+  const size = {
+    width: Math.max(...bounds.map(p => p.rect.x + p.rect.width)) - origin.x,
+    height: Math.max(...bounds.map(p => p.rect.y + p.rect.height)) - origin.y,
+  };
+  return structuredClone({ parts, wires, origin, size });
+}
+
+// Slide the selection as one rectangle. Jump to the next free edge instead of
+// scanning empty grid cells, even when duplicating a large rotated assembly.
+function freeOrigin(computed: ComputedDiagram, clip: ComponentClip, at?: Point): Point {
+  const start = at ? { x: Math.round(at.x / 10) * 10, y: Math.round(at.y / 10) * 10 } : clip.origin;
+  const gap = 20;
+  const { width, height } = clip.size;
+  const horizontal: [number, number][] = [], vertical: [number, number][] = [];
+  for (const { rect } of computed.boards) {
+    const left = rect.x - width - gap, right = rect.x + rect.width + gap;
+    const top = rect.y - height - gap, bottom = rect.y + rect.height + gap;
+    if (start.y > top && start.y < bottom) horizontal.push([left, right]);
+    if (start.x > left && start.x < right) vertical.push([top, bottom]);
+  }
+  function shift(intervals: [number, number][], pos: number, sign: 1 | -1) {
+    let distance = 0;
+    const ranges = intervals.map(([low, high]) => sign === 1 ? [low - pos, high - pos] as const
+      : [pos - high, pos - low] as const);
+    for (const [from, to] of ranges.sort((a, b) => a[0] - b[0])) {
+      if (distance <= from) break;
+      if (distance < to) distance = Math.ceil(to / 10) * 10;
+    }
+    return distance * sign;
+  }
+  const offsets = ([1, -1] as const).flatMap(sign => {
+    return [{ x: shift(horizontal, start.x, sign), y: 0 }, { x: 0, y: shift(vertical, start.y, sign) }];
+  });
+  const best = offsets.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]!;
+  return { x: start.x + best.x, y: start.y + best.y };
 }
 
 export function pasteParts(spec: WiringSpecInput, computed: ComputedDiagram, clip: ComponentClip, at?: Point) {
@@ -42,14 +78,7 @@ export function pasteParts(spec: WiringSpecInput, computed: ComputedDiagram, cli
   const boards = [...spec.boards], wires = [...(spec.wires ?? [])];
   const next = { ...spec, boards, wires };
   const ids = new Map<string, string>();
-  const origin = at ? { x: Math.round(at.x / 10) * 10, y: Math.round(at.y / 10) * 10 }
-    : { x: clip.origin.x + 40, y: clip.origin.y + 40 };
-  const occupied = Object.values(positions);
-  while (occupied.some(p => clip.parts.some(({ offset }) =>
-    Math.abs(p.x - origin.x - offset.x) < 5 && Math.abs(p.y - origin.y - offset.y) < 5))) {
-    origin.x += 40;
-    origin.y += 40;
-  }
+  const origin = freeOrigin(computed, clip, at);
   for (const part of clip.parts) {
     const id = generateUniqueBoardId(next, part.spec.id.slice(0, 15) + "_copy");
     ids.set(part.spec.id, id);

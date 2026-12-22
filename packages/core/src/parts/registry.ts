@@ -1,3 +1,4 @@
+import { catalogFamilyOf, getCatalogVariantLabel } from "./catalogFamilies.js";
 import type {SimulationInputState} from "../simulate.js";
 import { matchPinProfile } from "../database/pinProfiles.js";
 import type { BoardKind, BoardSpec, NormalizedBoard } from "../schema.js";
@@ -76,7 +77,8 @@ export function getCatalogReference(item: ComponentTemplate) {
 }
 export function getPartSearchText(item: ComponentTemplate): string {
     const db = getBoardDatabaseEntry(item.spec.template);
-    return [item.templateId, item.category, item.label, item.shortDesc, item.spec.kind, item.spec.value, item.manufacturer,
+    const family = catalogFamilyOf(item.templateId);
+    return [item.templateId, item.category, item.label, family?.label, family && getCatalogVariantLabel(item), item.shortDesc, item.spec.kind, item.spec.value, item.manufacturer,
         item.category === "ic" && "integrated circuit chip", getCatalogReference(item) ? "manufacturer" : "generic",
         item.spec.template, item.spec.subtitle, db?.manufacturer, db?.model, db?.revision, db?.sku,...(db?.searchTerms??[]),...(item.searchTerms??[])].filter(Boolean).join(" ").toLowerCase();
 }

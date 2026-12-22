@@ -16,6 +16,25 @@ const spec: WiringSpecInput = { title: "Daisy chain", boards: [
 ] };
 const computed = computeDiagram(normalizeWiringSpec(spec));
 
+it.each([0, 90, 180, 270] as const)("finds clear space for repeated C3 copies at %i degrees", rotation => {
+  let drawing: WiringSpecInput = { title: "C3", boards: [
+    { id: "c3", template: "espressif/esp32-c3-supermini", rotation },
+  ], wires: [] };
+  let layout = computeDiagram(normalizeWiringSpec(drawing));
+  const clip = copyParts(drawing, layout, new Set(["c3"]), {})!;
+  for (let count = 0; count < 7; count++) {
+    const result = pasteParts(drawing, layout, clip);
+    drawing = result.spec;
+    layout = computeDiagram(normalizeWiringSpec(drawing), { boardPositionOverrides: result.positions });
+    const added = layout.boards.find(p => p.board.id === result.idMap.c3)!.rect;
+    for (const { rect } of layout.boards) {
+      if (rect === added) continue;
+      expect(rect.x + rect.width + 20 <= added.x || added.x + added.width + 20 <= rect.x ||
+        rect.y + rect.height + 20 <= added.y || added.y + added.height + 20 <= rect.y).toBe(true);
+    }
+  }
+});
+
 it("preserves pin identities, overrides and internal wires without leaking external wires or reusing IDs", () => {
   const clip = copyParts(spec, computed, new Set(["controller", "lcd", "r3"]),
     { [computed.diagram.wires[0]!.stableKey]: "blue" })!;

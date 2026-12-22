@@ -15,6 +15,7 @@ import { PinEditorModal } from "./components/PinEditorModal.js";
 import { BoardInfoModal } from "./components/BoardInfoModal.js";
 import { PartInfoModal } from "./components/PartInfoModal.js";
 import { ShortcutsModal } from "./components/ShortcutsModal.js";
+import { WorkbenchGuide, type GuideMode } from "./components/WorkbenchGuide.js";
 import { DeviceFirmwareModal } from "./components/DeviceFirmwareModal.js";
 import { FirmwareModal } from "./components/FirmwareModal.js";
 import { AddPartModal } from "./components/AddPartModal.js";
@@ -37,6 +38,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
   const [pendingDropPos, setPendingDropPos] = useState<Point | null>(null);
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guide, setGuide] = useState<GuideMode>();
   const [firmwareOpen, setFirmwareOpen] = useState(false);
   const [deviceFirmwareOpen, setDeviceFirmwareOpen] = useState(false);
   const [savedCircuitsOpen, setSavedCircuitsOpen] = useState(false);
@@ -150,6 +152,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     editBenchTitle,
     addPart,
     editBoard,
+    changePreset,
     restoreGeometry,
     flipBoard,
     deleteBoard,
@@ -178,7 +181,17 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     deleteLibraryItem,
     importLibraryJson,
   } = useDiagramState({ initialSidebarOpen });
-  const updates = useSoftwareUpdates(bridge.software, checklistOpen);
+  const updates = useSoftwareUpdates(bridge.software, checklistOpen, bridge.mode);
+  // The sidebar floats over the canvas on small screens. Leave Add Part
+  // accessible on first launch and when a desktop window becomes narrow.
+  useLayoutEffect(() => {
+    const compact = window.matchMedia?.("(max-width: 720px)");
+    if (!compact) return;
+    const collapse = () => { if (compact.matches) setChecklistOpen(false); };
+    if (initialSidebarOpen === undefined) collapse();
+    compact.addEventListener?.("change", collapse);
+    return () => compact.removeEventListener?.("change", collapse);
+  }, [initialSidebarOpen, setChecklistOpen]);
 
   const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
     currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });
@@ -620,6 +633,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onClearProbes={clearSimProbes}
             onResetSimControls={resetSimControls}
             onEditBoardInline={(boardId, patch) => editBoard(boardId, patch, { silent: true })}
+            onChangePreset={changePreset}
             onRestoreGeometry={restoreGeometry}
             onSaveBoardToLibrary={saveNormalizedBoardToLibrary}
             onAddPin={(boardId, side, pin) => addPin(boardId, side, pin)}
@@ -701,8 +715,14 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
       )}
 
       {shortcutsOpen && (
-        <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
+        <ShortcutsModal onClose={() => setShortcutsOpen(false)} onGuide={mode => {
+          setShortcutsOpen(false);
+          setGuide(mode);
+        }} />
       )}
+
+      <WorkbenchGuide bridge={bridge} mode={guide} setMode={setGuide}
+        paused={shortcutsOpen || assemblyOpen || addPartOpen || savedCircuitsOpen || deviceFirmwareOpen || firmwareOpen} />
 
       {deviceFirmwareOpen && <DeviceFirmwareModal bridge={bridge} diagramId={spec.id ?? computed.diagram.id} onClose={() => setDeviceFirmwareOpen(false)} />}
       {firmwareOpen && (

@@ -39,6 +39,7 @@ export * from "./markdown.js";
 export * from "./deviceFirmware.js";
 
 export * from "./parts/register.js";
+export * from "./parts/catalogCards.js";
 export * from "./parts/validation.js";
 import "./parts/extensions.js";
 

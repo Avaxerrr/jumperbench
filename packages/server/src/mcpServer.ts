@@ -1,5 +1,6 @@
 import { DeviceFirmware, FirmwareRequestSchema } from "./deviceFirmware.js";
 import { SoftwareUpdates, updateRequest } from "./softwareUpdates.js";
+import { guideRequest, viewerGuide } from "./viewerGuide.js";
 import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -33,6 +34,13 @@ import {
   stockAdvice,
   searchComponentTemplates,
   getCatalogReference,
+  changeCatalogVariant,
+  groupCatalogTemplates,
+  getCatalogOptions,
+  getAllComponentTemplates,
+  configureCatalogPart,
+  type BoardSpec,
+  getCatalogVariantDetails,
   getPartCapabilities,
   listBoardDatabaseEntries,
   normalizeWiringSpec,
@@ -70,6 +78,24 @@ const BehaviorProgramToolSchema = z.record(z.string(), z.unknown()).superRefine(
 const OptionalBehaviorProgramToolSchema = BehaviorProgramToolSchema.optional().describe("Version1 executable behavior program for timed scenarios; topic:power returns its strict schema. Does not emulate compiled firmware binaries.");
 const ToolBoardSpecSchema = BoardSpecSchema.extend({ powerProfile: OptionalPowerProfileToolSchema, behaviorProgram: OptionalBehaviorProgramToolSchema });
 const ToolWiringSpecSchema = WiringSpecSchema.extend({ boards: z.array(ToolBoardSpecSchema) });
+
+/** Give compact catalog requests the same labels and polarity as Add Part.
+ * Keep unrelated properties and explicit instance overrides, including custom pins. */
+function configureBoards<T extends Omit<BoardSpec, "id">>(boards: T[]): T[] {
+  if (!boards.some(b => b.catalogId && b.props && !b.template)) return boards;
+  const catalog = new Map(getAllComponentTemplates().map(t => [t.templateId, t]));
+  return boards.map(board => {
+    const t = board.catalogId && !board.template ? catalog.get(board.catalogId) : undefined;
+    if (!t || !board.props) return board;
+    const options = getCatalogOptions(t);
+    const values = Object.fromEntries(Object.entries(board.props).filter(([key]) => options.some(o => o.key === key)));
+    if (!Object.keys(values).length) return board;
+    const configured = configureCatalogPart(t, values);
+    return { ...board, value: board.value ?? configured.value, name: board.name ?? configured.name,
+      polarized: board.polarized ?? configured.polarized,
+      ...(values.capType && !board.pins ? { pins: configured.pins } : {}) };
+  });
+}
 
 function failedEdit(error: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
@@ -162,6 +188,14 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       };
     },
   );
+
+  registerAppTool(server, "manage_viewer_guide", {
+    description: "Read or dismiss the viewer's optional walkthrough invitation.",
+    inputSchema: guideRequest, _meta: { ui: { visibility: ["app"] } },
+  }, async request => {
+    try { return { content: [], structuredContent: await viewerGuide(store.dataDirectory, request) }; }
+    catch (error) { return failedEdit(error); }
+  });
 
   const updates = options.softwareUpdates ?? new SoftwareUpdates();
   registerAppTool(server, "manage_software_update", {
@@ -262,7 +296,10 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       },
     },
     async ({ spec, diagramId, expectedRevision, dryRun, outputHtmlPath, outputSvgPath, theme, workspacePath, allowCustomGeometry }) => {
-      if (spec && diagramId && normalizeWiringSpec(spec).id !== diagramId) return failedEdit(new Error("diagramId does not match the provided spec"));
+      if (spec) {
+        try { spec = { ...spec, boards: configureBoards(spec.boards) }; }
+        catch (error) { return failedEdit(error); }
+      }
       let activeSpec = spec ?? (diagramId ? (await store.getSnapshot(diagramId))?.spec : await store.getLastSpec());
       if (!activeSpec) {
         return {
@@ -279,6 +316,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       let normalized;
       try {
         normalized = normalizeWiringSpec(activeSpec);
+        if (spec && diagramId && normalized.id !== diagramId) throw Error("diagramId does not match the provided spec");
         if (spec) checkStockChanges((await store.getSnapshot(normalized.id))?.spec, normalized, allowCustomGeometry);
       } catch (err) {
         return {
@@ -468,6 +506,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
   // Incremental edits are ordinary tools: only the initial open tool requests an app.
   const BoardPatchSchema = z.strictObject({
     id: z.string().min(1, "Board id is required"),
+    catalogId: z.string().min(1).optional().describe("Switch to an exact preset in the same family, replacing variant settings. Wired pins must still exist."),
     rotation: BoardSpecSchema.shape.rotation.describe("Absolute clockwise degrees. Use rotateBoards to turn a group together."),
     iconId: BoardSpecSchema.shape.iconId.nullable().optional(),
     uartRoles: BoardSpecSchema.shape.uartRoles,
@@ -595,6 +634,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       if (addBoards && addBoards.length > 0) {
         const addedIds: string[] = [];
+        try { addBoards = configureBoards(addBoards); }
+        catch (error) { return failedEdit(error); }
         for (const board of addBoards) {
           const res = addBoardToSpec(nextSpec, board);
           nextSpec = res.spec;
@@ -610,15 +651,20 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
 
       if (updateBoards && updateBoards.length > 0) {
         for (const patch of updateBoards) {
-          const { id, rotation, resetPowerProfile, ...rest } = patch;
+          const { id, catalogId, rotation, resetPowerProfile, ...rest } = patch;
           if (!nextSpec.boards.some((board) => board.id === id)) return failedEdit(new Error(`Unknown board: ${id}`));
+          if (catalogId) {
+            if (patch.kind !== undefined) return failedEdit(new Error("Choose catalogId or kind, not both."));
+            try { nextSpec = changeCatalogVariant(nextSpec, id, catalogId); }
+            catch (error) { return failedEdit(error); }
+          }
           if (rotation !== undefined) {
             if (rotations.has(id)) return failedEdit(new Error("Multiple rotations for " + id));
             rotations.set(id, rotation);
           }
           if (resetPowerProfile || Object.keys(rest).length) {
             nextSpec = updateBoardInSpec(nextSpec, id, resetPowerProfile ? { ...rest, powerProfile: undefined } : rest);
-          } else if (rotation === undefined) return failedEdit(new Error("Provide a change for " + id));
+          } else if (rotation === undefined && !catalogId) return failedEdit(new Error("Provide a change for " + id));
         }
         appliedChanges.push(`updated board(s): ${updateBoards.map((b) => b.id).join(", ")}`);
       }
@@ -781,7 +827,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           .string()
           .optional()
           .describe(
-            "Optional keyword filter for `components` (e.g. 'esp32', 'oled', 'motor', 'mosfet') to keep token usage minimal as the catalog grows. When narrowed to ≤5 component matches or board templates, includes exact effective pin IDs.",
+            "Optional keyword filter for `components` (e.g. 'esp32', 'oled', 'motor', 'mosfet') to keep token usage minimal as the catalog grows. When narrowed to ≤5 component matches or board templates, includes exact effective pin IDs. Without a query each family lists its variant IDs. Query a variant for editable props (ranges or choices).",
           ),
       }),
     },
@@ -831,7 +877,14 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           )
         : boardDb;
 
-      const filteredTemplates = includeCatalog ? searchComponentTemplates(q) : [];
+      // Broad discovery includes every stable catalogId once. A filter expands matching
+      // variants so agents can compare electrical details and exact terminals.
+      const results = includeCatalog ? searchComponentTemplates(q) : [];
+      const exact = q && results.find(t => t.templateId.toLowerCase() === q);
+      const matches = exact ? [exact] : results;
+      const cards = matches.length ? groupCatalogTemplates(matches) : [];
+      const families = new Map(cards.filter(c => c.family).flatMap(c => c.variants.map(v => [v.templateId, c] as const)));
+      const filteredTemplates = q ? matches : cards.map(c => c.template);
 
       const filteredLibrary = q
         ? userLibrary.filter((item) =>
@@ -868,7 +921,13 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             "",
             `## Built-in & Registered Components${q ? ` (filter: "${query}")` : ""}`,
             ...filteredTemplates.map(t => {
-              const base = `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`;
+              const family = families.get(t.templateId);
+              if (family && !q) return "- " + family.label + " · " + family.variants.length + " presets (query for details)";
+              // Family guidance can describe several choices. Keep the specific
+              // preset's description available to an agent selecting this ID.
+              const details = getCatalogVariantDetails(t);
+              const description = details.startsWith(t.shortDesc) ? details : t.shortDesc + " · " + details;
+              const base = `- kind \`${t.spec.kind}\` (${t.label}): ${description}`;
               const pins = componentPins.get(t.templateId);
               if (!pins || detailedBoards.has(t.spec.template?.toLowerCase() ?? "")) return base;
               const id = q === t.templateId.toLowerCase() ? "" : ` — catalogId: ${t.templateId}`;
@@ -907,14 +966,21 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             revision: b.revision,
             voltage: b.spec.voltage ?? null,
           })),
-          components: filteredTemplates.map((t) => ({
-            templateId: t.templateId,
-            kind: t.spec.kind,
-            label: t.label,
-            defaultValue: t.defaultValue ?? null,
-            capabilities: getPartCapabilities(components.get(t.templateId)!),
-            ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)!, ...getCatalogReference(t) } : {}),
-          })),
+          components: filteredTemplates.map(t => {
+            const family = families.get(t.templateId);
+            const fields = q && family ? getCatalogOptions(t) : [];
+            return {
+              templateId: t.templateId,
+              kind: t.spec.kind,
+              label: !q && family ? family.label : t.label,
+              ...(!q && family ? { variants: family.variants.map(v => v.templateId) } : {}),
+              ...(fields.length ? { props: Object.fromEntries(fields.map(f =>
+                [f.key, f.type === "color" ? [...f.options!, "#RRGGBB"] : f.options ?? [f.min, f.max]])) } : {}),
+              defaultValue: t.defaultValue ?? null,
+              capabilities: getPartCapabilities(components.get(t.templateId)!),
+              ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)!, ...getCatalogReference(t) } : {}),
+            };
+          }),
           userLibrary: filteredLibrary,
           ...(topic === "power" ? { powerProfileSchema: z.toJSONSchema(PowerProfileSchema), behaviorProgramSchema:z.toJSONSchema(BehaviorProgramSchema), timelineOptionsSchema:z.toJSONSchema(PowerTimelineOptionsSchema) } : {}),
         },

@@ -9,6 +9,7 @@ records maintained in this repository.
 | Guide | What it covers |
 | --- | --- |
 | [Install and update JumperBench](software-updates.md) | Managed npm installations, release checks, rollback and local development. |
+| [Open the standalone workbench](standalone.md) | Launch a local browser window, create a Windows desktop shortcut and share circuits with an MCP host. |
 | [Browser demo](browser-demo.md) | Greenhouse playground, available tools, browser persistence and automatic GitHub Pages updates. |
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
 | [Component catalog](component-catalog.md) | Search by use, category or manufacturer, and check model coverage. |

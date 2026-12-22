@@ -20,7 +20,10 @@ it("selects on click and double-clicks the correct preset once, keeping a custom
     onDeleteLibraryItem={() => {}} onImportLibraryJson={() => true} onClose={close} />, root));
   const search = root.querySelector<HTMLInputElement>(".jb-search-input")!;
   act(() => { search.value = "barrel-jack-5521"; search.dispatchEvent(new Event("input", { bubbles: true })); });
-  const card = root.querySelectorAll<HTMLButtonElement>(".jb-template-card")[1]!;
+  const cards = root.querySelectorAll<HTMLButtonElement>(".jb-template-card");
+  expect(cards).toHaveLength(1);
+  const card = cards[0]!;
+  act(() => root.querySelector<HTMLButtonElement>('[data-template="barrel-jack-5521-switched"]')!.click());
   act(() => card.click());
   expect(add).not.toHaveBeenCalled();
   const name = root.querySelector<HTMLInputElement>(".jb-field-row input")!;

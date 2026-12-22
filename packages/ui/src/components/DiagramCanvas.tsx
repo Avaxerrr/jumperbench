@@ -566,7 +566,7 @@ export function DiagramCanvas({
 
   return (
     <div
-      class="jb-canvas-wrap"
+      class="jb-canvas-wrap" data-guide="canvas"
       data-tool-mode={interaction.toolMode}
       style={canvasCursor ? { cursor: canvasCursor } : undefined}
       onWheel={event => {
@@ -908,7 +908,7 @@ export function DiagramCanvas({
 
       {/* Frosted-Glass Floating Viewport Dock (always anchored Bottom-Left!) */}
       <div
-        class="jb-viewport-dock"
+        class="jb-viewport-dock" data-guide="navigation"
         onClick={(e) => e.stopPropagation()}
       >
         {lens === "workbench" && (
@@ -998,7 +998,7 @@ export function DiagramCanvas({
         <button
           type="button"
           class="jb-btn jb-btn-ghost jb-btn-icon-sm"
-          onClick={onToggleShortcuts}
+          data-guide="help" onClick={onToggleShortcuts}
           title={`Controls and keyboard shortcuts (${shortcutLabel("help")})`}
           aria-label="Controls and Keyboard Shortcuts"
         >
