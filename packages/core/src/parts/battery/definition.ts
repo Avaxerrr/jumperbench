@@ -1,3 +1,4 @@
+import { lipoPacks } from "./lipo.js";
 import { PART_ICONS } from "../iconCatalog.js";
 import { hasNamedPolarityPair } from "../terminals.js";
 import { renderArtwork } from "./artwork.js";
@@ -7,6 +8,13 @@ export const definition: ComponentDefinition = {
     icon: PART_ICONS.battery,
     kind: "battery", label: "Battery", category: "power",
     renderGlyph: renderArtwork,
+    mechanical: board => {
+        const match = board.catalogId?.match(/^battery-lipo-([2-6])s$/);
+        // Illustrative only. Capacity, lead exit and pouch dimensions vary independently.
+        return board.props?.chemistry === "lipo" && !/18650/i.test(board.name)
+            ? { model: "box", width: 30, depth: 50, height: 6 * Number(match?.[1] ?? 1), accuracy: "estimated" }
+            : undefined;
+    },
     terminals: { fixed: true, canSwapPolarity: board => hasNamedPolarityPair(board) && Boolean(true), layout: "two-lead", pitch: 44, order: board => /lipo|pouch/i.test(board.name + " " + board.value) && !/18650/i.test(board.name) && board.pins.length === 2 && ["POS", "NEG"].every(id => board.pins.some(p => p.id === id)) ? board.pins.map(p => p.id) : null },
     measure: board => board.pinsBySide.top.length > 0 ? { width: 92, height: 96 } : null,
     minHeight: board => /lipo|pouch/i.test(board.name) && !/18650/i.test(board.name) ? 120 : 70,
@@ -43,24 +51,7 @@ export const definition: ComponentDefinition = {
                 },
             },
         },
-        {
-            templateId: "battery-lipo",
-            category: "power",
-            label: "3.7V LiPo Pouch",
-            shortDesc: "Flat rechargeable pouch with red / black leads",
-            defaultValue: "3.7V",
-            spec: {
-                name: "LiPo Pouch",
-                kind: "battery",
-                props: { chemistry: "lipo" },
-                voltage: "3.7V",
-                value: "3.7V",
-                pins: {
-                    left: [{ id: "NEG", label: "-", role: "gnd" }],
-                    right: [{ id: "POS", label: "+", role: "power_vin", voltage: "3.7V" }],
-                },
-            },
-        },
+        ...lipoPacks,
         {
             templateId: "battery-18650",
             category: "power",

@@ -2,14 +2,14 @@
 
 Generated from the registered catalog by `node scripts/validate-power-coverage.mjs --write-docs` after `npm run build:core`.
 
-The catalog contains **190 entries**, including **114 explicit power-profile defaults**. Every entry has a support classification. Entries without verified consumption retain unknowns; a coverage count is not a hardware accuracy score.
+The catalog contains **252 entries**, including **151 explicit power-profile defaults**. Every entry has a support classification. Unknown consumption stays visible. The counts describe model coverage only.
 
 | Support | Entries | Meaning |
 | --- | ---: | --- |
-| DC modeled | 68 | An implemented component/source/path model uses its configured parameters. |
-| Estimated | 99 | Configured or legacy scenario assumptions; inspect conditions and incomplete ports. |
-| Wiring reference | 0 | Pinout/passive contacts without a complete consumption model. |
-| Unknown | 23 | Consumption data is not supplied, including explicitly unknown rail allocations. |
+| DC modeled | 91 | An implemented component/source/path model uses its configured parameters. |
+| Estimated | 113 | Configured or legacy scenario assumptions; inspect conditions and incomplete ports. |
+| Wiring reference | 24 | Pinout/passive contacts without a complete consumption model. |
+| Unknown | 24 | Consumption data is not supplied, including explicitly unknown rail allocations. |
 
 `Complete` below means the declared power scope is implemented under its assumptions. It does not establish physical tolerances, safe current capacity, firmware behavior or a successful bench measurement. A manufacturer reference may document only the pinout; it does not automatically verify consumption.
 
@@ -52,7 +52,12 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Battery pack (configured SOC) | Estimated DC | battery | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | 4×AA battery pack | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | 9V Battery | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
-| 3.7V LiPo Pouch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 3.7V LiPo Pouch (1S) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 2S LiPo pack (7.4V) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 3S LiPo pack (11.1V) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 4S LiPo pack (14.8V) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 5S LiPo pack (18.5V) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
+| 6S LiPo pack (22.2V) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | 3.7V 18650 Cell | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/battery/definition.ts) |
 | USB-PD negotiated source (configured) | Estimated DC | system | Under assumptions | [Reference](https://www.usb.org/sites/default/files/D2T2-1%20-%20USB%20Power%20Delivery.pdf) |
 | PoE negotiated source (configured) | Estimated DC | system | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/tps2373.pdf) |
@@ -70,21 +75,25 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Yellow LED | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/led/definition.ts) |
 | White LED | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/led/definition.ts) |
 | LED (5mm) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/led/definition.ts) |
+| TSAL6200 infrared LED | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/81010/tsal6200.pdf) |
 | Capacitor (100nF) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/capacitor/definition.ts) |
 | Capacitor (1µF) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/capacitor/definition.ts) |
 | Capacitor (10µF) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/capacitor/definition.ts) |
 | Capacitor (470µF) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/capacitor/definition.ts) |
 | Capacitor (100µF) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/capacitor/definition.ts) |
 | Diode (1N4007) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/diode/definition.ts) |
+| 1N4148 signal diode | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/81857/1n4148.pdf) |
 | NPN Transistor | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/transistor/definition.ts) |
 | N-Ch MOSFET | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/mosfet/definition.ts) |
 | Push Button | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/button/definition.ts) |
 | Active Buzzer | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/buzzer/definition.ts) |
 | Potentiometer | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/potentiometer/definition.ts) |
+| Trimmer potentiometer (10kΩ) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/potentiometer/definition.ts) |
 | SG90 Servo | Power unknown | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/servo/definition.ts) |
 | L298N Motor Driver | DC modeled | Existing / none | Under assumptions | [Reference](https://www.st.com/resource/en/datasheet/l298.pdf) |
 | 1-Ch 5V Relay Module | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/boards/songle--relay-1ch-5v.ts) |
 | SPST toggle switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
+| Ball tilt switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
 | SPDT changeover switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
 | SPDT limit switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
 | Normally open reed switch | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/switch/definition.ts) |
@@ -109,6 +118,55 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Inductor DC reference | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/inductor/definition.ts) |
 | Bipolar stepper winding reference | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/stepper/definition.ts) |
 | Five-wire unipolar stepper reference | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/stepper/definition.ts) |
+| Brushless motor (configurable) | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/brushless-motor/definition.ts) |
+| iFlight XING2 2207 1855KV | Wiring reference | reference | Incomplete | [Reference](https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464) |
+| iFlight XING2 2207 2755KV | Wiring reference | reference | Incomplete | [Reference](https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464) |
+| EMAX ECO II 2207 1700KV | Wiring reference | reference | Incomplete | [Reference](https://shop.emaxmodel.com/products/emax-eco-ii-series-2207-3-6s-1700kv-1900kv-2400kv-brushless-motor-for-rc-drone-fpv-racing) |
+| EMAX ECO II 2207 1900KV | Wiring reference | reference | Incomplete | [Reference](https://shop.emaxmodel.com/products/emax-eco-ii-series-2207-3-6s-1700kv-1900kv-2400kv-brushless-motor-for-rc-drone-fpv-racing) |
+| EMAX ECO II 2207 2400KV | Wiring reference | reference | Incomplete | [Reference](https://shop.emaxmodel.com/products/emax-eco-ii-series-2207-3-6s-1700kv-1900kv-2400kv-brushless-motor-for-rc-drone-fpv-racing) |
+| BETAFPV 1103 8000KV | Wiring reference | reference | Incomplete | [Reference](https://betafpv.com/products/1103-brushless-motors) |
+| BETAFPV 1103 11000KV | Wiring reference | reference | Incomplete | [Reference](https://betafpv.com/products/1103-brushless-motors) |
+| BETAFPV 1103 15000KV | Wiring reference | reference | Incomplete | [Reference](https://betafpv.com/products/1103-brushless-motors) |
+| BETAFPV 0802SE (2022) 19500KV | Wiring reference | reference | Incomplete | [Reference](https://betafpv.com/collections/globo_basis_collection/products/0802se-22000kv-brushless-motors) |
+| Single ESC (brushless) | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/esc/definition.ts) |
+| 4-in-1 ESC (brushless) | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/esc/definition.ts) |
+| Quad flight controller (FC) | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/flight-controller/definition.ts) |
+| DC barrel jack 5.5 × 2.1 mm | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/barrel-jack/definition.ts) |
+| DC barrel jack 5.5 × 2.1 mm switched | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/barrel-jack/definition.ts) |
+| DC barrel jack 5.5 × 2.5 mm | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/barrel-jack/definition.ts) |
+| DC barrel jack 5.5 × 2.5 mm switched | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/barrel-jack/definition.ts) |
+| RGB LED (4 legs, common cathode) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/rgb-led/fourLeg.ts) |
+| RGB LED (4 legs, common anode) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/rgb-led/fourLeg.ts) |
+| Tactile push button (4 pins) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/button/fourLeg.ts) |
+| Switching BEC / UBEC (configurable) | Estimated DC | converter | Under assumptions | [Configured model](../packages/core/src/parts/bec/definition.ts) |
+| Power distribution board (PDB) | DC modeled | Existing / none | Under assumptions | [Configured model](../packages/core/src/parts/pdb/definition.ts) |
+| NE555P · Bipolar timer | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/ne555.pdf) |
+| TLC555CP · CMOS timer | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/tlc555.pdf) |
+| LM358P · Dual op-amp | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm358.pdf) |
+| LM393P · Dual comparator | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm393.pdf) |
+| LM386N-1 · Audio amplifier | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm386.pdf) |
+| L293DNE · Dual H-bridge motor driver | Power unknown | load | Incomplete | [Reference](https://www.ti.com/lit/ds/symlink/l293.pdf) |
+| SN74HC00N · Quad NAND | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf) |
+| SN74HC02N · Quad NOR | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc02.pdf) |
+| SN74HC04N · Hex inverter | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc04.pdf) |
+| SN74HC08N · Quad AND | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc08.pdf) |
+| SN74HC32N · Quad OR | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc32.pdf) |
+| SN74HC86N · Quad XOR | Estimated DC | load | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/sn74hc86.pdf) |
+| LM7805 · 5 V regulator | Estimated DC | converter | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm340.pdf) |
+| LM7812 · 12 V regulator | Estimated DC | converter | Under assumptions | [Reference](https://www.ti.com/lit/ds/symlink/lm340.pdf) |
+| SC56-11EWA · 1 digit 7-segment | DC modeled | Existing / none | Under assumptions | [Reference](https://www.kingbrightusa.com/images/catalog/SPEC/SC56-11EWA.pdf) |
+| SA56-11EWA · 1 digit 7-segment | DC modeled | Existing / none | Under assumptions | [Reference](https://www.kingbrightusa.com/images/catalog/SPEC/SA56-11EWA.pdf) |
+| CC56-12EWA · 4 digit 7-segment | DC modeled | Existing / none | Under assumptions | [Reference](https://www.kingbrightusa.com/images/catalog/spec/CC56-12EWA.pdf) |
+| CA56-12EWA · 4 digit 7-segment | DC modeled | Existing / none | Under assumptions | [Reference](https://www.kingbrightusa.com/images/catalog/spec/CA56-12EWA.pdf) |
+| MB102 breadboard supply | Wiring reference | reference | Incomplete | [Reference](https://www.handsontec.com/dataspecs/mb102-ps.pdf) |
+| Full-wave bridge rectifier | DC modeled | Existing / none | Under assumptions | [Reference](https://www.vishay.com/docs/88769/w005g.pdf) |
+| DC10EWA · 10-segment LED bar graph | DC modeled | Existing / none | Under assumptions | [Reference](https://www.kingbrightusa.com/images/catalog/SPEC/DC10EWA.pdf) |
+| TSOP38238 IR receiver | Wiring reference | reference | Incomplete | [Reference](https://www.vishay.com/docs/82491/tsop382.pdf) |
+| TEPT4400 phototransistor | Wiring reference | reference | Incomplete | [Reference](https://www.vishay.com/docs/81341/tept4400.pdf) |
+| 4-position DIP switch | Passive paths only | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/dip-switch/definition.ts) |
+| 8-position DIP switch | Passive paths only | Existing / none | Incomplete | [Configured model](../packages/core/src/parts/dip-switch/definition.ts) |
+| Mini speaker | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/speaker/definition.ts) |
+| Quartz crystal | Wiring reference | reference | Incomplete | [Configured model](../packages/core/src/parts/crystal/definition.ts) |
 | ESP32-DevKitC V4 (WROOM-32E) | Partial DC model | system | Incomplete | [Reference](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_sch.pdf) |
 | ESP32-C3-DevKitM-1 (N4X) | Partial DC model | system | Incomplete | [Reference](https://dl.espressif.com/dl/schematics/SCH_ESP32-C3-DEVKITM-1_V1_20200915A.pdf) |
 | ESP32-C6-DevKitC-1 (N8 v1.2) | Partial DC model | system | Incomplete | [Reference](https://dl.espressif.com/dl/schematics/esp32-c6-devkitc-1-schematics_v1.2.pdf) |
@@ -221,3 +279,7 @@ See [electrical power profiles](electrical-power-profiles.md) for applicability,
 | Adafruit PIR Motion Sensor #189 | Partial DC model | Existing / none | Incomplete | [Reference](https://www.adafruit.com/product/189) |
 | Keyestudio KS0140 28BYJ-48 5V | DC modeled | Existing / none | Under assumptions | [Reference](https://docs.keyestudio.com/projects/KS0140/en/latest/docs/KS0140.html) |
 | TDK InvenSense ICM-42688-P (LGA-14) | Power unknown | load | Incomplete | [Reference](https://product.tdk.cn/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf) |
+| SpeedyBee F405 V4 FC | Wiring reference | reference | Incomplete | [Reference](https://store-fhxxhuiq8q.mybigcommerce.com/product_images/img_SpeedyBee_F405_V4_Stack/SpeedyBee_F405_V4_Stack_Manual_EN.pdf) |
+| SpeedyBee BLS 55A 4-in-1 ESC | Wiring reference | reference | Incomplete | [Reference](https://store-fhxxhuiq8q.mybigcommerce.com/product_images/img_SpeedyBee_F405_V4_Stack/SpeedyBee_F405_V4_Stack_Manual_EN.pdf) |
+| iFlight BLITZ F7 V1.2 FC | Wiring reference | reference | Incomplete | [Reference](https://iflight-public.oss-cn-hongkong.aliyuncs.com/Support/lnstructions/BLITZ-FC/BLITZ-F7-V1.2-FC-Wiring-Diagram-EN-20251010.pdf) |
+| iFlight BLITZ E55S 4-in-1 ESC | Wiring reference | reference | Incomplete | [Reference](https://iflight-public.oss-cn-hongkong.aliyuncs.com/Support/lnstructions/BLITZ-ESC/BLITZ-E55S-4IN1-Wiring-diagram.pdf) |

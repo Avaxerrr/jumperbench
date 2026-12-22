@@ -806,6 +806,14 @@
   overflow-wrap: anywhere;
 }
 
+.jb-part-origin {
+  display: inline-block;
+  color: var(--jb-text-muted);
+  font-size: 10px;
+  font-weight: 550;
+  margin-right: 6px;
+}
+
 .jb-template-title {
   font-weight: 650;
   font-size: 12px;

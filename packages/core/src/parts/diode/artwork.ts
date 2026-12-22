@@ -11,6 +11,10 @@ export function renderArtwork(pb: PositionedBoard, theme: ThemeMode): string {
         let glyph = "";
         const bx = cx - 23;
         const by = cy - 9.5;
+        if (pb.board.props?.package === "DO-35") return orientGlyph(
+            `<rect x="${cx - 18}" y="${cy - 7}" width="36" height="14" rx="5" fill="#dc6a34" stroke="#923817"/>
+             <rect x="${cx + 8}" y="${cy - 7}" width="5" height="14" fill="#201c1d"/>
+             <path d="M ${cx - 14} ${cy - 4} h27" stroke="#fff" stroke-width="2" opacity=".55"/>`, terminalAngle());
         glyph = [
             `<g filter="url(#jb-part-shadow)">`,
             `<rect x="${bx}" y="${by}" width="46" height="19" rx="4.5" fill="url(#jb-diode-body)" stroke="${bodyBorder}" stroke-width="1.3" />`,

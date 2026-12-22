@@ -32,6 +32,12 @@ position, or the visible canvas center when there is no pointer position. Use
 arrow keys and Enter to choose a result, Escape to close, and Tab to navigate
 controls normally. Right-click opens actions for the object under the pointer.
 
+In **Add Part**, click once to select a card and review its source, name and
+value. Use **Add** to place it, or double-click the card to place it immediately.
+Double-click also works on **My Library** rows. Toolbar additions appear to the
+right of the circuit, with the canvas panning to reveal the part when needed.
+Opening the catalog from a canvas context menu places it at the chosen point.
+
 Quick Add remembers the last eight distinct catalog or library entries placed
 from Quick Add or the full catalog. Star a result to pin it above recent parts.
 **Clear recent** keeps favorites. These preferences stay in this browser when

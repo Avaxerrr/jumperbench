@@ -18,6 +18,8 @@ export const models: Record<Model, string> = {
   controller: "Controller", display: "Display", module: "PCB module", header: "Header",
   resistor: "Resistor", diode: "Diode", fuse: "Fuse", led: "LED", transistor: "Transistor",
   capacitor: "Capacitor", ceramic: "Ceramic capacitor", button: "Button", box: "Custom block",
+  brushless: "Brushless motor", "barrel-jack": "DC barrel jack", to220: "TO-220",
+  rotary: "Rotary potentiometer", trimmer: "Trimmer",
 };
 export interface Placement extends MechanicalPreset {
   lift: number;
@@ -103,7 +105,8 @@ export function holeHints(text: string, board: BoardSettings) {
 
 function estimate(b: NormalizedBoard, hint: ReturnType<typeof holeHints>, pitch: number): MechanicalPreset {
   const preset = getPartDefinition(b)?.mechanical;
-  if (preset) return typeof preset === "function" ? preset(b) : preset;
+  const dimensions = typeof preset === "function" ? preset(b) : preset;
+  if (dimensions) return dimensions;
   if (hint && (!hint.dx || !hint.dy) && b.pins.length <= 12 &&
       Math.abs(hint.dx + hint.dy - (b.pins.length - 1) * pitch) < 0.01)
     return { model: "header", width: Math.max(hint.dx, hint.dy) + pitch, depth: pitch, height: 6 };

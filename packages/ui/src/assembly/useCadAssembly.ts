@@ -90,6 +90,7 @@ const bodyColors: Record<Model, string> = {
   controller: "#465970", display: "#335fa8", module: "#3c978b", header: "#a0783e",
   resistor: "#dfb780", diode: "#656477", fuse: "#9fbabf", led: "#db6954", transistor: "#474c5b",
   capacitor: "#275a7c", ceramic: "#db8045", button: "#9ca7b7", box: "#7693a9",
+  brushless: "#444858", "barrel-jack": "#252833", to220: "#434857", rotary: "#828898", trimmer: "#326bc0",
 };
 
 export function describeBodies(snapshot: CadSnapshot, parts: Part[]): CadItem[] {

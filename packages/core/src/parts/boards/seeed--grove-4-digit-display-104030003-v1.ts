@@ -7,6 +7,7 @@ import { pin } from "../../database/types.js";
  * https://files.seeedstudio.com/wiki/Grove_4_Digit_Display/resource/Grove%20-%204-Digit%20Display%20V1.0%20eagle%20files.zip
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "display",
     id: "seeed/grove-4-digit-display-104030003-v1", manufacturer: "Seeed Studio", model: "Grove 4-Digit Display 104030003 v1.0",
     revision: "v1.0 Eagle / Grove J1", silkscreenModel: "GROVE TM1637",
     sku: "104030003",

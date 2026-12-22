@@ -17,6 +17,7 @@ export const definition: ComponentDefinition = {
     },
     templates: [{
             templateId: "servo-sg90",
+            searchTerms: ["robotics"],
             category: "actuator",
             label: "SG90 Servo",
             shortDesc: "5V PWM micro servo",

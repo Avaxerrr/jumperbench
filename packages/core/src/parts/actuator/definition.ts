@@ -8,6 +8,7 @@ export const definition: ComponentDefinition = {
     frameless: false,
     templates: [{
             templateId: "driver-l298n",
+            searchTerms: ["robotics"],
             category: "actuator",
             label: "L298N Motor Driver",
             shortDesc: "ST · Dual H-Bridge DC/Stepper driver (2A)",

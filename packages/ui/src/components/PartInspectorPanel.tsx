@@ -222,7 +222,9 @@ export function PartInspectorPanel({
           })
         : [];
 
-    const allProps = board.powerProfile ? [] : guide?.properties ?? [];
+    // A wiring reference carries no competing electrical model. Keep authored
+    // settings such as motor KV and mounting dimensions available.
+    const allProps = !board.powerProfile || board.powerProfile.kind === "reference" ? guide?.properties ?? [] : [];
     const primaryProps = isBenchPsu(board) ? [] : allProps.filter(p => !p.advanced);
     const secondaryProps = isBenchPsu(board) ? [] : allProps.filter(p => p.advanced);
 
@@ -411,7 +413,7 @@ export function PartInspectorPanel({
             </div>
 
             {/* LED Color Swatches */}
-            {guide && !board.powerProfile && (
+            {guide && (!board.powerProfile || allProps.length > 0) && (
               <button type="button" class="jb-btn jb-btn-ghost"
                 onClick={() => {
                   onEditBoardInline(board.id, getDefaultComponentSettings(board));

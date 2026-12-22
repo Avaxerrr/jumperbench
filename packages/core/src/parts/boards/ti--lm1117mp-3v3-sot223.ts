@@ -7,6 +7,7 @@ import { pin, tag } from "../../database/types.js";
  * https://www.ti.com/product/LM1117/part-details/LM1117MP-3.3/NOPB
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "power",
     id: "ti/lm1117mp-3v3-sot223",
     silkscreenModel: "LM1117-3.3",
     manufacturer: "Texas Instruments",

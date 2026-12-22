@@ -8,6 +8,10 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- Added 62 catalog entries including configurable and manufacturer-specific brushless motors, flight controllers, ESCs, DC barrel inputs, four-lead RGB LEDs, starter-kit parts, ICs and displays. The catalog now has 252 entries.
+- Added an ICs tab, manufacturer references, searches for drone and robotics projects, and double-click placement in Add Part and My Library. Single selection and the Add button remain available.
+- Added package settings and 3D previews for motors, jacks, trimmers and common discrete parts. Focused MCP searches report effective terminals and source links.
+
 - Agents can rotate existing parts, duplicate selections and copy between
   circuits with revision checks, internal wires and shared undo.
 - The inspector and MCP can flag altered stock geometry and restore compatible

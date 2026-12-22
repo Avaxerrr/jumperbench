@@ -116,7 +116,8 @@ without inventing chip placement, heatsinks or mounting holes. See
 [appearance coverage and limits](component-appearance.md).
 
 For AI wiring, a narrow `get_jumperbench_reference` component query includes
-effective `pinIds` when at most five catalog entries match. This resolves inherited
+effective `pinIds` when at most five catalog entries match. Component searches
+also include six to eight matches if they total at most 48 pins. This resolves inherited
 defaults as well as explicit template pinouts, so custom families need no extra
 MCP wiring table. Broad catalogs omit pin lists to keep discovery compact.
 

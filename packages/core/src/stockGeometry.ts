@@ -14,6 +14,17 @@ function compare(board: NormalizedBoard, catalog: ComponentTemplate[]) {
   const stock = getBoardDatabaseEntry(board.template)?.spec ?? preset;
   const family = getPartDefinition(board);
   if (!stock && !(family?.terminals?.fixed || family?.frameless)) return;
+  // Expanded older saves can have a different pin count or silhouette than the
+  // family default. Accept only a complete match to a registered variant.
+  if (!stock && catalog.some(({ spec }) => {
+    if (spec.kind !== board.kind || spec.template || (spec.visual ?? "auto") !== board.visual) return false;
+    const variant = spec.pins ?? family?.defaultPins;
+    return variant && sides.every(side => {
+      const pins = variant[side] ?? [];
+      return pins.length === board.pinsBySide[side].length &&
+        pins.every((p, i) => idOf(p) === board.pinsBySide[side][i]?.id);
+    });
+  })) return;
   const pins = stock?.pins ?? family?.defaultPins;
   if (!pins) return;
   const slots = sides.flatMap(side => (pins[side] ?? []).map(pin => ({ side, id: idOf(pin) })));
@@ -29,14 +40,7 @@ function compare(board: NormalizedBoard, catalog: ComponentTemplate[]) {
     const fits = (swap: boolean) => slots.every(({ side, id }, i) =>
       board.pins[i]?.side === side && board.pins[swap ? 1 - i : i]?.id === id);
     if (!fits(false) && !(canSwapComponentPolarity(board) && fits(true))) {
-      // Older Add Part saves expanded presets without retaining a catalogId.
-      const variant = !stock && catalog.some(({ spec }) => spec.kind === board.kind && spec.pins &&
-        sides.every(side => {
-          const pins = spec.pins?.[side] ?? [];
-          return pins.length === board.pinsBySide[side].length &&
-            pins.every((p, i) => idOf(p) === board.pinsBySide[side][i]?.id);
-        }));
-      if (!variant) differences.push("terminal positions");
+      differences.push("terminal positions");
     }
   }
   // Canvas dimensions are layout preferences. Only a different silhouette

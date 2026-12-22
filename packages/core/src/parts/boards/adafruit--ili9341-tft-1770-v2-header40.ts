@@ -10,6 +10,7 @@ import { pin } from "../../database/types.js";
 const bonds: ReadonlyArray<readonly [string, string]> = [["GND","GND_PAR"],["VIN","VIN_PAR"],["TFT_CS","TFT_CS_PAR"],["SCK","CD_PAR"],["DC","WR_PAR"],["RST","RST_PAR"],["LITE","LITE_PAR"],["XP","XP_PAR"],["YP","YP_PAR"],["XM","XM_PAR"],["YM","YM_PAR"]];
 
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "display",
     id: "adafruit/ili9341-tft-1770-v2-header40", manufacturer: "Adafruit", model: "ILI9341 2.8in TFT #1770 v2 (40-header)",
     revision: "Original v2 Eagle · two 20-pin headers · pre-EYESPI", silkscreenModel: "2.8in ILI9341 V2",
     sku: "1770",

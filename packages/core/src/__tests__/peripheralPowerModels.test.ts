@@ -131,9 +131,9 @@ describe("peripheral manufacturer power scenarios",()=>{
   expect(measureMultimeter(d,s,state,'part.GND_L','part.GND_H').continuity).toBe(true);
   expect(measureMultimeter(d,s,state,'part.A1','part.B1').continuity).toBe(false);
  });
- it("validates canonical contacts and persistence for all78 peripheral records",()=>{
+ it("validates canonical contacts and persistence for all peripheral records",()=>{
   const excluded=/^(?:raspberrypi|xunlong|luckfox|radxa|friendlyelec|beagleboard)\//;
-  const entries=listBoardDatabaseEntries().filter(entry=>entry.spec.kind!=="mcu"&&!excluded.test(entry.id));expect(entries).toHaveLength(78);
+  const entries=listBoardDatabaseEntries().filter(entry=>entry.spec.kind!=="mcu"&&!excluded.test(entry.id));expect(entries).toHaveLength(82);
   for(const entry of entries){
    const part=normalizeWiringSpec({title:"Peripheral contract",boards:[{id:"part",template:entry.id}]}).boards[0]!;
    if(part.powerProfile){expect(PowerProfileSchema.safeParse(part.powerProfile).success,entry.id).toBe(true);expect(validatePowerProfileForPins(part.powerProfile,part.pins),entry.id).toEqual([]);}

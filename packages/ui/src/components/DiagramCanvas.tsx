@@ -103,7 +103,7 @@ interface DiagramCanvasProps {
   allowUnsafeWiring: boolean;
   hasCustomLayout: boolean;
   sidebarOpen: boolean;
-  focusBoardRequest?: { boardId: string; seq: number } | null;
+  focusBoardRequest?: { boardId: string; seq: number; revealOnly?: boolean } | null;
   userLibrary: SavedLibraryItem[];
   theme: ThemeMode;
   palette: UiPalette;

@@ -32,6 +32,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
   const [focusBoardRequest, setFocusBoardRequest] = useState<{
     boardId: string;
     seq: number;
+    revealOnly?: boolean;
   } | null>(null);
   const [pendingDropPos, setPendingDropPos] = useState<Point | null>(null);
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
@@ -727,7 +728,10 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
         <AddPartModal
           userLibrary={userLibrary}
           onAddPart={(boardSpec) => {
-            addPart(boardSpec, pendingDropPos ?? undefined);
+            const boardId = addPart(boardSpec, pendingDropPos ?? undefined);
+            if (boardId && !pendingDropPos) {
+              setFocusBoardRequest(prev => ({ boardId, seq: (prev?.seq ?? 0) + 1, revealOnly: true }));
+            }
             rememberPart(boardSpec, userLibrary);
             setPendingDropPos(null);
           }}

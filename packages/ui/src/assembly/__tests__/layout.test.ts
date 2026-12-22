@@ -20,6 +20,21 @@ const cpu = original.find(p => p.id === "cpu")!;
 const generic: Part = { ...cpu, width: 10, depth: 20, x: 0, y: 0, lift: 0, height: 5 };
 
 describe("mechanical planning", () => {
+  it.each(["iflight/xing2-2207-1855kv", "barrel-jack-5521-switched", "ti/lm7805-to220",
+    "potentiometer-10k", "trimmer-10k"])("keeps the %s illustration inside its millimeter envelope", catalogId => {
+      const spec = normalizeWiringSpec({ title: "Scale", boards: [{ id: "p", catalogId }] });
+      const part = placeParts(computeDiagram(spec), layout)[0]!;
+      for (const angle of [0, 90, 180, 270] as const) {
+        const group = partModel({ ...part, angle });
+        const bounds = new Box3().setFromObject(group);
+        const size = bounds.getSize(new Vector3());
+        expect(size.x).toBeCloseTo(angle % 180 ? part.depth : part.width);
+        expect(size.z).toBeCloseTo(angle % 180 ? part.width : part.depth);
+        expect(bounds.max.y).toBeCloseTo(part.lift + part.height);
+        disposeObject(group);
+      }
+    });
+
   it("decodes perfboard notes with the front row first and a centered grid", () => {
     expect(layout.board).toMatchObject({ width: 50, depth: 70, columns: 18, rows: 24, pitch: 2.54 });
     expect(cpu).toMatchObject({ x: -11.43, y: 20.32, model: "controller", width: 18 });

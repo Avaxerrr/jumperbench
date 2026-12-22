@@ -43,6 +43,12 @@ export const definition: ComponentDefinition = {
                     ],
                 },
             },
+        }, {
+            templateId: "vishay/tsal6200", category: "active", manufacturer: "Vishay", datasheetUrl: "https://www.vishay.com/docs/81010/tsal6200.pdf",
+            label: "TSAL6200 infrared LED", shortDesc: "940 nm IR emitter · approximate DC model only",
+            searchTerms: ["ir led remote"], defaultValue: "940 nm",
+            spec: { kind: "led", name: "IR LED", value: "940 nm", polarized: true,
+                props: { forwardVoltageV: 1.35, maxCurrentMa: 100, color: "#837cbd" } },
         }],
     guide: {
         kind: "led",
@@ -65,7 +71,7 @@ export const definition: ComponentDefinition = {
             "Blue and White LEDs have Vf ≈ 3.2V, so they appear dim or barely turn on from a 3.3V pin with a large resistor.",
         ],
         properties: [
-            { key: "forwardVoltageV", label: "Forward Voltage (Vf)", unit: "V", type: "number", min: 1.0, max: 5.0, step: 0.1, defaultValue: 2.0 },
+            { key: "forwardVoltageV", label: "Forward Voltage (Vf)", unit: "V", type: "number", min: 1.0, max: 5.0, step: 0.05, defaultValue: 2.0 },
             { key: "maxCurrentMa", label: "Max Current (If)", unit: "mA", type: "number", min: 1, max: 100, step: 1, defaultValue: 20 },
         ],
     },

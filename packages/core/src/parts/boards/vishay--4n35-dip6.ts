@@ -9,6 +9,7 @@ import {installDeviceSoftwareModel,numeric} from './installDeviceSoftwareModel.j
  * https://www.vishay.com/docs/81181/4n35.pdf
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "active",
     id: "vishay/4n35-dip6",
     silkscreenModel: "4N35",
     manufacturer: "Vishay",

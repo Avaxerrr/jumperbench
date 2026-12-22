@@ -245,7 +245,7 @@ export function worldCadAnchors(body: CadResolvedBody): CadAnchor[] {
 
 function componentEnvelope({ model, width, depth, height }: Part): CadFeature {
   // Non-circular overrides use a box to preserve all three supplied dimensions.
-  if ((model === "capacitor" || model === "led") && width === depth)
+  if ((model === "capacitor" || model === "led" || model === "brushless" || model === "rotary") && width === depth)
     return { op: "add", shape: "cylinder", radius: width / 2, height };
   if ((model === "fuse" || model === "resistor" || model === "diode") && depth === height)
     return { op: "add", shape: "cylinder", radius: height / 2, height: width, axis: "x", x: -width / 2, z: height / 2 };

@@ -1,6 +1,23 @@
 import { definition as part21 } from "./sbc/definition.js";
 import { definition as breadboard } from "./breadboard/definition.js";
 import { definition as stepper } from "./stepper/definition.js";
+import { definition as brushless } from "./brushless-motor/definition.js";
+import { definition as dip4, eightPosition as dip8 } from "./dip-switch/definition.js";
+import { definition as speaker } from "./speaker/definition.js";
+import { definition as crystal } from "./crystal/definition.js";
+import { definition as esc } from "./esc/definition.js";
+import { definition as flightController } from "./flight-controller/definition.js";
+import { definition as barrelJack } from "./barrel-jack/definition.js";
+import { fourLeg } from "./rgb-led/fourLeg.js";
+import { tactile } from "./button/fourLeg.js";
+import { definition as bec } from "./bec/definition.js";
+import { definition as pdb } from "./pdb/definition.js";
+import { definition as ic } from "./ic/definition.js";
+import { definition as segments } from "./seven-segment/definition.js";
+import { definition as mb102 } from "./mb102/definition.js";
+import { definition as bridge } from "./bridge-rectifier/definition.js";
+import { definition as bar } from "./led-bar/definition.js";
+import { optical } from "./sensor/optical.js";
 import { definition as part0 } from "./mcu/definition.js";
 import { definition as part1 } from "./sensor/definition.js";
 import { definition as part2 } from "./display/definition.js";
@@ -23,7 +40,9 @@ import { definition as part18 } from "./actuator/definition.js";
 import { definition as part19 } from "./switch/definition.js";
 import { definition as part20 } from "./motor/definition.js";
 /** Shared, static manifest loaded by both browser and server. Add new families here. */
-export const BUILTIN_PARTS = [part0, part1, part2, part3, part4, part5, part6, part7, part8, part9, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20, part21, breadboard, family0, family1, family2, family3, family4, family5, family6, family7, family8, stepper] as const;
+export const BUILTIN_PARTS = [part0, part1, part2, part3, part4, part5, part6, part7, part8, part9, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20, part21, breadboard, family0, family1, family2, family3, family4, family5, family6, family7, family8, stepper,
+  brushless, esc, flightController, barrelJack, fourLeg, tactile, bec, pdb, ic, segments, mb102, bridge, bar, optical,
+  dip4, dip8, speaker, crystal] as const;
 import { definition as family0 } from "./keypad/definition.js";
 import { definition as family1 } from "./joystick/definition.js";
 import { definition as family2 } from "./encoder/definition.js";

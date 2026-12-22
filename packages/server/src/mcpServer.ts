@@ -32,6 +32,7 @@ import {
   checkStockChanges,
   stockAdvice,
   searchComponentTemplates,
+  getCatalogReference,
   getPartCapabilities,
   listBoardDatabaseEntries,
   normalizeWiringSpec,
@@ -843,9 +844,12 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
       const effectivePinIds = (spec: z.input<typeof BoardSpecSchema>): string[] =>
         normalizeWiringSpec({ title: "Component pin reference", boards: [spec], wires: [] }).boards[0]!.pins.map(pin => pin.id);
       const includeBoardPins = Boolean(q) && filteredDb.length > 0 && filteredDb.length <= 5;
-      const includeComponentPins = Boolean(q) && filteredTemplates.length > 0 && filteredTemplates.length <= 5;
-      const componentPins = new Map(includeComponentPins
-        ? filteredTemplates.map(t => [t.templateId, effectivePinIds({ ...t.spec, id: "reference" })] as const) : []);
+      // Catalog presets can inherit different profiles and terminals within a family.
+      const components = new Map(filteredTemplates.map(t => [t.templateId,
+        normalizeWiringSpec({ title: "Component reference", boards: [{ id: "reference", catalogId: t.templateId }] }).boards[0]!] as const));
+      const includeComponentPins = Boolean(q) && components.size > 0 && components.size <= 8 && (components.size <= 5 ||
+        [...components.values()].reduce((n, board) => n + board.pins.length, 0) <= 48);
+      const componentPins = new Map(includeComponentPins ? [...components].map(([id, board]) => [id, board.pins.map(pin => pin.id)] as const) : []);
       const detailedBoards = new Set(includeBoardPins ? filteredDb.map(b => b.id.toLowerCase()) : []);
 
       if (includeCatalog) {
@@ -853,7 +857,7 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
           sections.push(
             `## Manufacturer-Grounded Board Templates${q ? ` (filter: "${query}")` : ""} — 1-line instantiation via \`template\``,
             ...filteredDb.map((b) => {
-              const base = `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}, ${b.spec.voltage ?? "3.3V"})`;
+              const base = `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}${b.spec.voltage ? ", " + b.spec.voltage : ""})`;
               if (!includeBoardPins) return base;
               return `${base} — pins: ${effectivePinIds({ id: "reference", template: b.id }).join(", ")}`;
             }),
@@ -866,7 +870,9 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             ...filteredTemplates.map(t => {
               const base = `- kind \`${t.spec.kind}\` (${t.label}): ${t.shortDesc}`;
               const pins = componentPins.get(t.templateId);
-              return pins && !detailedBoards.has(t.spec.template?.toLowerCase() ?? "") ? `${base} — pins: ${pins.join(", ")}` : base;
+              if (!pins || detailedBoards.has(t.spec.template?.toLowerCase() ?? "")) return base;
+              const id = q === t.templateId.toLowerCase() ? "" : ` — catalogId: ${t.templateId}`;
+              return `${base}${id} — pins: ${pins.join(", ")}`;
             }),
           );
         }
@@ -906,8 +912,8 @@ export function createJumperBenchMcpServer(options: JumperBenchServerOptions = {
             kind: t.spec.kind,
             label: t.label,
             defaultValue: t.defaultValue ?? null,
-            capabilities: getPartCapabilities({ kind: t.spec.kind ?? "module", template: t.spec.template }),
-            ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)! } : {}),
+            capabilities: getPartCapabilities(components.get(t.templateId)!),
+            ...(includeComponentPins ? { pinIds: componentPins.get(t.templateId)!, ...getCatalogReference(t) } : {}),
           })),
           userLibrary: filteredLibrary,
           ...(topic === "power" ? { powerProfileSchema: z.toJSONSchema(PowerProfileSchema), behaviorProgramSchema:z.toJSONSchema(BehaviorProgramSchema), timelineOptionsSchema:z.toJSONSchema(PowerTimelineOptionsSchema) } : {}),

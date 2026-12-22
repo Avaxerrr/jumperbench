@@ -50,6 +50,7 @@ with `JUMPERBENCH_SLICER`. Verify scale and tolerances in your slicer before pri
 ## What works today
 
 - **Circuit design:** board/component catalog, physical artwork, pin information, manual wiring, automatic routing, guided assembly and parts lists.
+- **Component catalog** with 252 entries, including [brushless motors and power distribution](docs/motors-power.md), [flight controllers and ESCs](docs/flight-parts.md), [starter-kit parts](docs/kit-essentials.md) and [ICs and displays](docs/kit-ics.md). Double-click a part to place it, or select it to edit its name and value before adding it.
 - **AI collaboration:** compact declarative specs, targeted reads/edits, revision checks and shared circuit undo/redo through MCP.
 - **Component editing** lets you or your assistant rotate parts, duplicate a wired selection and copy between circuits. The inspector can restore a stock pin layout while keeping connections on the same terminal IDs.
 - **Layout choices:** hover over the grid icon (**Arrange parts**) in the canvas toolbar for a grid/box, horizontal row, vertical column or connected auto-layout. Click or use the keyboard to open it too. Arrangement moves all parts and reroutes attached wires without changing pin assignments. The result is fitted into view automatically.

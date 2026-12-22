@@ -130,4 +130,8 @@ const CARRIER_BOARDS = [carrierGroup0, carrierGroup1, carrierGroup2, carrierGrou
 import { board as pir189 } from "./adafruit--pir-motion-sensor-189.js";
 import { board as motorKs0140 } from "./keyestudio--ks0140-28byj48-5v.js";
 import { board as icm42688p } from "./tdk--icm-42688-p-lga14.js";
-export const BUILTIN_BOARDS = [board0, board1, board2, board3, board4, board5, board6, board7, board8, board9, board10, board11, board12, board13, board14, board15, board16, board17, board18, board19, board20, board21, picoW, pico2, pico2W, expansion0, expansion1, expansion2, expansion3, expansion4, expansion5, expansion6, expansion7, expansion8, expansion9, expansion10, pi5, piZero2W, orangeZero3, orange5Plus, luckfoxPlus, piZeroW, pi3BPlus, pi4B, cm4io, cm5io, ...PERIPHERAL_BOARDS, ...BOARD_GROUP_3, zener, tvs, ...CARRIER_BOARDS, pir189, motorKs0140, icm42688p] as const;
+import { board as speedyFc } from "./speedybee--f405-v4.js";
+import { board as speedyEsc } from "./speedybee--bls-55a.js";
+import { board as blitzFc } from "./iflight--blitz-f7-v1-2.js";
+import { board as blitzEsc } from "./iflight--blitz-e55s.js";
+export const BUILTIN_BOARDS = [board0, board1, board2, board3, board4, board5, board6, board7, board8, board9, board10, board11, board12, board13, board14, board15, board16, board17, board18, board19, board20, board21, picoW, pico2, pico2W, expansion0, expansion1, expansion2, expansion3, expansion4, expansion5, expansion6, expansion7, expansion8, expansion9, expansion10, pi5, piZero2W, orangeZero3, orange5Plus, luckfoxPlus, piZeroW, pi3BPlus, pi4B, cm4io, cm5io, ...PERIPHERAL_BOARDS, ...BOARD_GROUP_3, zener, tvs, ...CARRIER_BOARDS, pir189, motorKs0140, icm42688p, speedyFc, speedyEsc, blitzFc, blitzEsc] as const;

@@ -7,6 +7,7 @@ import { pin } from "../../database/types.js";
  * https://docs.sunfounder.com/projects/sf-components/en/latest/component_i2c_lcd.html
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "display",
     id: "sunfounder/cn0295d-lcd1602-pcf8574t", manufacturer: "SunFounder", model: "I2C LCD1602 CN0295D (PCF8574T option)",
     revision: "Documented PCF8574T / 0x27 option · four-wire header", silkscreenModel: "1602 I2C / 0x27",
     sku: "CN0295D",

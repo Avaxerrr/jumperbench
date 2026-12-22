@@ -6,6 +6,7 @@ import { pin } from "../../database/types.js";
  * https://newhavendisplay.com/content/specs/NHD-0216K1Z-FL-YBW.pdf
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "display",
     id: "generic/hd44780-1602-parallel-logical16", manufacturer: "Generic logical interface", model: "1602 Parallel LCD (logical 16-pin)",
     revision: "5V logical16 interface · verify actual module", silkscreenModel: "1602 PARALLEL",
     datasheetUrl: "https://newhavendisplay.com/content/specs/NHD-0216K1Z-FL-YBW.pdf",

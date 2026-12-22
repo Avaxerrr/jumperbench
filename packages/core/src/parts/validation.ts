@@ -108,6 +108,8 @@ export function validatePartCatalog(): string[] {
     if (ids.has(key)) fail(key, "duplicate catalog ID");
     ids.add(key);
     if (!categories.has(item.category)) fail(key, `unknown category ${item.category}`);
+    if (item.manufacturer && !item.datasheetUrl) fail(key, "manufacturer preset needs a source");
+    if (item.datasheetUrl && !/^https?:\/\//.test(item.datasheetUrl)) fail(key, "invalid source URL");
     if (item.spec.template && !getBoardDatabaseEntry(item.spec.template)) fail(key, `missing board template ${item.spec.template}`);
     try {
       const diagram = normalizeWiringSpec({ title:key, boards:[{...item.spec,id:"part"}], wires:[] });

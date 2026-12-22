@@ -45,6 +45,7 @@ export interface BoardDatabaseEntry {
   /** Exact manufacturer-scoped revision key, e.g. "espressif/esp32-s3-devkitc-1-n16r8" */
   id: string;
   manufacturer: string;
+  catalogCategory?: import("../parts/types.js").PartCategory;
   model: string;
   revision: string;
   sku?: string;

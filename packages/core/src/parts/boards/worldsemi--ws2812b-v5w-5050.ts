@@ -6,6 +6,7 @@ import { pin } from "../../database/types.js";
  * https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "active",
     id: "worldsemi/ws2812b-v5w-5050", manufacturer: "Worldsemi", model: "WS2812B-V5/W (5050)",
     revision: "5050 · manufacturer datasheet V6.1 · top view", silkscreenModel: "WS2812B V5/W",
     sku: "WS2812B-V5/W",

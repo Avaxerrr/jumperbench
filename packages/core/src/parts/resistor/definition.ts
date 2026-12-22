@@ -6,7 +6,13 @@ import type { ComponentDefinition } from "../types.js";
 import { parseOhmsString, formatOhms } from "../propertyUtils.js";
 import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
-    mechanical: { model: "resistor", width: 6.5, depth: 2.4, height: 2.4 },
+    mechanical: board => {
+      // Approximate axial body sizes. Wattage alone does not define a package.
+      const watts = Number(board.props?.powerWatts);
+      const [width, diameter] = watts === 2 ? [15, 5] : watts === 1 ? [11, 4.5] :
+        watts === .5 ? [9, 3.3] : [6.5, 2.4];
+      return { model: "resistor", width: width!, depth: diameter!, height: diameter! };
+    },
     icon: PART_ICONS.resistor,
     kind: "resistor", label: "Resistor", category: "passive",
     renderGlyph: renderArtwork,

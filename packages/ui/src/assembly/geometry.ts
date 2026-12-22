@@ -159,6 +159,43 @@ export function partModel(p: Part) {
   body.position.y = p.lift;
   body.scale.set(p.width, p.height, p.depth);
   switch (p.model) {
+    case "brushless": {
+      // Normalized envelope includes the shaft. Copper slots are illustrative.
+      cylinder(body, black, .44, .12, 0, .06, 0);
+      cylinder(body, 0x363b48, .5, .49, 0, .365, 0);
+      cylinder(body, brass, .5, .04, 0, .63, 0);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        const x = Math.cos(a), z = Math.sin(a);
+        box(body, 0xc66a33, .21, .085, .11, .31*x, .68, .31*z).rotation.y = -a;
+        box(body, black, .26, .07, .065, .3*x, .748, .3*z).rotation.y = -a;
+      }
+      cylinder(body, black, .2, .15, 0, .735, 0);
+      cylinder(body, silver, .085, .19, 0, .905, 0);
+      break;
+    }
+    case "barrel-jack":
+      box(body, black, .85, 1, 1, .075, .5, 0);
+      cylinder(body, 0x363b48, .49, .13, -.415, .5, 0, true);
+      cylinder(body, 0x090a0d, .33, .005, -.4825, .5, 0, true);
+      cylinder(body, silver, .114, .015, -.4925, .5, 0, true);
+      break;
+    case "to220":
+      box(body, silver, 1, .48, .22, 0, .76, -.39);
+      box(body, black, 1, .63, 1, 0, .315, 0);
+      cylinder(body, black, .14, .015, 0, .82, -.27).rotation.x = Math.PI / 2;
+      break;
+    case "rotary":
+      cylinder(body, silver, .5, .34, 0, .17, 0);
+      cylinder(body, brass, .26, .23, 0, .455, 0);
+      cylinder(body, silver, .18, .43, 0, .785, 0);
+      box(body, black, .28, .015, .04, 0, .992, 0);
+      break;
+    case "trimmer":
+      box(body, 0x1766bd, 1, .85, 1, 0, .425, 0);
+      cylinder(body, brass, .22, .15, .22, .925, 0);
+      box(body, black, .35, .015, .05, .22, .992, 0);
+      break;
     case "module": case "display": case "controller": boardModel(body, p); break;
     case "resistor": case "fuse": case "diode": {
       const resistor = p.model === "resistor";

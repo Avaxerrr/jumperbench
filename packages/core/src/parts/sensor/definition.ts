@@ -6,6 +6,7 @@ export const definition: ComponentDefinition = {
     frameless: false,
     templates: [{
             templateId: "sensor-gy521",
+            searchTerms: ["robotics", "drone", "iot"],
             category: "sensor",
             label: "GY-521 (MPU-6050 IMU)",
             shortDesc: "InvenSense · 6-axis Accel + Gyro, I2C",

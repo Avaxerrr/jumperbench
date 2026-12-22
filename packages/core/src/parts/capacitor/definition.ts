@@ -8,9 +8,17 @@ import type { ComponentDefinition } from "../types.js";
 import { parseCapacitanceUf, formatCapacitance } from "../propertyUtils.js";
 import { additionalPresets } from "./presets.js";
 export const definition: ComponentDefinition = {
-    mechanical: board => board.props?.capType === "ceramic" || !board.polarized && board.props?.capType !== "electrolytic"
-      ? { model: "ceramic", width: 5, depth: 2, height: 6 }
-      : { model: "capacitor", width: 8, depth: 8, height: 12 },
+    mechanical: board => {
+      const film = board.props?.capType === "film";
+      const disc = board.props?.capType === "ceramic" || !board.polarized && board.props?.capType !== "electrolytic";
+      const size = (key: string, fallback: number) => {
+        const n = Number(board.props?.[key]);
+        return n > 0 && n <= 500 ? n : fallback;
+      };
+      return { model: film ? "box" : disc ? "ceramic" : "capacitor",
+        width: size("bodyWidthMm", film ? 10 : disc ? 5 : 8), depth: size("bodyDepthMm", film ? 4 : disc ? 2 : 8),
+        height: size("bodyHeightMm", film ? 8 : disc ? 6 : 12) };
+    },
     icon: PART_ICONS.capacitor,
     kind: "capacitor", label: "Capacitor", category: "passive",
     renderGlyph: renderArtwork,
@@ -61,6 +69,10 @@ export const definition: ComponentDefinition = {
             "Reversing an electrolytic capacitor can make it overheat, vent, or pop — double-check the minus stripe!",
         ],
         properties: [
+            ...["Width", "Depth", "Height"].map(axis => ({
+              key: `body${axis}Mm`, label: `Body ${axis.toLowerCase()}`, unit: "mm", type: "number" as const,
+              min: 0, max: 500, step: .1, defaultValue: 0, advanced: true, hint: "0 uses the package estimate. Saved 3D overrides take precedence.",
+            })),
             { key: "capacitanceUf", label: "Capacitance", unit: "µF", type: "number", min: 0.0001, max: 100000, step: 1, defaultValue: 100 },
             { key: "ratedVoltageV", label: "Rated Voltage", unit: "V", type: "number", min: 3, max: 450, step: 1, defaultValue: 25 },
             {
