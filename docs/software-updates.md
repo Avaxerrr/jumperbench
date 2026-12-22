@@ -128,29 +128,43 @@ downloads. It checks consent, rejects corrupt bytes, verifies the active version
 on restart and compares the circuit file before and after. It removes the
 temporary build and leaves the real version, tags and update feed untouched.
 
-### Verify or publish from main
+### Verify, draft or publish from main
 
-1. Merge the reviewed version, changelog and workflow into `main`. Under
-   **Actions → Release → Run workflow**, choose `main`, enter the exact version
-   without a leading `v` and choose **verify**. A push or PR cannot publish.
-2. Review the CI and CAD checks for Linux, macOS and Windows. Download the
-   candidate artifact for the selected commit. It contains `notes.md`,
-   `SHA256SUMS`, the installer tarball and the update ZIP. In the extracted
-   directory, run `sha256sum -c SHA256SUMS` or compare the files using
-   PowerShell's `Get-FileHash -Algorithm SHA256`.
-3. For an authorized public release, replace `Unreleased` in the first changelog
-   heading with the release date in `YYYY-MM-DD` format. Merge that change,
-   then run **Release** from that commit on `main` with **publish**. This run
-   rebuilds and retests the artifacts. It checks for existing tags, drafts
-   and newer stable versions, creates a draft at the tested commit and
-   verifies the three uploaded files against GitHub's reported sizes and
-   SHA-256 digests before publishing the stable release.
-4. Check the published release and exercise **Check for updates** from a
-   packaged installation. Earlier source installations require the one-time
-   switch to the launcher described above. A draft or prerelease stays outside
-   the stable update feed.
+Write the user-facing notes in the first version entry of `CHANGELOG.md`.
+Include upgrade instructions, compatibility changes and important limitations.
+Keep the heading marked `Unreleased` while preparing a draft. Merge the reviewed
+changes into `main`. In **Actions → Release → Run workflow**, choose `main`,
+enter the version without a leading `v` and select one mode.
 
-If publication stops after creating a draft, review the draft, tag and workflow
-log before retrying. The workflow refuses to replace existing tags or releases.
-GitHub Pages still deploys through CI. Publishing to the npm registry is a
-separate operation outside this workflow.
+- **verify** (default) runs the checks and saves a candidate artifact for
+  review. It leaves GitHub Releases unchanged.
+- **draft** runs the same checks, creates an unpublished release at the tested
+  commit and verifies its notes and three attachments. Documentation links
+  point to that commit so they work before the tag exists. Review the draft
+  on GitHub. It stays outside the stable update feed.
+- **publish** creates and immediately publishes a new stable release after
+  verification. It requires a dated changelog entry and refuses existing
+  drafts, releases and tags. Use it only for an authorized direct release
+  when there is no draft for that version.
+
+The workflow runs CAD checks on Linux, macOS and Windows. The candidate
+artifact contains `notes.md`, `SHA256SUMS`, the installer tarball and the
+update ZIP. Run `sha256sum -c SHA256SUMS` in the extracted directory or compare
+PowerShell's `Get-FileHash -Algorithm SHA256` output with the manifest.
+Both write modes check the sizes and SHA-256 digests reported by GitHub.
+Pushing a branch or tag does not start the release workflow.
+
+### Publish a reviewed draft
+
+Wait for explicit publication approval. Confirm the draft run passed, the
+target is still the reviewed commit on `main`, the notes match the intended
+release and all three attachments match the verified candidate. If a run
+failed or the contents changed, investigate before publishing. The workflow
+never replaces a draft automatically.
+
+Publish the approved draft from its GitHub release page. Record the actual
+publication date in the changelog on `main` in a follow-up change. Check the
+published release and exercise **Check for updates** from a packaged
+installation. Earlier source installations require the one-time switch to
+the launcher described above. GitHub Pages deploys through CI. Publishing to
+the npm registry is a separate operation outside this workflow.

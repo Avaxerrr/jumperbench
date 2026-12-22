@@ -9,11 +9,11 @@ on:
         required: true
         type: string
       mode:
-        description: "Verify only or publish a stable GitHub Release"
+        description: "Verify only, create a draft for review, or publish a new stable release"
         required: true
         type: choice
         default: verify
-        options: [verify, publish]
+        options: [verify, draft, publish]
 
 permissions:
   contents: read
@@ -62,8 +62,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
-    if: inputs.mode == 'publish' && github.ref == 'refs/heads/main'
+  release:
+    name: ${{ inputs.mode }} release
+    if: (inputs.mode == 'draft' || inputs.mode == 'publish') && github.ref == 'refs/heads/main'
     needs: [cad, package]
     runs-on: ubuntu-latest
     permissions:
@@ -79,9 +80,9 @@ jobs:
         with:
           name: candidate-${{ github.sha }}
           path: .local-artifacts/release
-      - name: Create a draft, verify uploaded digests and publish
+      - name: Create and verify the release in the selected mode
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_MODE: ${{ inputs.mode }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/release-github.mjs publish
+        run: node scripts/release-github.mjs "$RELEASE_MODE"
