@@ -9,6 +9,7 @@ import { pin } from "../../database/types.js";
 const bonds: ReadonlyArray<readonly [string, string]> = [["GND_DC","GND_LOAD_PAD"],["GND_DC","GND_BATT_PAD"],["GND_DC","USB_GND"],["GND_DC","GND_BATT_JST"],["GND_DC","GND_LOAD_JST"],["BAT_PAD","BAT_LOAD_PAD"],["BAT_PAD","BAT_JST"],["BAT_PAD","BAT_LOAD_JST"],["VIN_5V","USB_VBUS"]];
 
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "power",
     id: "adafruit/usb-lipo-charger-259-v1-2", manufacturer: "Adafruit", model: "USB LiIon/LiPoly Charger #259 v1.2", sku: "259",
     revision: "v1.2 MCP73833T-AMI/MF Eagle · 4.2V single-cell", silkscreenModel: "MCP73833 CHARGER", datasheetUrl: "https://www.adafruit.com/product/259",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },

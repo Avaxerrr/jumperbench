@@ -1,6 +1,6 @@
 {
   "name": "jumperbench",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "JumperBench — Vendor-neutral MCP Apps server, CLI, and HTML/SVG generator for interactive wiring diagrams",
   "author": {
@@ -32,10 +32,13 @@
   "files": [
     "dist",
     "firmware",
+    "cad/*.py",
+    "!cad/test_*.py",
+    "cad/requirements.txt",
     "assets"
   ],
   "bin": {
-    "jumperbench": "./dist/cli.js"
+    "jumperbench": "./dist/launcher.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -50,11 +53,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@jumperbench/core": "^0.3.0",
+    "@jumperbench/core": "^0.4.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
+    "fflate": "^0.8.4",
     "zod": "^4.6.7"
   }
 }

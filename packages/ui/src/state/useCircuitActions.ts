@@ -27,6 +27,11 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
       if (!spec) return;
       const { spec: nextSpec, boardId } = addBoardToSpec(spec, board);
       const nextPositions = { ...boardPositions };
+      // Keep auto-arranged parts where the user saw them. Re-running layout
+      // with the new part could move an existing board into its drop position.
+      for (const { board: existing, rect } of computed?.boards ?? []) {
+        nextPositions[existing.id] ??= { x: rect.x, y: rect.y };
+      }
       if (preferredPos) {
         nextPositions[boardId] = {
           x: Math.round(preferredPos.x / 10) * 10,
@@ -48,6 +53,7 @@ export function useCircuitActions({spec, computed, boardPositions, commitSpec, a
         positions: nextPositions,
         toastMsg: `Added "${board.name ?? board.kind ?? "Part"}"`,
       });
+      return boardId;
     },
     [boardPositions, commitSpec, computed, spec],
   );

@@ -6,6 +6,7 @@ import { pin } from "../../database/types.js";
  * https://a.pololu-files.com/picture/0J5237.1200.jpg?871e92934fd5c93cd85d78aee5264736
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "power",
     id: "pololu/d24v5f5-2843", manufacturer: "Pololu", model: "D24V5F5 5V Buck Regulator (#2843)", sku: "2843",
     revision: "reg16a · manufacturer bottom-view edge labels", silkscreenModel: "D24V5F5 5V", datasheetUrl: "https://www.pololu.com/product/2843",
     searchTerms: ["buck", "step down", "step-down", "stepdown", "dc dc", "dc-dc", "dcdc", "switching regulator", "5V converter"],

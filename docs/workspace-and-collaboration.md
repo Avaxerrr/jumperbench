@@ -26,6 +26,7 @@ File browsing and saving use the app-only `workspace_files` tool or the companio
 | `read_wiring_diagram` | Model + App, no new panel | Lists diagrams or reads one by `diagramId`; optional `boardIds` narrows component/wire details. Returns the revision needed to edit. |
 | `edit_wiring_diagram` | Model + App, no new panel | Applies a patch to an explicit `diagramId` and `expectedRevision`. Rejects stale writes and updates the existing canvas. Returns changes, revision and safety results, not the full circuit/library. |
 | `change_diagram_history` | Model + App, no new panel | Shared transaction undo/redo with `diagramId`, `expectedRevision`, `direction` and an idempotent `requestId`. |
+| `manage_cad_assembly` | Model + App | Inspect and edit a circuit's [3D assembly](agent-cad.md), publish previews, check fit and prepare manufacturing files. CAD has its own revision and undo history. |
 | `get_jumperbench_reference` | Model | Compact, topic-specific reference: workflow instructions, colors, or `query`-filterable components and saved `My Library` parts. Narrow queries (`≤ 5` component matches or board templates) expose effective pin IDs, including inherited defaults; component records include `pinIds`. `all` retains the complete reference. Structured keys stay present, with empty arrays for unrequested sections. |
 | `get_diagram_updates` | App-only | Returns snapshots only when a known circuit/view revision changed; no model invocation. |
 | `save_diagram_state` | App-only | Saves manual circuit edits with revision checks, plus checklist/colors/layout. Board/group moves opt into undoable layout revisions with `recordLayoutHistory`; checklist/colors/camera and legacy placement saves do not increment circuit revision. |
@@ -43,7 +44,9 @@ After upgrading an already-running installation, reconnect the MCP server to ref
 
 ## UI updates and reconnect
 
-The status strip shows the loaded UI version and a short build fingerprint. Open it to compare with the server, check for updates, reconnect, or refresh the existing view. UI checks run on opening, returning to the tab and once per minute while visible, without model calls. A rebuilt app resource has a new identity for MCP hosts that cache resources.
+For [software updates](software-updates.md#check-and-install), click the **JumperBench version** beside the GitHub link at the bottom of the right sidebar. A blue dot indicates an available release or a pending restart. The dialog includes manual and daily release checks.
+
+The status strip at the top shows the loaded UI version and a short build fingerprint. Open it to compare the viewer with the running server, reconnect or refresh the existing view. UI checks run on opening, returning to the tab and once per minute while visible, without model calls. A rebuilt app resource has a new identity for MCP hosts that cache resources.
 
 Refresh is explicit: it waits for confirmed circuit saves and blocks while source drafts remain unsaved. The live browser reloads its current URL; the MCP app fetches the packaged HTML through an app-only tool and replaces its existing document, without calling render or creating a new circuit. Host support for this document refresh still needs verification in each MCP host. Older running MCP server processes must be restarted once to expose the new app-only update tool.
 

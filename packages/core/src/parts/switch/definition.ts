@@ -5,6 +5,8 @@ import { definition as button } from "../button/definition.js";
 export const definition: ComponentDefinition = {
     icon: PART_ICONS.switch,
     kind: "switch", label: "Switch", category: "passive",
+    mechanical: board => board.catalogId === "switch-tilt" ?
+      { model: "box", width: 6, depth: 6, height: 12, accuracy: "estimated" } : undefined,
     simulation,
     power: { connections: (board, input) => simulation.continuity?.(board, input) ?? [], shortConnections: (board, input) => simulation.continuity?.(board, input) ?? [] },
     frameless: false,
@@ -16,6 +18,8 @@ export const definition: ComponentDefinition = {
     },
     templates: [
       { templateId: "switch-spst", category: "passive", label: "SPST toggle switch", shortDesc: "Two logical contacts · static open/closed model", spec: { name: "SPST switch", kind: "switch", props: { switchAction: "latching" } } },
+      { templateId: "switch-tilt", category: "sensor", label: "Ball tilt switch", shortDesc: "Two contacts · manually toggle the tilted state",
+        searchTerms: ["orientation inclination tilt sensor"], spec: { name: "Tilt switch", kind: "switch", props: { switchAction: "latching" } } },
       ...["SPDT changeover", "SPDT limit"].map((label, i) => ({ templateId: i ? "switch-limit-spdt" : "switch-spdt", category: "passive" as const, label: `${label} switch`, shortDesc: "COM/NO/NC · static changeover contacts", spec: { name: `${label} switch`, kind: "switch", pins: {
         left: [{ id: "COM", label: "COM", role: "other" as const }], right: [{ id: "NC", label: "NC", role: "other" as const }, { id: "NO", label: "NO", role: "other" as const }],
       } } })),

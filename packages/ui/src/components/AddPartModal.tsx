@@ -10,6 +10,7 @@ import type {
 } from "@jumperbench/core";
 import {
   getAllComponentTemplates,
+  getCatalogReference,
   searchComponentTemplates,
   getBoardSilhouetteOptions,
   PART_CATEGORIES,
@@ -69,7 +70,7 @@ export function AddPartModal({
       allTemplates[0]!,
   );
   const [customName, setCustomName] = useState(selected.spec.name ?? selected.label);
-  const [customValue, setCustomValue] = useState(selected.defaultValue ?? "");
+  const [customValue, setCustomValue] = useState(selected.defaultValue ?? selected.spec.value ?? "");
 
   // Custom module builder fields
   const [modName, setModName] = useState("Custom Board");
@@ -86,18 +87,20 @@ export function AddPartModal({
   const libFileRef = useRef<HTMLInputElement | null>(null);
 
   const selectTemplate = (tpl: ComponentTemplate) => {
+    if (selected.templateId === tpl.templateId) return;
     setSelected(tpl);
     setCustomName(tpl.spec.name ?? tpl.label);
     setCustomValue(tpl.defaultValue ?? tpl.spec.value ?? "");
   };
 
-  const handleAddTemplate = () => {
-    if (!filteredTemplates.some(template => template.templateId === selected.templateId)) return;
+  const handleAddTemplate = (tpl: ComponentTemplate) => {
+    if (!filteredTemplates.some(template => template.templateId === tpl.templateId)) return;
+    const current = selected.templateId === tpl.templateId;
     const spec: Omit<BoardSpec, "id"> = {
-      ...selected.spec,
-      catalogId: selected.templateId,
-      name: customName.trim() || selected.spec.name || selected.label,
-      value: customValue.trim() || selected.spec.value,
+      ...tpl.spec,
+      catalogId: tpl.templateId,
+      name: (current && customName.trim()) || tpl.spec.name || tpl.label,
+      value: (current ? customValue.trim() : tpl.defaultValue) || tpl.spec.value,
     };
     onAddPart(spec);
     onClose();
@@ -169,6 +172,7 @@ export function AddPartModal({
   const matchesPower = (spec: Omit<BoardSpec, "id">) => powerFilter === "all" || getPartPowerSupport(spec).status === powerFilter;
   const filteredTemplates = templateMatches.filter(t => matchesPower(t.spec));
   const selectedIsVisible = filteredTemplates.some(template => template.templateId === selected.templateId);
+  const selectedSource = selectedIsVisible ? getCatalogReference(selected) : undefined;
 
   const filteredLibrary = q
     ? userLibrary.filter(
@@ -195,7 +199,7 @@ export function AddPartModal({
             <div>
               <div style={{ fontWeight: 700, fontSize: "13.5px" }}>Part &amp; Board Catalog</div>
               <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
-                Insert components, reuse My Library boards, or define a custom pinout
+                Click to select a part or double-click to add it
               </div>
             </div>
           </div>
@@ -333,7 +337,12 @@ export function AddPartModal({
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "260px", overflowY: "auto" }}>
                   {visibleLibrary.map((item) => (
-                    <div key={item.id} class="jb-library-row">
+                    <div key={item.id} class="jb-library-row" title="Double-click to add"
+                      onDblClick={event => {
+                        if ((event.target as Element).closest("button")) return;
+                        onAddPart(item.spec);
+                        onClose();
+                      }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                         <div class="jb-part-icon-box">
                           <PartKindIcon kind={item.spec.kind} part={item.spec} />
@@ -343,7 +352,7 @@ export function AddPartModal({
                           <div style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
                             {item.description ?? item.spec.kind ?? "Custom board"}
                           </div>
-                          <PowerSupportBadge part={item.spec} />
+                          <span class="jb-part-origin">Custom</span><PowerSupportBadge part={item.spec} />
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
@@ -378,12 +387,15 @@ export function AddPartModal({
               <div class="jb-template-grid">
                 {filteredTemplates.map((tpl) => {
                   const active = selected.templateId === tpl.templateId;
+                  const source = getCatalogReference(tpl);
                   return (
                     <button
                       key={tpl.templateId}
                       type="button"
                       class={`jb-template-card ${active ? "jb-template-card-active" : ""}`}
+                      title="Click to select or double-click to add"
                       onClick={() => selectTemplate(tpl)}
+                      onDblClick={() => handleAddTemplate(tpl)}
                     >
                       <div class="jb-part-icon-box">
                         <PartKindIcon kind={tpl.spec.kind} part={tpl.spec} />
@@ -393,6 +405,7 @@ export function AddPartModal({
                         <div class="jb-template-description" title={tpl.shortDesc}>
                           {tpl.shortDesc}
                         </div>
+                        <span class="jb-part-origin" title={source?.datasheetUrl}>{source?.manufacturer ?? "Generic"}</span>
                         <PowerSupportBadge part={tpl.spec} />
                       </div>
                     </button>
@@ -411,7 +424,8 @@ export function AddPartModal({
                   <input
                     type="text"
                     class="jb-input"
-                    value={customName}
+                    disabled={!selectedIsVisible}
+                    value={selectedIsVisible ? customName : ""}
                     onInput={(e) => setCustomName((e.target as HTMLInputElement).value)}
                   />
                 </div>
@@ -420,7 +434,8 @@ export function AddPartModal({
                   <input
                     type="text"
                     class="jb-input"
-                    value={customValue}
+                    disabled={!selectedIsVisible}
+                    value={selectedIsVisible ? customValue : ""}
                     placeholder="e.g. 220Ω, 10kΩ, Blue, 100µF, 9V"
                     onInput={(e) => setCustomValue((e.target as HTMLInputElement).value)}
                   />
@@ -524,11 +539,14 @@ export function AddPartModal({
             ) : (
               <>
                 <span style={{ fontSize: "11px", color: "var(--jb-text-subtle)" }}>
-                  Selected: <strong style={{ color: "var(--jb-text)" }}>{selected.label}</strong>
+                  {selectedIsVisible ? <><strong style={{ color: "var(--jb-text)" }}>{selected.label}</strong>
+                    {selectedSource?.datasheetUrl.startsWith("https://") && <> · <a href={selectedSource.datasheetUrl}
+                      target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Manufacturer reference</a></>}</>
+                    : "Select a part or double-click to add"}
                 </span>
-                <button type="button" class="jb-btn jb-btn-primary" disabled={!selectedIsVisible} onClick={handleAddTemplate}>
+                <button type="button" class="jb-btn jb-btn-primary" disabled={!selectedIsVisible} onClick={() => handleAddTemplate(selected)}>
                   <IconPlus size={14} />
-                  <span>Add {customName || selected.label}</span>
+                  <span>Add {selectedIsVisible ? customName || selected.label : "Part"}</span>
                 </button>
               </>
             )}

@@ -1,6 +1,8 @@
 import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "display", width: 26, depth: 27, height: 4, lift: 5,
+        anchors: [{ id: "screen", x: 0, y: 1.35, z: 4, angle: 0, accuracy: "estimated" }] },
     icon: PART_ICONS.display,
     kind: "display", label: "Display / Screen", category: "display",
     frameless: false,

@@ -21,7 +21,8 @@ export interface PowerSupportPart {
 
 /** Electrical support describes implemented scope, never a claim of measured hardware accuracy. */
 export function getPartPowerSupport(part: PowerSupportPart): PowerSupport {
-  const starter = part.catalogId ? getAllComponentTemplates().find(item => item.templateId === part.catalogId)?.spec : undefined;
+  const preset = part.catalogId ? getAllComponentTemplates().find(item => item.templateId === part.catalogId) : undefined;
+  const starter = preset?.spec;
   const database = getBoardDatabaseEntry(part.template ?? starter?.template ?? part.catalogId);
   const inherited: Partial<BoardSpec> = { ...starter, ...database?.spec };
   const kind = part.kind ?? inherited.kind ?? "module";
@@ -29,7 +30,8 @@ export function getPartPowerSupport(part: PowerSupportPart): PowerSupport {
   const definition = getPartDefinition({ kind, template });
   const profile = part.powerProfile === null ? null : part.powerProfile ?? inherited.powerProfile;
   const scope = database?.powerSupport ?? definition?.power?.support;
-  const sources = [...new Set([...(scope?.sources ?? []), ...(database?.datasheetUrl ? [database.datasheetUrl] : [])])];
+  const sources = [...new Set([...(scope?.sources ?? []), ...(database?.datasheetUrl ? [database.datasheetUrl] : []),
+    ...(preset?.datasheetUrl ? [preset.datasheetUrl] : [])])];
   if (profile?.evidence?.source) sources.unshift(profile.evidence.source);
   const base = { sources: [...new Set(sources)], complete: false };
   if(!profile&&scope?.scope==='partial-dc'){

@@ -1,0 +1,38 @@
+name: Verify JumperBench
+description: Build the viewer, test both distribution formats and check the standalone demo
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        cache: npm
+    - name: Install and build
+      shell: bash
+      run: |
+        npm ci
+        npm run version:check
+        npm run build
+        npm run version:check -- --built
+    - name: Typecheck and run tests
+      shell: bash
+      run: |
+        npm run typecheck
+        npm test
+        node scripts/validate-parts.mjs
+        node scripts/validate-power-coverage.mjs
+        node scripts/test-mcp-protocol.mjs
+    - name: Verify the candidate package and rollback
+      shell: bash
+      run: npm run test:distribution
+    - name: Check a separately built next patch in temporary storage
+      shell: bash
+      run: npm run test:upgrade
+    - name: Check release notes and checksums
+      shell: bash
+      run: node scripts/release-github.mjs prepare
+    - name: Check the browser demo and package isolation
+      shell: bash
+      run: |
+        npm run build:demo
+        npm run check:demo

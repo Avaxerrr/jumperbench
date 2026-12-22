@@ -4,9 +4,12 @@ import type { ThemeMode } from "../presets.js";
 import type { ComponentGuide, ComponentPropsMap } from "./propertyUtils.js";
 import type { SafetyIssue, SafetyRule } from "../safety.js";
 import type { SimulationInputState, SimulatedBoardState, SimulationAlert } from "../simulate.js";
+import type { CadReference } from "../cadReference.js";
 import type { PowerProfileInput } from "../powerProfiles.js";
-export type PartCategory = "mcu" | "sensor" | "display" | "actuator" | "module" | "passive" | "active" | "power" | "connector";
+export type PartCategory = "mcu" | "sensor" | "display" | "actuator" | "module" | "passive" | "active" | "power" | "connector" | "ic";
 export interface ComponentTemplate {
+    manufacturer?: string;
+    datasheetUrl?: string;
     templateId: string;
     category: PartCategory | "board";
     label: string;
@@ -175,7 +178,21 @@ export interface PartRuntimeContext {
     boardState: SimulatedBoardState | undefined;
     sourceCurrentMa: (pinId: string) => number;
 }
+/** Illustrative mechanical envelope in millimetres, independent of SVG dimensions. */
+export interface MechanicalPreset extends CadReference {
+    model: "module" | "controller" | "display" | "resistor" | "diode" | "fuse" | "led" |
+      "capacitor" | "ceramic" | "transistor" | "button" | "header" | "box" |
+      "brushless" | "barrel-jack" | "to220" | "rotary" | "trimmer";
+    width: number;
+    depth: number;
+    height: number;
+    lift?: number;
+}
+
 export interface ComponentDefinition {
+    /** Relative to parts/ when a shared implementation differs from <kind>/definition.ts. */
+    modelSource?: string;
+    mechanical?: MechanicalPreset | ((board: NormalizedBoard) => MechanicalPreset | undefined);
     kind: BoardKind;
     label: string;
     category?: PartCategory;

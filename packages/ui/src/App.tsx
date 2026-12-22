@@ -4,6 +4,7 @@ import { rememberPart } from "./state/quickParts.js";
 import { getBoardProfile, getComponentGuide, renderDiagramSvg, resolveWireColor } from "@jumperbench/core";
 import { useConnectionSelection } from "./state/useConnectionSelection.js";
 import { useDiagramState } from "./state/useDiagramState.js";
+import { AssemblyViewer } from "./assembly/AssemblyViewer.js";
 import { TopBar } from "./components/TopBar.js";
 import { FilterTabs } from "./components/FilterTabs.js";
 import { SafetyBanner } from "./components/SafetyBanner.js";
@@ -21,14 +22,17 @@ import { BuildModeBar } from "./components/BuildModeBar.js";
 import { SheetTabBar } from "./components/SheetTabBar.js";
 import { SavedCircuitsPanel } from "./components/SavedCircuitsPanel.js";
 import { ViewerStatus } from "./components/ViewerStatus.js";
+import { useSoftwareUpdates } from "./components/SoftwareUpdates.js";
 import { ProjectFilesPanel } from "./components/ProjectFilesPanel.js";
 import { CanvasGroupModal } from "./components/CanvasGroupModal.js";
 import { IconCheck } from "./components/Icons.js";
 
 export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
+  const [assemblyOpen, setAssemblyOpen] = useState(false);
   const [focusBoardRequest, setFocusBoardRequest] = useState<{
     boardId: string;
     seq: number;
+    revealOnly?: boolean;
   } | null>(null);
   const [pendingDropPos, setPendingDropPos] = useState<Point | null>(null);
   const [infoBoardId, setInfoBoardId] = useState<string | null>(null);
@@ -146,6 +150,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     editBenchTitle,
     addPart,
     editBoard,
+    restoreGeometry,
     flipBoard,
     deleteBoard,
     deleteBoards,
@@ -173,6 +178,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
     deleteLibraryItem,
     importLibraryJson,
   } = useDiagramState({ initialSidebarOpen });
+  const updates = useSoftwareUpdates(bridge.software, checklistOpen);
 
   const connectionSelection = useConnectionSelection({ sheetId: activeSheetId, lens, computed,
     currentBoard: buildCurrentBoard ?? null, selectedBoardIds, setSelectedBoardIds: setRawSelectedBoardIds });
@@ -359,7 +365,13 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
         {sharedHistory && undoLabel && <span title={undoLabel}>Last change: {undoLabel.length > 90 ? `${undoLabel.slice(0, 90)}…` : undoLabel}</span>}
         <ViewerStatus bridge={bridge} syncStatus={syncStatus} />
       </div>
+      {assemblyOpen && <AssemblyViewer key={activeSheetId} computed={computed}
+        theme={theme} onToggleTheme={() => setTheme(t => t === "light" ? "dark" : "light")}
+        cad={activeRevision === undefined ? undefined : bridge.cad}
+        diagramId={sheetTabs.find(tab => tab.id === activeSheetId)?.sourceDiagramId ?? computed.diagram.id}
+        initialPart={inspectedBoard?.id} onClose={() => setAssemblyOpen(false)} />}
       <TopBar
+        onOpenAssembly={() => setAssemblyOpen(true)}
         savedCircuitCount={savedCircuitCount}
         onOpenSavedCircuits={bridge.listSavedCircuits ? () => setSavedCircuitsOpen(true) : undefined}
         computed={computed}
@@ -568,6 +580,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
 
         {checklistOpen && (
           <WireChecklist
+            versionButton={updates?.button}
             computed={computed}
             orderedWires={buildOrderedWires}
             wireGroups={buildGroups}
@@ -607,6 +620,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
             onClearProbes={clearSimProbes}
             onResetSimControls={resetSimControls}
             onEditBoardInline={(boardId, patch) => editBoard(boardId, patch, { silent: true })}
+            onRestoreGeometry={restoreGeometry}
             onSaveBoardToLibrary={saveNormalizedBoardToLibrary}
             onAddPin={(boardId, side, pin) => addPin(boardId, side, pin)}
             onEditPin={(boardId, pinId) => setEditingPinRef({ boardId, pinId })}
@@ -619,6 +633,7 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
           />
         )}
       </main>
+      {updates?.dialog}
 
       <SheetTabBar
         onOpenCode={() => { setCodeMounted(true); if (!codeOpen) setChecklistOpen(false); setCodeOpen((value) => !value); }}
@@ -713,7 +728,10 @@ export function App({ initialSidebarOpen }: { initialSidebarOpen?: boolean }) {
         <AddPartModal
           userLibrary={userLibrary}
           onAddPart={(boardSpec) => {
-            addPart(boardSpec, pendingDropPos ?? undefined);
+            const boardId = addPart(boardSpec, pendingDropPos ?? undefined);
+            if (boardId && !pendingDropPos) {
+              setFocusBoardRequest(prev => ({ boardId, seq: (prev?.seq ?? 0) + 1, revealOnly: true }));
+            }
             rememberPart(boardSpec, userLibrary);
             setPendingDropPos(null);
           }}

@@ -267,6 +267,7 @@
 /* Understated Sidebar Developer Attribution Footer */
 .jb-sidebar-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -277,6 +278,21 @@
   color: var(--jb-text-subtle);
   flex-shrink: 0;
 }
+
+.jb-version-button { min-height: 28px; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.jb-version-button svg { color: var(--jb-text-muted); }
+.jb-update-dot { width: 7px; height: 7px; border-radius: 50%; background: #1685ed; }
+.jb-modal.jb-software { width: min(430px, 100%); color: var(--jb-text); font-size: 13px; line-height: 1.5; }
+.jb-software .jb-modal-header { padding: 10px 12px 10px 16px; font-size: 14px; }
+.jb-software .jb-modal-body { overflow-wrap: anywhere; padding-block: 18px; }
+.jb-software .jb-modal-body > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.jb-software-controls { justify-content: space-between; align-items: center; }
+.jb-software label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }
+.jb-software input { margin: 0; accent-color: var(--jb-accent); }
+.jb-software p { margin: 0; }
+.jb-software small { display: block; font-size: 11px; color: var(--jb-text-muted); }
+.jb-software summary { cursor: pointer; color: var(--jb-accent); }
+.jb-release-notes { white-space: pre-wrap; max-height: 120px; overflow: auto; padding: 8px; background: var(--jb-surface-alt); }
 
 .jb-dev-link {
   display: inline-flex;
@@ -788,6 +804,14 @@
 .jb-catalog-modal .jb-template-card {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.jb-part-origin {
+  display: inline-block;
+  color: var(--jb-text-muted);
+  font-size: 10px;
+  font-weight: 550;
+  margin-right: 6px;
 }
 
 .jb-template-title {
@@ -1341,7 +1365,8 @@
     bottom: 0;
     width: 296px;
     max-width: 85vw;
-    z-index: 25;
+    /* Keep the mobile sidebar above the canvas recovery button. */
+    z-index: 27;
     box-shadow: var(--jb-shadow-lg);
   }
 }

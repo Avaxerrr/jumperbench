@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Fragment } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import type {
   BoardKind,
   BoardSizeMode,
@@ -33,6 +33,7 @@ import { PartInspectorPanel } from "./PartInspectorPanel.js";
 import { APP_VERSION } from "../version.js";
 
 interface WireChecklistProps {
+  versionButton?: ComponentChildren;
   computed: ComputedDiagram;
   orderedWires?: RoutedWire[];
   wireGroups?: BuildWireGroup[];
@@ -69,6 +70,7 @@ interface WireChecklistProps {
   onToggleProbeMode: () => void;
   onClearProbes: () => void;
   onResetSimControls: () => void;
+  onRestoreGeometry?: (boardId: string) => void;
   onEditBoardInline: (
     boardId: string,
     patch: {
@@ -97,6 +99,7 @@ interface WireChecklistProps {
 }
 
 export function WireChecklist({
+  versionButton,
   computed,
   orderedWires,
   wireGroups,
@@ -134,6 +137,7 @@ export function WireChecklist({
   onClearProbes,
   onResetSimControls,
   onEditBoardInline,
+  onRestoreGeometry,
   onSaveBoardToLibrary,
   onAddPin,
   onEditPin,
@@ -415,6 +419,7 @@ export function WireChecklist({
             onClearProbes={onClearProbes}
             onResetSimControls={onResetSimControls}
             onEditBoardInline={onEditBoardInline}
+            onRestoreGeometry={onRestoreGeometry}
             onSaveBoardToLibrary={onSaveBoardToLibrary}
             onAddPin={onAddPin}
             onEditPin={onEditPin}
@@ -500,9 +505,8 @@ export function WireChecklist({
         </div>
       )}
 
-      {/* Non-intrusive Developer Attribution Footer */}
       <footer class="jb-sidebar-footer">
-        <span>JumperBench v{APP_VERSION}</span>
+        {versionButton ?? <span>JumperBench v{APP_VERSION}</span>}
         <a
           href="https://github.com/Avaxerrr/jumperbench"
           target="_blank"

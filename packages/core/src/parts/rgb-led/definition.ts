@@ -2,6 +2,7 @@ import type { ComponentDefinition } from "../types.js";
 import { PART_ICONS } from "../iconCatalog.js";
 const channels=["R","G","B"], vf:Record<string,number>={R:2,G:3,B:3.2};
 export const definition:ComponentDefinition={
+    mechanical: { model: "led", width: 5, depth: 5, height: 8.5 },
   kind:"rgb-led",label:"RGB LED",category:"active",icon:PART_ICONS.led,terminals:{fixed:true},firmwareTarget:true,
   defaultPins:{left:[{id:"COM",label:"Common",role:"other"}],right:channels.map(id=>({id,label:id,role:"other"}))},
   templates:["cathode","anode"].map(common=>({templateId:`rgb-led-common-${common}`,category:"active" as const,label:`RGB LED (common ${common})`,shortDesc:"Three separate DC LED channels · logical pin order",spec:{kind:"rgb-led",name:`RGB LED (common ${common})`,props:{common}}})),

@@ -23,7 +23,7 @@ interface UseCanvasInteractionOptions {
   selectedGroupBoardIds?: string[];
   setSelectedBoardIds: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   maintainBoardSelection?: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
-  focusBoardRequest?: { boardId: string; seq: number } | null;
+  focusBoardRequest?: { boardId: string; seq: number; revealOnly?: boolean } | null;
   onSelectSingleBoard?: (boardId: string) => void;
   onClearConnections?: () => void;
   onMoveBoards: (moves: Record<string, Point>, persistNow?: boolean) => void;
@@ -360,7 +360,19 @@ export function useCanvasInteraction({
 
   // Respond to external board focus requests (e.g., clicking a board in the Parts & Wires list)
   useEffect(() => {
-    if (focusBoardRequest?.boardId) {
+    if (focusBoardRequest?.revealOnly) {
+      const target = computed.boards.find(b => b.board.id === focusBoardRequest.boardId);
+      if (!target) return;
+      const { visW, visH } = getViewportMetrics();
+      const { x, y, width, height } = target.rect;
+      // Toolbar placement appends to the right. Pan only as far as necessary
+      // to reveal the part, preserving the user's zoom and visible neighbors.
+      const reveal = (start: number, size: number, offset: number, viewport: number) => {
+        const min = 64 - start * zoom, max = viewport - 64 - (start + size) * zoom;
+        return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, offset));
+      };
+      setPan({ x: reveal(x, width, pan.x, visW), y: reveal(y, height, pan.y, visH) });
+    } else if (focusBoardRequest?.boardId) {
       focusBoard(focusBoardRequest.boardId);
     }
   }, [focusBoardRequest?.seq]);

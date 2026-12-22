@@ -89,7 +89,7 @@ describe("Manufacturer Board Database & Catalog Integrity", () => {
       expect(seenTemplateIds.has(tpl.templateId)).toBe(false);
       seenTemplateIds.add(tpl.templateId);
 
-      // Every built-in template must strictly adhere to the 9-category PartCategory standard
+      // Every built-in template must use a registered category.
       expect(
         VALID_CATEGORY_IDS.has(tpl.category),
         `Template "${tpl.templateId}" has non-canonical category "${tpl.category}"`,

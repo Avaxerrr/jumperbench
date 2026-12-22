@@ -16,6 +16,13 @@ Edits stay in the visitor's browser when storage is available. **Open fresh copy
 
 The demo models wiring and simplified DC behavior. It does not execute ESP32 firmware, produce sensor readings, render live OLED content or simulate servo movement. AI collaboration, linked project folders and physical-board operations require the local app/MCP setup.
 
+## Try the 3D layout
+
+In a demo built from this checkout, open **3D** to arrange parts, measure
+distances and check enclosure clearance. See the [perfboard guide](perfboard-3d.md)
+for camera controls and GLB export to Blender. The layout is saved in this
+browser. [Shared CAD and printable solids](agent-cad.md) require the local server.
+
 ## Run and build
 
 ```bash

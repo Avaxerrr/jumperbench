@@ -24,7 +24,8 @@ export function renderPhysicalComponent(pb: PositionedBoard, theme: ThemeMode): 
         const ids = transistor ? ["E", "B", "C"] : regulator ? ["GND", "OUT", "IN"] : ["G", "D", "S"];
         const bottom = cy + 12;
         let body: string;
-        if (transistor)
+        const to92 = transistor && board.props?.package !== "TO-220";
+        if (to92)
             body = `<path d="M ${cx - 21} ${bottom} V ${cy - 12} Q ${cx - 21} ${cy - 28} ${cx} ${cy - 28} Q ${cx + 21} ${cy - 28} ${cx + 21} ${cy - 12} V ${bottom} Z" fill="url(#jb-ic-pkg)" stroke="#94A3B8" stroke-width="1.3" />` +
                 `<path d="M ${cx - 17} ${cy - 11} H ${cx + 17}" stroke="#64748B" />` +
                 `<text x="${cx}" y="${cy + 3}" fill="#E2E8F0" font-size="7.5" text-anchor="middle">${escapeXml((board.value ?? "NPN").slice(0, 9))}</text>`;
@@ -33,9 +34,9 @@ export function renderPhysicalComponent(pb: PositionedBoard, theme: ThemeMode): 
                 (regulator ? `<path d="M ${cx - 20} ${cy - 33} H ${cx + 20}" stroke="#FFFFFF" />` : `<circle cx="${cx}" cy="${cy - 25}" r="5" fill="#0F172A" stroke="#64748B" />`) +
                 `<rect x="${cx - (regulator ? 36 : 24)}" y="${cy - 17}" width="${regulator ? 72 : 48}" height="29" rx="3" fill="url(#jb-ic-pkg)" stroke="#94A3B8" stroke-width="1.3" />` +
                 `<path d="M ${cx - 20} ${cy - 13} H ${cx + 20}" stroke="#FFFFFF" opacity="0.25" />` +
-                `<text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="#E2E8F0" font-size="7.5">${regulator ? "LDO" : escapeXml((board.value ?? "MOSFET").slice(0, 9))}</text>` +
-                `<text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="#94A3B8" font-size="6.5">${regulator ? escapeXml(board.voltage?.raw ?? "REG") : "MOSFET"}</text>`;
-        return `<g data-physical-package="${transistor ? "to92" : regulator ? "sot223" : "to220"}">${legs(ids, bottom)}${body}</g>${caption}`;
+                `<text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="#E2E8F0" font-size="7.5">${regulator ? "LDO" : escapeXml((board.value ?? (transistor ? "BJT" : "MOSFET")).slice(0, 9))}</text>` +
+                `<text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="#94A3B8" font-size="6.5">${regulator ? escapeXml(board.voltage?.raw ?? "REG") : transistor ? "BJT" : "MOSFET"}</text>`;
+        return `<g data-physical-package="${to92 ? "to92" : regulator ? "sot223" : "to220"}">${legs(ids, bottom)}${body}</g>${caption}`;
     }
     if (board.kind === "capacitor" && board.polarized) {
         const neg = pins.find((p) => p.pin.id.toUpperCase() === "NEG");
@@ -61,7 +62,7 @@ export function renderPhysicalComponent(pb: PositionedBoard, theme: ThemeMode): 
             `<path d="M ${cx - 18} ${cy - 14} V ${cy + 17}" stroke="#FFFFFF" opacity="0.22" stroke-width="2" /></g>${caption}`;
     }
     if (board.kind === "potentiometer") {
-        const trimmer = /trimm|3296|3362/i.test(`${board.name} ${board.value}`);
+        const trimmer = board.props?.package === "trimmer" || (!board.props?.package && /trimm|3296|3362/i.test(`${board.name} ${board.value}`));
         const radiusX = pb.terminalLayout === "three-lead" ? Math.max(31, (Math.max(...pins.map((p) => p.x)) - Math.min(...pins.map((p) => p.x))) / 2 + 10) : 31;
         const body = trimmer ? `<rect x="${cx - radiusX}" y="${cy - 23}" width="${radiusX * 2}" height="46" rx="4" fill="url(#jb-cap-blue)" stroke="#60A5FA" />` :
             `<rect x="${cx - radiusX - 5}" y="${cy - 7}" width="${radiusX * 2 + 10}" height="16" rx="3" fill="url(#jb-metal-v)" stroke="#64748B" />` +
@@ -82,7 +83,7 @@ export function renderPhysicalComponent(pb: PositionedBoard, theme: ThemeMode): 
             `<path d="M ${cx - 31} ${cy - 18} H ${cx + 31} V ${cy + 24} H ${cx - 31} Z" fill="none" stroke="#F8FAFC" stroke-width="2" />` +
             `<rect x="${cx - 34}" y="${cy + 19}" width="68" height="9" rx="2" fill="#E9B349" opacity="0.8" />` +
             `<rect x="${cx - 25}" y="${cy - 7}" width="50" height="23" rx="1" fill="#F8FAFC" />` +
-            `<text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#334155" font-size="8" font-weight="700">LiPo 3.7V</text>` +
+            `<text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#334155" font-size="8" font-weight="700">LiPo ${board.voltage?.min ?? 3.7}V</text>` +
             `<text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="#64748B" font-size="6.5">RECHARGEABLE</text></g>${caption}`;
     }
     return null;

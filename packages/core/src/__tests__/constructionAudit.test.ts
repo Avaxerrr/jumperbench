@@ -113,9 +113,9 @@ describe("independent construction behavior audit", () => {
     expect(traceElectricalNet(d, "j.A1", { throughPassives: false }).pinRefs.has("j.B1")).toBe(mated);
   });
 
-  it.each(["cathode", "anode"])("conducts the selected RGB junction for common %s without energizing the others", common => {
+  it.each(["rgb-led", "rgb-led-4pin"].flatMap(kind => ["cathode", "anode"].map(common => ({ kind, common }))))("conducts the selected $kind junction for common $common without energizing the others", ({ kind, common }) => {
     const d = normalizeWiringSpec({ title: "One RGB channel", boards: [
-      { id: "s", kind: "battery", voltage: "5V" }, { id: "led", ...preset(`rgb-led-common-${common}`) },
+      { id: "s", kind: "battery", voltage: "5V" }, { id: "led", ...preset(`${kind}-common-${common}`) },
       { id: "r", kind: "resistor", props: { resistanceOhms: 330 } },
     ], wires: common === "cathode" ? [
       { from: "s.POS", to: "r.A" }, { from: "r.B", to: "led.R" }, { from: "led.COM", to: "s.NEG" },

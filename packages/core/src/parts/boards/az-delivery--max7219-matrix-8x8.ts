@@ -10,6 +10,7 @@ import { pin } from "../../database/types.js";
  */
 const bonds: ReadonlyArray<readonly [string, string]> = [["VCC","VCC_OUT"],["GND","GND_OUT"],["CS","CS_OUT"],["CLK","CLK_OUT"]];
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "display",
     id: "az-delivery/max7219-matrix-8x8", manufacturer: "AZ-Delivery", model: "MAX7219 8×8 Red Matrix Module (10-contact)", sku: "64er-led-matrix-display (product handle)",
     revision: "Manufacturer 2020 pinout · 50×32mm pictured module", silkscreenModel: "MAX7219", datasheetUrl: "https://www.az-delivery.de/en/products/64er-led-matrix-display",
     definition: { controller: false, terminals: { fixed: true }, controls: { gpio: false }, trace: () => bonds, power: { connections: () => bonds } },

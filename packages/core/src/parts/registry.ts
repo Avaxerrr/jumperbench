@@ -58,20 +58,37 @@ export function getAllComponentTemplates(): ComponentTemplate[] {
     for (const entry of listBoardDatabaseEntries()) {
         if (represented.has(entry.id))
             continue;
-        items.push({ templateId: entry.id, category: definitions.get(entry.spec.kind ?? "module")?.category ?? "module",
+        const category = definitions.get(entry.spec.kind ?? "module")?.category ?? "module";
+        items.push({ templateId: entry.id, category: entry.catalogCategory ??
+            (category === "module" && entry.spec.visual === "ic-package" ? "ic" : category),
             label: entry.spec.name ?? entry.model, shortDesc: `${entry.manufacturer} · ${entry.spec.subtitle ?? entry.model}`,
             spec: { ...entry.spec, template: entry.id } });
     }
     return items;
 }
+/** Reference identity is separate from power coverage and dimensional accuracy. */
+export function getCatalogReference(item: ComponentTemplate) {
+    const db = getBoardDatabaseEntry(item.spec.template);
+    const manufacturer = item.manufacturer ?? db?.manufacturer;
+    const datasheetUrl = item.datasheetUrl ?? db?.datasheetUrl;
+    return manufacturer && !/^generic\b/i.test(manufacturer) && datasheetUrl
+      ? { manufacturer, datasheetUrl } : undefined;
+}
 export function getPartSearchText(item: ComponentTemplate): string {
     const db = getBoardDatabaseEntry(item.spec.template);
-    return [item.templateId, item.category, item.label, item.shortDesc, item.spec.kind, item.spec.value,
+    return [item.templateId, item.category, item.label, item.shortDesc, item.spec.kind, item.spec.value, item.manufacturer,
+        item.category === "ic" && "integrated circuit chip", getCatalogReference(item) ? "manufacturer" : "generic",
         item.spec.template, item.spec.subtitle, db?.manufacturer, db?.model, db?.revision, db?.sku,...(db?.searchTerms??[]),...(item.searchTerms??[])].filter(Boolean).join(" ").toLowerCase();
+}
+export function matchesPartSearch(text: string, terms: readonly string[], category?: string): boolean {
+    return terms.every(term => category && (term === "ic" || term === "ics") ? category === "ic" : text.includes(term));
 }
 export function searchComponentTemplates(query = ""): ComponentTemplate[] {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return getAllComponentTemplates().filter(item => terms.every(term => getPartSearchText(item).includes(term)));
+    return getAllComponentTemplates().filter(item => {
+        if (!terms.length) return true;
+        return matchesPartSearch(getPartSearchText(item), terms, item.category);
+    });
 }
 export function getPartDefinition(board: Pick<NormalizedBoard, "kind" | "template">): ComponentDefinition | undefined {
     const base = definitions.get(board.kind);
@@ -117,7 +134,7 @@ export function getPartCapabilities(board: Pick<NormalizedBoard, "kind" | "templ
     const def = getPartDefinition(board);
     const database = getBoardDatabaseEntry(board.template);
     const profile = (board as Partial<NormalizedBoard>).powerProfile;
-    return { wiring: true, artwork: Boolean(def?.renderGlyph || database?.spec.visual),
+    return { wiring: true, artwork: Boolean(def?.renderGlyph || def?.renderInlineGlyph || database?.spec.visual),
         properties: Boolean(def?.guide?.properties.length), trace: def?.trace || def?.bonds ? "internal" : "wires-only",
         simulation: profile ? profile.kind === "reference" ? "reference" : "profile-dc" : getPartSimulation(board) ? "model" : def?.sharedSimulation ? "shared-model" : typeof database?.electrical?.typicalMa === "number" ? "supply-load" : "unsupported",
         ...(profile ? { powerProfile: { kind: profile.kind, basis: profile.evidence?.basis ?? "configured", ...(profile.kind === "load" || profile.kind === "system" ? { selectedMode: profile.selectedMode } : {}) } } : {}),

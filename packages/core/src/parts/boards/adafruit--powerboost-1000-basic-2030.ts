@@ -9,6 +9,7 @@ import { pin } from "../../database/types.js";
 const bonds: ReadonlyArray<readonly [string, string]> = [["GND","GND_JP1_5"],["GND","GND_JST"],["GND","GND_IN_TERM"],["GND","GND_OUT_TERM"],["GND","USB_GND"],["BAT","BAT_JST"],["BAT","BAT_IN_TERM"],["VOUT","VOUT_TERM"],["VOUT","USB_VBUS"]];
 
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "power",
     id: "adafruit/powerboost-1000-basic-2030", manufacturer: "Adafruit", model: "PowerBoost 1000 Basic (#2030)", sku: "2030",
     revision: "TPS61030 Basic Eagle · connector pad reference", silkscreenModel: "POWERBOOST 1000", datasheetUrl: "https://www.adafruit.com/product/2030",
     searchTerms: ["boost", "step up", "step-up", "stepup", "dc dc", "dc-dc", "dcdc", "5.2V converter", "battery converter"],

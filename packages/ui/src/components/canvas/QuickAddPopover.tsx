@@ -4,6 +4,7 @@ import {
   getAllComponentTemplates,
   getPartCategoryLabel,
   getPartSearchText,
+  matchesPartSearch,
   resolvePartCategory,
 } from "@jumperbench/core";
 import {
@@ -22,6 +23,7 @@ interface QuickAddItem {
   sublabel: string;
   kind: string;
   searchText: string;
+  category?: string;
   isLibrary?: boolean;
   spec: Omit<BoardSpec, "id">;
 }
@@ -90,7 +92,7 @@ export function QuickAddPopover({
       items.push({
         key: `cmp:${tpl.templateId}`,
         label: tpl.label, sublabel: category, kind: tpl.spec.kind ?? "custom",
-        searchText: getPartSearchText(tpl), spec: { ...tpl.spec, catalogId: tpl.templateId },
+        searchText: getPartSearchText(tpl), category: tpl.category, spec: { ...tpl.spec, catalogId: tpl.templateId },
       });
     }
 
@@ -114,7 +116,7 @@ export function QuickAddPopover({
 
     const tokens = q.split(/\s+/).filter(Boolean);
     const matches = allItems.filter((item) =>
-      tokens.every((t) => item.searchText.includes(t)),
+      matchesPartSearch(item.searchText, tokens, item.category),
     );
     // Prioritize prefix matches on label
     matches.sort((a, b) => {

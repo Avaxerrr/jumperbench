@@ -8,9 +8,21 @@ records maintained in this repository.
 
 | Guide | What it covers |
 | --- | --- |
+| [Install and update JumperBench](software-updates.md) | Managed npm installations, release checks, rollback and local development. |
 | [Browser demo](browser-demo.md) | Greenhouse playground, available tools, browser persistence and automatic GitHub Pages updates. |
 | [ESP32 catalog](esp32-catalog.md) | Exact carrier revisions, verified sources, pin restrictions and simulation limits. |
+| [Component catalog](component-catalog.md) | Search by use, category or manufacturer, and check model coverage. |
+| [Motors and power distribution](motors-power.md) | Brushless windings, LiPo packs, BECs, power distribution, MB102 and bridge rectifiers. |
+| [Flight electronics](flight-parts.md) | Generic and manufacturer-specific controllers, ESCs, contact order and harness caveats. |
+| [Starter-kit essentials](kit-essentials.md) | Barrel inputs, tactile and tilt switches, four-lead RGB LEDs, optical parts, diodes and package settings. |
+| [ICs and LED displays](kit-ics.md) | TI pinouts and supply models, Kingbright seven-segment displays and LED bar graphs. |
+| [DIP switches, speakers and crystals](kit-passives.md) | Contact pairs, load assumptions and body estimates. |
 | [Component appearance](component-appearance.md) | Photo/source coverage, board colors, package overviews and visual accuracy limits. |
+| [Agent CAD](agent-cad.md) | Mechanical assemblies, STEP references, parametric parts, fit checks and manufacturing files. |
+| [Component references](cad-references.md) | Identify hardware, compare dimensions and reuse STEP or photo references. |
+| [Mechanical modeling](cad-modeling.md) | Shape parts, add closures, check access and exchange meshes with Blender. |
+| [Print review](cad-manufacturing.md) | Check orientation, inspect layers and run local PrusaSlicer. |
+| [3D perfboard](perfboard-3d.md) | Arrange components, measure the assembly, check enclosure clearance and export to Blender. |
 | [Canvas controls](canvas-controls.md) | Shortcuts, mouse gestures, component search, cutting, keyboard focus and Build controls. |
 | [Electrical power profiles](electrical-power-profiles.md) | Custom/stock supply-load profiles, DC model assumptions, converter accounting, provenance and validation limits. |
 | [Executable behavior programs](behavior-programs.md) | Timed GPIO, reads, control flow, operating modes and typed device commands. |

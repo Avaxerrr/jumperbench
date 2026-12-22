@@ -50,16 +50,18 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
       });
       if (stopped || signal.aborted) throw new Error("MCP bridge stopped");
       if (!hostConnected) throw new Error("MCP host is not connected. Try reconnecting.");
-      return app.callServerTool({ name, arguments: args }) as Promise<Reply>;
+      const options = name === "manage_cad_assembly" && (args.action === "workflow" || args.action === "preview")
+        ? { timeout: args.action === "workflow" ? 420000 : 120000 } : undefined;
+      return app.callServerTool({ name, arguments: args }, name === "manage_software_update" ? { timeout: 180000 } : options) as Promise<Reply>;
     })();
     if (!name.startsWith("get_") && name !== "list_saved_circuits") return request;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { return await Promise.race([request, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Server request timed out. Try reconnecting.")), 10000); })]); }
     finally { clearTimeout(timer); }
   };
-  const http = async (url: string, body?: unknown) => {
+  const http = async (url: string, body?: unknown, timeout = 10000) => {
     const response = await fetch(url, body === undefined ? { cache: "no-store", signal: AbortSignal.timeout(10000) } : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -97,11 +99,22 @@ export function createSharedBridge(mode: "live-server" | "mcp-app", local: Local
   const sync = new SharedSync(transport, { get: (id) => draftStore().get(id), set: (id, pending) => draftStore().set(id, pending) });
   return {
     mode,
+    async cad(diagramId, request) {
+      const args = { diagramId, ...request };
+      const result = app ? dataOf(await call("manage_cad_assembly", { ...args, detail: "full" }))
+        : await http("/api/cad", args, request.action === "workflow" ? 420000 : request.action === "preview" ? 120000 : 15000);
+      if (result.error) throw new Error(result.error);
+      return result;
+    },
     async deviceFirmware(request) {
       return app ? dataOf(await call("device_firmware", { ...request })) as unknown as import("@jumperbench/core").FirmwareReply : http("/api/firmware", request);
     },
     async viewerRelease() {
       return app ? dataOf(await call("get_viewer_release", {})) as unknown as import("./types.js").ViewerRelease : http("/api/viewer");
+    },
+    async software(request) {
+      return app ? dataOf(await call("manage_software_update", { request })) as unknown as import("@jumperbench/core").SoftwareStatus
+        : http("/api/software", request, 180000);
     },
     async reconnect() { if (app && !hostConnected && retryConnection) await retryConnection(); else await sync.refresh(); },
     async refreshViewer() {

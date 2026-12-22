@@ -15,9 +15,10 @@ export const PART_CATEGORIES: ReadonlyArray<PartCategoryMeta> = [
     { id: "actuator", icon: PART_ICONS.actuator, label: "Actuators", description: "Motor drivers, relays, servos, motors, buzzers & solenoids" },
     { id: "module", icon: PART_ICONS.module, label: "Modules", description: "Comms (LoRa/CAN/RS485), storage (SD), RTC, level shifters & helper breakouts" },
     { id: "passive", icon: PART_ICONS.resistor, label: "Passives", description: "Resistors, capacitors, inductors, potentiometers, buttons & switches" },
-    { id: "active", icon: PART_ICONS.transistor, label: "Active", description: "LEDs, diodes, transistors, MOSFETs, optocouplers & discrete ICs" },
+    { id: "active", icon: PART_ICONS.transistor, label: "Active", description: "LEDs, diodes, transistors, MOSFETs & optocouplers" },
+    { id: "ic", icon: PART_ICONS.mcu, label: "ICs", description: "Integrated circuits, timers, amplifiers, logic & drivers" },
     { id: "power", icon: PART_ICONS.psu, label: "Power", description: "Batteries, solar/MPPT chargers, bench PSUs, regulators & power rails" },
-    { id: "connector", icon: PART_ICONS.connector, label: "Connectors", description: "Headers, JST, Qwiic, XT60, USB-C breakouts & screw terminals" },
+    { id: "connector", icon: PART_ICONS.connector, label: "Connectors", description: "Headers, DC barrel jacks, breadboards & screw terminals" },
 ];
 const PART_CATEGORY_BY_ID = new Map<PartCategory, PartCategoryMeta>(PART_CATEGORIES.map((c) => [c.id, c]));
 export function getPartCategoryLabel(category: PartCategory): string {

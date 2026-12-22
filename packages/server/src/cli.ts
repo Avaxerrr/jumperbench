@@ -56,6 +56,9 @@ Usage:
     --watch                               Reload diagram live whenever spec.json changes
 
   jumperbench validate <spec.json>             Validate schema and run safety guardrails
+  jumperbench update [--check] [--yes]         Check releases or stage a confirmed update
+  jumperbench rollback [--yes]                 Select the previous installation for next start
+  jumperbench doctor                           Check installation and version selection
 `);
 }
 
@@ -244,6 +247,11 @@ async function main(): Promise<void> {
   }
 
   switch (command) {
+    case "doctor":
+    case "update":
+    case "rollback":
+      await (await import("./updateCommands.js")).updateCommand(command, rest);
+      break;
     case "mcp":
       await runMcpCommand(rest);
       break;

@@ -4,6 +4,8 @@ import { renderArtwork } from "./artwork.js";
 import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: board => board.props?.package === "TO-220" ? { model: "to220", width: 10.2, depth: 4.6, height: 16 } :
+      { model: "transistor", width: 5, depth: 4, height: 6 },
     icon: board => PART_ICONS[String(board.props?.polarity ?? "NPN").toUpperCase() === "PNP" ? "transistor-pnp" : "transistor"],
     kind: "transistor", label: "Transistor (BJT)", category: "active",
     renderGlyph: renderArtwork,
@@ -11,6 +13,8 @@ export const definition: ComponentDefinition = {
             const order = ["E", "B", "C"];
             if (board.pins.length !== 3 || !order.every(id => board.pins.some(p => p.id === id)))
                 return null;
+            const pinout = String(board.props?.pinout ?? "").split("-");
+            if (pinout.length === 3 && order.every(id => pinout.includes(id))) return pinout;
             if (board.pins.every(p => p.side === "bottom"))
                 return board.pinsBySide.bottom.map(p => p.id);
             return board.pins.find(p => p.id === "B")?.side === "right" ? [...order].reverse() : order;
@@ -66,6 +70,9 @@ export const definition: ComponentDefinition = {
             "Never drive a BJT Base directly from a GPIO pin without a base resistor (it behaves like a diode to GND).",
         ],
         properties: [
+            { key: "package", label: "Body package", type: "select", defaultValue: "TO-92",
+              hint: "Verify pin order separately against the exact device.",
+              options: ["TO-92", "TO-220"].map(value => ({ label: value, value })) },
             {
                 key: "polarity",
                 label: "Polarity",
@@ -85,6 +92,9 @@ export const definition: ComponentDefinition = {
                     { value: "E-B-C", label: "E-B-C (2N2222 / 2N3904)" },
                     { value: "C-B-E", label: "C-B-E (BC547 / BC548)" },
                     { value: "E-C-B", label: "E-C-B (2SC1815)" },
+                    { value: "B-C-E", label: "B-C-E" },
+                    { value: "B-E-C", label: "B-E-C" },
+                    { value: "C-E-B", label: "C-E-B" },
                 ],
                 defaultValue: "E-B-C",
             },

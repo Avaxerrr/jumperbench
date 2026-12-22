@@ -1,6 +1,6 @@
 # Component catalog coverage
 
-This is an **implementation checklist**, reviewed on December 10, 2026.
+This is an **implementation checklist** for the local v0.4.0 release batch.
 Checked items describe implemented catalog coverage in the expansion checkout;
 unchecked items are research or implementation work. These statuses do not claim
 that a prepared change has been published or loaded into an existing installation.
@@ -9,10 +9,23 @@ memory option, clone, breakout or component sold under a similar name.
 
 ## Implemented coverage
 
-The prepared catalog contains **184 selectable entries** across **33 component
-families**, including **127 board/module profiles**. These counts describe different
-things: value presets share families, and a manufacturer profile can also supply a
-historical palette entry. This is a local implementation, not a published release.
+The prepared catalog contains **252 selectable entries** across **51 component
+families**, including **131 board/module profiles**. Value presets share families.
+A manufacturer profile can also supply a historical palette entry.
+
+Search **Add Part** or **Quick Add** for `drone`, `FPV`, `robotics`, `IoT`, a
+part number or a motor size and winding. A manufacturer name identifies a linked
+reference. **Generic** denotes a configurable layout or example. **Custom** marks
+items saved to My Library. Check [power coverage](catalog-power-coverage.md) and
+the 3D dimension source separately.
+
+| Catalog tabs | Added parts and references |
+| --- | --- |
+| Actuators, MCUs, Modules | [Brushless motors](motors-power.md), [flight controllers and ESCs](flight-parts.md). Search for `drone` across tabs. |
+| Power | [LiPo packs, BEC, power distribution and MB102](motors-power.md), [LM7805 and LM7812](kit-ics.md) |
+| Connectors, Active, Sensors | [Barrel inputs, four-lead RGB LEDs, 1N4148, optical parts and tilt switches](kit-essentials.md), [bridge rectifier](motors-power.md) |
+| Passives, Actuators | [Tactile switches and trimmers](kit-essentials.md), [DIP switches, crystal and speaker](kit-passives.md) |
+| ICs, Displays | [Timers, amplifiers, comparator, driver, logic, seven-segment displays and LED bar](kit-ics.md) |
 
 Coverage includes the selected ESP32/ESP8266, Pico, STM32, XIAO, Arduino, Teensy and
 Linux SBC/carrier profiles; GNSS and environmental/measurement sensors; displays,
@@ -20,7 +33,9 @@ storage, buses, radios, motor drivers, power and protection references; and gene
 input, passive and construction models. Exact assemblies and bare ICs remain
 separate entries. Source links and model restrictions are recorded with each part.
 
-Validation passed **1,308 tests across 97 files**, workspace typechecks, catalog
+## Earlier expansion checks
+
+The December 10 review of 184 entries passed **1,308 tests across 97 files**, workspace typechecks, catalog
 validation, production/demo builds and demo isolation/version checks. Native
 browser checks exercised 37 representative Add Part flows, 15 integration checks
 and seven targeted breadboard checks, including both themes, custom sizing,
@@ -46,7 +61,7 @@ Keyestudio motor leads provide the documented wiring alternative. The owner
 identified the earlier “ICP” shorthand as ICM-42688-P; its exact LGA-14 reference
 is now included.
 
-The [appearance review](component-appearance.md) classifies all 127 manufacturer
+The earlier [appearance review](component-appearance.md) classifies the original 127 manufacturer
 records, records 78 source-linked approximate colors and selects 37 neutral
 package/assembly references. Appearance checks and
 their remaining source gaps are separate from electrical validation.

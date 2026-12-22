@@ -1,6 +1,6 @@
 {
   "name": "jumperbench-workspace",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "JumperBench — Universal, vendor-neutral interactive wiring diagram tool & MCP App for AI agents",
   "author": {
@@ -22,6 +22,7 @@
   "scripts": {
     "firmware:build": "node firmware/build-stock.mjs",
     "release:prepare": "node scripts/release-version.mjs",
+    "release:pack": "npm run version:check -- --built && node scripts/pack-release.mjs",
     "version:check": "node scripts/release-version.mjs --check",
     "build": "npm run build -w @jumperbench/core && npm run build -w @jumperbench/ui && npm run build -w jumperbench",
     "build:core": "npm run build -w @jumperbench/core",
@@ -36,6 +37,10 @@
     "test:mcp": "npm run build && node scripts/test-mcp-protocol.mjs",
     "test:components": "npm run build:core && node scripts/test-component-stress.mjs",
     "test:tokens": "npm run build && node scripts/benchmark-mcp-tokens.mjs",
+    "test:cad-tokens": "npm run build && node scripts/benchmark-cad-tokens.mjs",
+    "test:distribution": "npm run release:pack && node scripts/test-packaged-updates.mjs",
+    "test:upgrade": "node scripts/test-next-release.mjs",
+    "test:release": "vitest run scripts/__tests__/release",
     "test:acceptance": "npm run build && node scripts/test-complex-circuits.mjs && node scripts/test-reference-circuits.mjs && node scripts/test-reference-parity.mjs",
     "validate:parts": "npm run build:core && node scripts/validate-parts.mjs"
   },

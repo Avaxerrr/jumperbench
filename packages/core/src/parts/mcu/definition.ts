@@ -1,12 +1,14 @@
 import { PART_ICONS } from "../iconCatalog.js";
 import type { ComponentDefinition } from "../types.js";
 export const definition: ComponentDefinition = {
+    mechanical: { model: "controller", width: 25, depth: 45, height: 6, lift: 3 },
     icon: PART_ICONS.mcu,
     kind: "mcu", label: "MCU / Dev Board", category: "mcu",
     sharedSimulation: true,
     frameless: false,
     templates: [{
             templateId: "mcu-esp32-s3",
+            searchTerms: ["iot", "robotics"],
             category: "mcu",
             label: "ESP32-S3-DevKitC-1 (N16R8)",
             shortDesc: "Espressif · 44-pin, 16MB/8MB PSRAM, Dual Micro-USB",
@@ -37,6 +39,7 @@ export const definition: ComponentDefinition = {
         },
         {
             templateId: "mcu-esp32",
+            searchTerms: ["iot", "robotics"],
             category: "mcu",
             label: "ESP32 DevKit V1 (30-Pin)",
             shortDesc: "Espressif / DOIT · WROOM-32, 3.3V Wi-Fi/BT",
@@ -77,6 +80,7 @@ export const definition: ComponentDefinition = {
         },
         {
             templateId: "mcu-esp32-c3-supermini",
+            searchTerms: ["iot", "robotics"],
             category: "mcu",
             label: "ESP32-C3 SuperMini",
             shortDesc: "Espressif · 16-pin compact USB-C RISC-V",

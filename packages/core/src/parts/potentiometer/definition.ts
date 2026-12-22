@@ -5,6 +5,8 @@ import type { ComponentPropsMap } from "../propertyUtils.js";
 import type { ComponentDefinition } from "../types.js";
 import { parseOhmsString, formatOhms } from "../propertyUtils.js";
 export const definition: ComponentDefinition = {
+    mechanical: board => board.props?.package === "trimmer" || (!board.props?.package && /trimm|3296|3362/i.test(`${board.name} ${board.value}`))
+      ? { model: "trimmer", width: 10, depth: 5, height: 11 } : { model: "rotary", width: 16, depth: 16, height: 26 },
     icon: PART_ICONS.potentiometer,
     kind: "potentiometer", label: "Potentiometer", category: "passive",
     renderGlyph: renderArtwork,
@@ -44,6 +46,10 @@ export const definition: ComponentDefinition = {
                     ],
                 },
             },
+        }, {
+            templateId: "trimmer-10k", category: "passive", label: "Trimmer potentiometer (10kΩ)",
+            shortDesc: "Adjustable preset · verify wiper and end terminals", defaultValue: "10kΩ",
+            spec: { kind: "potentiometer", name: "Trimmer", value: "10kΩ", props: { package: "trimmer" } },
         }],
     guide: {
         kind: "potentiometer",
@@ -67,6 +73,8 @@ export const definition: ComponentDefinition = {
             "Always power the potentiometer from 3.3V (not 5V) when feeding an ESP32 or Raspberry Pi Pico ADC.",
         ],
         properties: [
+            { key: "package", label: "Body package", type: "select", defaultValue: "rotary",
+              options: [{ label: "Rotary", value: "rotary" }, { label: "Trimmer", value: "trimmer" }] },
             { key: "resistanceOhms", label: "Total Resistance", unit: "Ω", type: "number", min: 100, max: 1000000, step: 1000, defaultValue: 10000 },
             {
                 key: "taper",

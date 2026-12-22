@@ -14,6 +14,37 @@ document.body.append(root);
 afterEach(() => render(null, root));
 beforeAll(() => { registerPartPackage(moduleExample); registerPartPackage(workflowExample); });
 
+it("selects on click and double-clicks the correct preset once, keeping a custom name", () => {
+  const add = vi.fn(), close = vi.fn();
+  act(() => render(<AddPartModal userLibrary={[]} onAddPart={add} onSaveSpecToLibrary={() => {}}
+    onDeleteLibraryItem={() => {}} onImportLibraryJson={() => true} onClose={close} />, root));
+  const search = root.querySelector<HTMLInputElement>(".jb-search-input")!;
+  act(() => { search.value = "barrel-jack-5521"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+  const card = root.querySelectorAll<HTMLButtonElement>(".jb-template-card")[1]!;
+  act(() => card.click());
+  expect(add).not.toHaveBeenCalled();
+  const name = root.querySelector<HTMLInputElement>(".jb-field-row input")!;
+  act(() => { name.value = "C3 input"; name.dispatchEvent(new Event("input", { bubbles: true })); });
+  act(() => card.click());
+  act(() => { card.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+  expect(add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ catalogId: "barrel-jack-5521-switched", name: "C3 input" }));
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+it("double-clicks My Library rows without treating nested buttons as row actions", () => {
+  const add = vi.fn(), remove = vi.fn();
+  const item = { id: "mine", label: "Mine", savedAt: "2026-01-01", spec: { name: "Mine", kind: "module" } };
+  act(() => render(<AddPartModal userLibrary={[item]} onAddPart={add} onSaveSpecToLibrary={() => {}}
+    onDeleteLibraryItem={remove} onImportLibraryJson={() => true} onClose={() => {}} />, root));
+  const row = root.querySelector<HTMLElement>(".jb-library-row")!;
+  const del = row.querySelector<HTMLButtonElement>("[aria-label='Delete Mine']")!;
+  act(() => { del.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+  expect(add).not.toHaveBeenCalled();
+  act(() => { row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+  expect(add).toHaveBeenCalledExactlyOnceWith(item.spec);
+  expect(remove).not.toHaveBeenCalled();
+});
+
 it("discovers a new module in Add Part and Quick Add from a single database registration", () => {
   const add = vi.fn();
   act(() => render(<AddPartModal userLibrary={[]} onAddPart={add} onSaveSpecToLibrary={() => {}}

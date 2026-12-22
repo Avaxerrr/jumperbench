@@ -37,7 +37,7 @@ export interface BoardFirmwareMapping {
 }
 export interface BoardDatabaseEntry {
   /** Optional model-specific properties and behavior; kind-level defaults are inherited. */
-  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "firmwarePassThrough" | "firmwareTarget" | "controller" | "firmwareExport" | "bonds">;
+  definition?: Pick<Partial<ComponentDefinition>, "guide" | "hydrateProps" | "formatValue" | "propertyPatch" | "controls" | "safety" | "safetyRules" | "icon" | "trace" | "terminals" | "power" | "measure" | "minHeight" | "pinPitch" | "mechanical" | "firmwarePassThrough" | "firmwareTarget" | "controller" | "firmwareExport" | "bonds">;
   firmware?: BoardFirmwareMapping;
   /** Optional physical device adapter; catalog presence alone does not enable hardware. */
   hardware?: { adapterId: string };
@@ -45,6 +45,7 @@ export interface BoardDatabaseEntry {
   /** Exact manufacturer-scoped revision key, e.g. "espressif/esp32-s3-devkitc-1-n16r8" */
   id: string;
   manufacturer: string;
+  catalogCategory?: import("../parts/types.js").PartCategory;
   model: string;
   revision: string;
   sku?: string;

@@ -10,6 +10,7 @@ import {installDeviceSoftwareModel,numeric} from './installDeviceSoftwareModel.j
  * https://www.infineon.com/part/IRLZ44N
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "active",
     id: "infineon/irlz44npbf-to220",
     silkscreenModel: "IRLZ44N",
     manufacturer: "Infineon Technologies",

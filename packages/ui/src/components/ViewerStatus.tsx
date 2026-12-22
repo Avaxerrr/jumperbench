@@ -37,14 +37,14 @@ export function ViewerStatus({ bridge, syncStatus }: { bridge: JumperBenchBridge
     finally { if (alive.current) setBusy(false); }
   };
   return <details class="jb-viewer-status">
-    <summary title={`Loaded UI build ${loadedViewer.build}`}>UI {loadedViewer.version} · {loadedViewer.build.slice(0, 7)}{updated ? " · Update available" : ""}</summary>
+    <summary title={`Loaded UI build ${loadedViewer.build}`}>UI {loadedViewer.version} · {loadedViewer.build.slice(0, 7)}{updated ? " · Refresh available" : ""}</summary>
     <div class="jb-viewer-status-popover">
-      <strong>App version</strong>
+      <strong>Viewer</strong>
       <p>Loaded: {loadedViewer.version} · <code>{loadedViewer.build}</code></p>
       {release && <p>Server UI: {release.version} · <code>{release.build}</code></p>}
       <p>{bridge.mode === "standalone" ? "Offline HTML copy. Open the local app for updates." : "Checks run locally without AI calls. Refresh keeps this view and its saved circuits."}</p>
       <div>
-        {bridge.viewerRelease && <button class="jb-btn jb-btn-ghost" disabled={busy} onClick={() => void check(true)}>Check for updates</button>}
+        {bridge.viewerRelease && <button class="jb-btn jb-btn-ghost" disabled={busy} onClick={() => void check(true)}>Check local viewer</button>}
         {bridge.reconnect && <button class="jb-btn jb-btn-ghost" disabled={busy} onClick={() => void action(async () => { await bridge.reconnect!(); await check(true); })}>Reconnect</button>}
         {bridge.refreshViewer && <button class="jb-btn" disabled={busy || syncStatus.state !== "saved"} onClick={() => void action(bridge.refreshViewer!)}>{updated ? "Apply update in this view" : "Refresh this view"}</button>}
       </div>

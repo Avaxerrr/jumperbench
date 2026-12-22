@@ -52,40 +52,65 @@ try {
   const queries = [...new Set([undefined, "", "   ", " ReGuLaTor ", "arduino uno", "esp32", "example", "saved custom sensor", "測試", "no-such-reference", ...catalog.map(item => item.templateId)])];
   const stats = { stockCatalogEntries: stockCount, extensionCatalogEntries: catalog.length - stockCount,
     savedCustomParts: library.length, queries: queries.length, pairedResponses: 0, effectivePinChecks: 0,
-    readableNonPinContentMatches: 0, requestedMetadataMatches: 0, fullUnfilteredExactMatches: 0 };
-  const withoutPinDetail = content => content.map(item => item.type === "text" ? { ...item, text: item.text.replace(/ — pins:[^\n]*/g, "") } : item);
+    readableNonPinContentMatches: 0, requestedMetadataMatches: 0, fullUnfilteredChecks: 0 };
+  const expectedContent = content => content.map(item => {
+    if (item.type !== "text") return item;
+    let text = item.text;
+    // The historical formatter inserted a fictitious 3.3 V for missing ratings.
+    for (const b of core.listBoardDatabaseEntries().filter(b => !b.spec.voltage)) {
+      const prefix = `- \`${b.id}\` (${b.manufacturer} ${b.model} ${b.revision}`;
+      text = text.replace(prefix + ", 3.3V)", prefix + ")");
+    }
+    return { ...item, text };
+  });
+  const withoutPinDetail = content => content.map(item => item.type === "text" ? { ...item, text: item.text.replace(/(?: — catalogId: [^\n]+?)? — pins:[^\n]*/g, "") } : item);
+  const instances = new Map(catalog.map(t => [t.templateId, core.normalizeWiringSpec({
+    title: "Pin contract", boards: [{ ...t.spec, id: "part", catalogId: t.templateId }],
+  }).boards[0]]));
   for (const topic of [undefined, "all", "workflow", "colors", "components"]) for (const query of queries) {
     const argumentsForTool = { ...(topic ? { topic } : {}), ...(query !== undefined ? { query } : {}) };
     const invoke = client => client.callTool({ name: "get_jumperbench_reference", arguments: argumentsForTool });
     const old = await invoke(before.client), current = await invoke(after.client);
     assert.ok(!old.isError && !current.isError);
-    assert.deepEqual(withoutPinDetail(current.content), withoutPinDetail(old.content), `Readable instructions or descriptions changed: ${JSON.stringify(argumentsForTool)}`);
+    const readable = expectedContent(old.content);
+    assert.deepEqual(withoutPinDetail(current.content), withoutPinDetail(readable), `Readable instructions or descriptions changed: ${JSON.stringify(argumentsForTool)}`);
     stats.readableNonPinContentMatches++;
     const effectiveTopic = topic ?? "all", expected = structuredClone(old.structuredContent);
     const excluded = effectiveTopic === "workflow" ? ["semanticColors", "dupontColors", "boardTemplates", "components", "userLibrary"]
       : effectiveTopic === "colors" ? ["boardTemplates", "components", "userLibrary"]
         : effectiveTopic === "components" ? ["semanticColors", "dupontColors"] : [];
     for (const key of excluded) expected[key] = [];
-    const detailed = Boolean(query?.trim()) && expected.components.length > 0 && expected.components.length <= 5;
+    const count = expected.components.length;
+    let totalPins = 0;
+    for (const entry of expected.components) {
+      const instance = instances.get(entry.templateId);
+      totalPins += instance.pins.length;
+      entry.capabilities = core.getPartCapabilities(instance);
+    }
+    const detailed = Boolean(query?.trim()) && (count <= 5 || count <= 8 && totalPins <= 48);
     if (detailed) for (const entry of expected.components) {
       const template = catalog.find(item => item.templateId === entry.templateId);
       assert.ok(template, `Unknown catalog item ${entry.templateId}`);
-      const pinIds = core.normalizeWiringSpec({ title: "Pin contract", boards: [{ ...template.spec, id: "part" }], wires: [] }).boards[0].pins.map(pin => pin.id);
+      const pinIds = instances.get(entry.templateId).pins.map(pin => pin.id);
       entry.pinIds = pinIds;
+      Object.assign(entry, core.getCatalogReference(template));
+      if (!template.spec.template || !expected.boardTemplates.some(b => b.template === template.spec.template) || expected.boardTemplates.length > 5)
+        assert.ok(current.content[0].text.includes((query.trim().toLowerCase() === entry.templateId.toLowerCase() ? "" :
+          ` — catalogId: ${entry.templateId}`) + ` — pins: ${pinIds.join(", ")}`));
       assert.ok(pinIds.length > 0, `No wireable terminals for ${entry.templateId}`);
       stats.effectivePinChecks++;
     }
     assert.deepEqual(current.structuredContent, expected, `Requested metadata lost or unrequested data leaked: ${JSON.stringify(argumentsForTool)}`);
     stats.requestedMetadataMatches++;
     if ((effectiveTopic === "all") && !query?.trim()) {
-      assert.deepEqual(current, old, "Full reference changed"); stats.fullUnfilteredExactMatches++;
+      assert.deepEqual(current, { ...old, content: readable, structuredContent: expected }, "Full reference changed"); stats.fullUnfilteredChecks++;
     }
     stats.pairedResponses++;
   }
   assert.deepEqual(await before.store.getUserLibrary(), library);
   assert.deepEqual(await after.store.getUserLibrary(), library);
   const report = { baselineCommit, status: "passed", stats,
-    informationPolicy: "Only unrequested sections are emptied. Queried narrow component responses add effective pinIds and missing terminal text. All other descriptions, instructions, capability fields, saved-library specifications and unfiltered full responses match the baseline exactly.",
+    informationPolicy: "Checks the historical response with only specified changes for topic filtering, removal of assumed voltages, effective catalog capabilities and focused pin, ID and manufacturer details.",
     scope: "Actual production MCP handlers and SDK transports, 7 registered extension packages, isolated 120-part saved library; no user data or hardware" };
   if (args.length) { await fs.mkdir(path.dirname(path.resolve(args[1])), { recursive: true }); await fs.writeFile(args[1], JSON.stringify(report, null, 2) + "\n"); }
   console.log(JSON.stringify(report, null, 2));

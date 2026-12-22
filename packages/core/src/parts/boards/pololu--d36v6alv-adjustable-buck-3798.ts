@@ -6,6 +6,7 @@ import { pin } from "../../database/types.js";
  * https://a.pololu-files.com/picture/0J2566.1200.jpg
  */
 export const board: BoardDatabaseEntry = {
+    catalogCategory: "power",
     id: "pololu/d36v6alv-adjustable-buck-3798", manufacturer: "Pololu", model: "D36V6ALV Adjustable Buck 2.5–7.5V (#3798)", sku: "3798",
     revision: "D36V6ALV current product · manufacturer bottom view", silkscreenModel: "D36V6ALV", datasheetUrl: "https://www.pololu.com/product/3798",
     searchTerms: ["buck", "step down", "step-down", "stepdown", "adjustable converter", "dc dc", "dc-dc", "dcdc", "switching regulator"],

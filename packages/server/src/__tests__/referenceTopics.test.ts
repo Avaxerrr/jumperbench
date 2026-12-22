@@ -142,6 +142,20 @@ describe("topic-specific MCP references", () => {
     expect(narrow.text).toContain("pins: IN, GND, OUT");
   });
 
+  it("gives agents the exact winding and real phase terminals without suggesting motor simulation", async () => {
+    const motor = await reference({ topic: "components", query: "EMAX 2207 1900KV" });
+    expect(motor.data.components).toEqual([expect.objectContaining({
+      templateId: "emax/eco-ii-2207-1900kv", manufacturer: "EMAX", datasheetUrl: expect.stringMatching(/^https:/),
+      pinIds: ["U", "V", "W"], capabilities: expect.objectContaining({ simulation: "reference" }),
+    })]);
+    expect(motor.text).toContain("catalogId: emax/eco-ii-2207-1900kv");
+    const esc = await reference({ topic: "components", query: "speedybee/bls-55a" });
+    expect(esc.text).not.toContain("3.3V");
+    expect(esc.data.components).toContainEqual(expect.objectContaining({
+      pinIds: expect.arrayContaining(["BAT_POS", "BAT_NEG", "U1", "V1", "W1", "S1", "S4"]),
+    }));
+  });
+
   it("preserves saved-part search and leaves the saved library unchanged", async () => {
     const saved = await reference({ topic: "components", query: "reference sensor" });
     expect(saved.data.userLibrary).toEqual([libraryItem]);

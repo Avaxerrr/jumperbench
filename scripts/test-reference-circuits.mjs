@@ -59,7 +59,11 @@ async function discover(id) {
   const pinIds = idsFrom(result, id);
   assert.ok(pinIds.length > 0, `Reference lacks discoverable effective terminal IDs for ${id}; wiring cannot use hidden source pinouts`);
   assert.ok(component?.capabilities?.wiring, `Missing capability metadata for ${id}`);
-  const { pinIds: _detail, ...metadata } = component;
+  const { pinIds: _detail, manufacturer, datasheetUrl, ...metadata } = component;
+  if (manufacturer || datasheetUrl) {
+    assert.ok(manufacturer && new URL(datasheetUrl).protocol === "https:", `Invalid reference for ${id}`);
+    if (template) assert.equal(manufacturer, template.manufacturer);
+  }
   assert.deepEqual(metadata, fullReference.structuredContent.components.find(item => item.templateId === component.templateId), `Filtered lookup changed ${id} metadata`);
   if (template) assert.deepEqual(template, fullReference.structuredContent.boardTemplates.find(item => item.template === id));
   const entry = { id, pinIds, component, template, result };
