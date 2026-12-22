@@ -76,10 +76,13 @@ try {
   if (!packed.bundled?.includes("@jumperbench/core")) throw Error("Core missing from npm distribution.");
   const zip = "jumperbench-" + version + ".zip";
   await fs.writeFile(path.join(out, zip), zipSync(await contents(stage), { level: 6 }));
+  const checksums = [];
   for (const file of [packed.filename, zip]) {
     const digest = createHash("sha256").update(await fs.readFile(path.join(out, file))).digest("hex");
+    checksums.push(digest + "  " + file);
     console.log(digest, file);
   }
+  await fs.writeFile(path.join(out, "SHA256SUMS"), checksums.join("\n") + "\n");
   console.log("Local artifacts only in", out);
 } finally {
   await fs.rm(stage, { recursive: true, force: true, maxRetries: 3 });

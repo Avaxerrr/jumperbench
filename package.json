@@ -39,6 +39,8 @@
     "test:tokens": "npm run build && node scripts/benchmark-mcp-tokens.mjs",
     "test:cad-tokens": "npm run build && node scripts/benchmark-cad-tokens.mjs",
     "test:distribution": "npm run release:pack && node scripts/test-packaged-updates.mjs",
+    "test:upgrade": "node scripts/test-next-release.mjs",
+    "test:release": "vitest run scripts/__tests__/release",
     "test:acceptance": "npm run build && node scripts/test-complex-circuits.mjs && node scripts/test-reference-circuits.mjs && node scripts/test-reference-parity.mjs",
     "validate:parts": "npm run build:core && node scripts/validate-parts.mjs"
   },

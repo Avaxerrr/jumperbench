@@ -104,3 +104,53 @@ notes. Managed updates require the `jumperbench-X.Y.Z.zip` asset and its
 GitHub digest. Packaging does not tag, publish or restart a server. Git
 checkouts use the [source workflow](../README.md#run-locally) and default
 to manual checks.
+
+## GitHub release workflow
+
+### Test an upgrade locally
+
+From a clean checkout, run the following commands.
+
+```sh
+npm ci
+npm run build
+npm run test:distribution
+npm run test:upgrade
+node scripts/release-github.mjs prepare
+```
+
+The distribution test installs the current package offline. It uses a
+synthetic older version label to exercise the current ZIP. The second test
+builds the next patch in a temporary copy of tracked sources. For example,
+v0.4.0 installs the v0.4.1 test ZIP, starts it through the original launcher,
+then rolls back to v0.4.0. The test simulates GitHub's release metadata and
+downloads. It checks consent, rejects corrupt bytes, verifies the active version
+on restart and compares the circuit file before and after. It removes the
+temporary build and leaves the real version, tags and update feed untouched.
+
+### Verify or publish from main
+
+1. Merge the reviewed version, changelog and workflow into `main`. Under
+   **Actions → Release → Run workflow**, choose `main`, enter the exact version
+   without a leading `v` and choose **verify**. A push or PR cannot publish.
+2. Review the CI and CAD checks for Linux, macOS and Windows. Download the
+   candidate artifact for the selected commit. It contains `notes.md`,
+   `SHA256SUMS`, the installer tarball and the update ZIP. In the extracted
+   directory, run `sha256sum -c SHA256SUMS` or compare the files using
+   PowerShell's `Get-FileHash -Algorithm SHA256`.
+3. For an authorized public release, replace `Unreleased` in the first changelog
+   heading with the release date in `YYYY-MM-DD` format. Merge that change,
+   then run **Release** from that commit on `main` with **publish**. This run
+   rebuilds and retests the artifacts. It checks for existing tags, drafts
+   and newer stable versions, creates a draft at the tested commit and
+   verifies the three uploaded files against GitHub's reported sizes and
+   SHA-256 digests before publishing the stable release.
+4. Check the published release and exercise **Check for updates** from a
+   packaged installation. Earlier source installations require the one-time
+   switch to the launcher described above. A draft or prerelease stays outside
+   the stable update feed.
+
+If publication stops after creating a draft, review the draft, tag and workflow
+log before retrying. The workflow refuses to replace existing tags or releases.
+GitHub Pages still deploys through CI. Publishing to the npm registry is a
+separate operation outside this workflow.

@@ -157,7 +157,7 @@ Prepare one coordinated version per release batch. Add the release's entry to
 [CHANGELOG.md](CHANGELOG.md), then run the stable-version preparation command:
 
 ```bash
-npm run release:prepare -- 0.2.1
+npm run release:prepare -- 0.4.0
 npm run version:check
 ```
 
@@ -179,6 +179,8 @@ npm run typecheck
 npm test
 ```
 
+See [GitHub release checks and publication](docs/software-updates.md#github-release-workflow)
+for the two-build upgrade rehearsal, artifact review and manual publication.
 Stamp the release date when publishing. Never replace a published version's
 contents. The viewer continues to use its automatic content fingerprint, without
 a manually maintained build number. Circuit, storage and firmware versions have

@@ -1,0 +1,22 @@
+name: Feature or component request
+description: Suggest a workflow improvement or a new part
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: What are you trying to do?
+      description: Describe your project and where the existing workflow falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Include a small example or how you would test the change.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Component references
+      description: For a new part, include the manufacturer, exact revision and links to public pinouts, dimensions or datasheets if known.

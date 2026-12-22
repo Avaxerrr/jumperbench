@@ -8,6 +8,8 @@ batch; it does not mean packages or a Git tag have been published.
 
 ### Added
 
+- A manual release workflow checks three operating systems, prepares the installation package and update ZIP, and verifies their checksums before publication.
+- CI now tests an installed launcher against a separately built next patch and verifies rollback using a simulated GitHub feed.
 - Added 62 catalog entries including configurable and manufacturer-specific brushless motors, flight controllers, ESCs, DC barrel inputs, four-lead RGB LEDs, starter-kit parts, ICs and displays. The catalog now has 252 entries.
 - Added an ICs tab, manufacturer references, searches for drone and robotics projects, and double-click placement in Add Part and My Library. Single selection and the Add button remain available.
 - Added package settings and 3D previews for motors, jacks, trimmers and common discrete parts. Focused MCP searches report effective terminals and source links.

@@ -2,6 +2,9 @@
 
 # JumperBench
 
+[![CI](https://github.com/Avaxerrr/jumperbench/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Avaxerrr/jumperbench/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/Avaxerrr/jumperbench?label=release)](https://github.com/Avaxerrr/jumperbench/releases)
+
 JumperBench is an interactive electronics workbench for hobbyists and their AI assistants. Wire a circuit, arrange components on a perfboard in 3D, and check whether the assembly fits inside a case. You can also inspect code and work with supported physical boards. Manual controls work without AI requests.
 
 **[Try the browser demo →](https://avaxerrr.github.io/jumperbench/)** Explore a greenhouse control station with 22 stock parts, climate sensing, servo ventilation and an alarm circuit. No installation needed. [Demo features and limits](docs/browser-demo.md).

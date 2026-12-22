@@ -1,6 +1,7 @@
 name: CAD integration
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       native_prusa:
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/cad.yml
+      - .github/workflows/release.yml
       - packages/server/cad/**
       - packages/server/src/cad*.ts
       - packages/server/src/__tests__/cad*.ts

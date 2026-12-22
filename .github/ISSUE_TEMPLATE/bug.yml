@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem with JumperBench
+body:
+  - type: markdown
+    attributes:
+      value: Please remove private paths, credentials and project data. For security concerns, follow the security policy.
+  - type: input
+    id: build
+    attributes:
+      label: JumperBench version and viewer build
+      placeholder: "Version in the sidebar and build ID if shown"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Environment
+      description: Include your OS, installation method, MCP host or browser and relevant Node, Python or slicer versions.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal example with catalog IDs if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: Include errors or screenshots with sensitive details removed.
+    validations:
+      required: true

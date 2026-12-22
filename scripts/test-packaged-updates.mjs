@@ -9,13 +9,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = async file => JSON.parse(await fs.readFile(file, "utf8"));
-const { version } = await read(path.join(root, "packages/server/package.json"));
+const { version: installed } = await read(path.join(root, "packages/server/package.json"));
+const next = process.argv[2];
+const version = next ? (await read(path.join(next, "packages/server/package.json"))).version : installed;
 const release = path.join(root, ".local-artifacts", "release");
-const tarball = path.join(release, `jumperbench-${version}.tgz`);
-const zip = path.join(release, `jumperbench-${version}.zip`);
+const tarball = path.join(release, `jumperbench-${installed}.tgz`);
+const zip = path.join(next ?? root, ".local-artifacts", "release", `jumperbench-${version}.zip`);
 const digest = createHash("sha256").update(await fs.readFile(zip)).digest("hex");
 await fs.access(tarball);
-const base = "0.3.0";
+// The synthetic label exercises the candidate ZIP even for our first release.
+// With a separate next build, the actual installed launcher stays untouched.
+const base = next ? installed : "0.3.0";
 const temp = await fs.mkdtemp(path.join(release, "accept-"));
 const home = path.join(temp, "updates");
 const data = path.join(temp, "circuits");
@@ -32,11 +36,13 @@ try {
     "--offline", "--no-update-notifier", "--no-audit", "--no-fund", "--ignore-scripts", "--workspaces=false", "--cache", path.join(temp, "cache"),
     tarball], { cwd: temp, env, windowsHide: true, timeout: 120000 });
   const pkg = await read(path.join(app, "package.json"));
-  assert.equal(pkg.version, version);
+  assert.equal(pkg.version, installed);
   assert.equal(pkg.jumperbenchLauncher, 1);
   const launcher = path.resolve(app, pkg.bin.jumperbench);
   await fs.mkdir(data);
-  const original = '{"version":2,"circuits":{},"deleted":{},"userLibrary":[]}';
+  const original = JSON.stringify({ version: 2, diagrams: {
+    sample: { spec: { id: "sample", title: "Preserve me", boards: [{ id: "r", kind: "resistor", value: "1kΩ" }] }, revision: 1 },
+  }, deleted: {}, userLibrary: [] });
   await fs.writeFile(path.join(data, "state.json"), original);
 
   // Every CLI invocation, including child verification, gets this isolated endpoint.
@@ -73,34 +79,39 @@ try {
   const verify = expected => assert.equal(invoke(["doctor", "--verify-release"]), expected);
   const fails = (args, message, extra) => assert.throws(() => invoke(args, extra), error =>
     error.status === 1 && message.test(error.stderr));
-  verify(version);
-  console.log("PASS installed npm tarball offline and verified packaged runtime");
+  verify(installed);
+  console.log("PASS installed v" + installed + " npm tarball offline and verified packaged runtime");
 
   // Only the temporary installation simulates an older launcher.
-  for (const file of ["package.json", "node_modules/@jumperbench/core/package.json"]) {
-    const full = path.join(app, file);
-    const info = await read(full);
-    assert.equal(info.version, version);
-    await fs.writeFile(full, JSON.stringify({ ...info, version: base }));
+  if (!next) {
+    for (const file of ["package.json", "node_modules/@jumperbench/core/package.json"]) {
+      const full = path.join(app, file);
+      const info = await read(full);
+      assert.equal(info.version, version);
+      await fs.writeFile(full, JSON.stringify({ ...info, version: base }));
+    }
+    const viewer = path.join(app, "assets", "viewer.html");
+    const html = await fs.readFile(viewer, "utf8");
+    await fs.writeFile(viewer, html.replace(`name="jumperbench-version" content="${version}"`,
+      `name="jumperbench-version" content="${base}"`));
   }
-  const viewer = path.join(app, "assets", "viewer.html");
-  const html = await fs.readFile(viewer, "utf8");
-  await fs.writeFile(viewer, html.replace(`name="jumperbench-version" content="${version}"`,
-    `name="jumperbench-version" content="${base}"`));
   verify(base);
-  assert.match(invoke(["update", "--check"]), /Local release fixture/);
+  const check = invoke(["update", "--check"]);
+  assert.match(check, /Local release fixture/);
+  assert.ok(check.includes(`Running ${base} · Next start ${base} · Latest stable ${version}`));
   fails(["update"], /confirm interactively/);
   fails(["update", "--yes"], /integrity check failed/, { JB_TEST_CORRUPT: "1" });
   verify(base);
   console.log("PASS check-only, missing consent and corrupted download preserve the installed version");
 
-  invoke(["update", "--yes"]);
+  assert.ok(invoke(["update", "--yes"]).includes("Selected v" + version));
   verify(version);
+  assert.doesNotMatch(invoke(["update", "--check"]), /Local release fixture/);
   const folder = path.join(home, base);
   assert.deepEqual(await read(path.join(folder, version, "receipt.json")), { version, digest });
   assert.deepEqual(await read(path.join(folder, "selection.json")), { active: version, previous: base });
   assert.equal((await read(path.join(app, "package.json"))).version, base);
-  console.log("PASS launcher activated the verified release ZIP on next start");
+  console.log("PASS launcher activated the verified v" + version + " ZIP on next start");
 
   fails(["rollback"], /confirm interactively/);
   invoke(["rollback", "--yes"]);
@@ -108,7 +119,7 @@ try {
   assert.deepEqual(await read(path.join(folder, "selection.json")), { active: base, previous: version });
   assert.equal(await fs.readFile(path.join(data, "state.json"), "utf8"), original);
   assert.deepEqual(await fs.readdir(data), ["state.json"]);
-  console.log("PASS rollback restored the previous version and preserved circuit data");
+  console.log("PASS rollback restored v" + base + " and preserved circuit data");
 } finally {
   await fs.rm(temp, { recursive: true, force: true, maxRetries: 5 });
 }
